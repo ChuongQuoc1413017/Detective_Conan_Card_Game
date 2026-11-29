@@ -141,6 +141,7 @@ function setLang(l,fromEvent){
   try{localStorage.setItem("conanLang",l)}catch(e){}
   applyStatic();
   if(window.__redraw)window.__redraw();
+  try{document.dispatchEvent(new CustomEvent("conan-terms"))}catch(e){}
   if(!fromEvent)try{document.dispatchEvent(new CustomEvent("conan-lang",{detail:{lang:l}}))}catch(e){}
 }
 document.querySelectorAll("[data-langsw] button").forEach(function(b){b.addEventListener("click",function(){setLang(b.dataset.l)})});
@@ -435,6 +436,87 @@ var mc=$("#mailCopy");if(mc)mc.addEventListener("click",function(){
   function byHand(){try{var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}var k=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?"⌘C":"Ctrl+C";show(L("Selected: press "+k,"Đã chọn: nhấn "+k))}
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){show(L("Copied","Đã sao chép"))},byHand);else byHand();
 });
+/* ===== Tap a game word to see what it means (meanings come from the glossary GL / GL_VI above) ===== */
+(function(){
+  var PAGES={"":1,"index.html":1,"board.html":1,"turn.html":1,"actions.html":1,"demo.html":1,"practice.html":1,"quiz.html":1};
+  var file=(location.pathname.split("/").pop()||"").toLowerCase(),main=document.querySelector("main");
+  if(!PAGES[file]||!main||!window.MutationObserver)return;
+  /* glossary row -> words to underline [English, Vietnamese]; very common words (Scene, Evidence, Level) are left out */
+  var W={2:[["solution phase"],["giai đoạn giải đáp"]],4:[["FILE area"],["Khu FILE"]],
+    5:[["Deduce","deduce","deduces","deducing","deduction"],["Suy luận","suy luận"]],6:[["Actions","Action"],["Hành động"]],
+    7:[["Guard","guard","guards"],["Đỡ đòn","đỡ đòn"]],8:[["Contact"],["Tiếp xúc"]],9:[["Cut-ins","Cut-in"],["Cut-in"]],
+    10:[["Disguise"],["Cải trang"]],11:[["Next Hint"],["Gợi ý kế tiếp"]],12:[["Assist"],["Hỗ trợ"]],13:[["Case Solved"],["Phá án"]],
+    14:[["Switch"],["Đổi chỗ"]],16:[["Swift"],["Nhanh nhẹn"]],17:[["Assault"],["Đột kích"]],18:[["Bullet"],[]],
+    19:[["Misdirect"],["Đánh lạc hướng"]],20:[["Investigate"],["Điều tra"]],22:[["Flash of insight"],["Tia linh cảm"]],
+    24:[["Refresh","refresh"],["Làm mới"]],27:[["LP","AP"],["LP","AP"]]};
+  var RX={};
+  function rx(lang){
+    if(RX[lang])return RX[lang];
+    var alts=[],map={};
+    Object.keys(W).forEach(function(i){W[i][lang==="vi"?1:0].forEach(function(w){alts.push(w);map[w]=+i})});
+    alts.sort(function(a,b){return b.length-a.length});
+    var src="(?<![\\p{L}\\p{N}-])("+alts.map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}).join("|")+")(?![\\p{L}\\p{N}-])";
+    try{RX[lang]={re:new RegExp(src,"gu"),map:map}}catch(e){RX[lang]=null}
+    return RX[lang];
+  }
+  var SKIP="a,button,summary,label,select,textarea,input,h1,h2,h3,code,script,style,.term,.steppath,.story,.tiles,.easychips,#funfact,.cotd,.pc,.slot,[data-a],.lens,.dkq,.ctype,.termpop,.mono,.saybub";
+  var GAME=".whybox,.gtip,.prompt,.coach,.recap";
+  var pass=0,REG=new Set(regTexts.map(function(r){return r.n})); /* text nodes the EN/VI switch rewrites in place: never split them */
+  function blockOf(el){return el.closest("p,li,td,dd,.note,.why,.prompt,.coach,div")||el}
+  function scan(){
+    var R=rx(LANG);if(!R)return;
+    pass++;
+    var w=document.createTreeWalker(main,NodeFilter.SHOW_TEXT,null),list=[],n;
+    while((n=w.nextNode())){
+      var pe=n.parentElement;if(!pe||!n.nodeValue.trim()||REG.has(n))continue;
+      if(pe.closest(SKIP))continue;
+      if(pe.closest("#pgame")&&!pe.closest(GAME))continue;
+      list.push(n);
+    }
+    list.forEach(function(tn){
+      var b=blockOf(tn.parentElement);
+      if(b.__tp!==pass){b.__tp=pass;b.__tu={};[].forEach.call(b.querySelectorAll(".term"),function(t){b.__tu[t.dataset.gi]=1})}
+      var node=tn;
+      for(;;){
+        R.re.lastIndex=0;var m,hit=null;
+        while((m=R.re.exec(node.nodeValue))){var gi=R.map[m[1]];if(!b.__tu[gi]){hit={i:m.index,w:m[1],gi:gi};break}}
+        if(!hit)break;
+        b.__tu[hit.gi]=1;
+        var after=node.splitText(hit.i),rest=after.splitText(hit.w.length);
+        var btn=document.createElement("button");btn.type="button";btn.className="term";btn.dataset.gi=hit.gi;btn.setAttribute("aria-haspopup","dialog");
+        btn.textContent=hit.w;after.parentNode.replaceChild(btn,after);
+        node=rest;
+      }
+    });
+  }
+  var t=null;function later(){if(t)return;t=setTimeout(function(){t=null;obs.disconnect();try{scan()}finally{obs.observe(main,{childList:true,subtree:true})}},60)}
+  var obs=new MutationObserver(later);
+  /* the pop-up */
+  var pop=document.createElement("div");pop.className="termpop";pop.setAttribute("role","dialog");pop.hidden=true;document.body.appendChild(pop);
+  var openBtn=null;
+  function close(){if(pop.hidden)return;pop.hidden=true;if(openBtn)openBtn.setAttribute("aria-expanded","false");openBtn=null}
+  function open(btn){
+    var i=+btn.dataset.gi,g=GL[i],v=GL_VI[i],vi=LANG==="vi";
+    pop.innerHTML='<div class="tp-head"><b>'+(vi?v[0]:g[0])+'</b><span lang="ja">'+g[1]+'</span><button type="button" class="tp-x" aria-label="'+L("Close","Đóng")+'">✕</button></div><p>'+(vi?v[1]:g[2])+'</p><a href="words.html">'+L("📖 All game words","📖 Tất cả từ trong game")+'</a>';
+    pop.hidden=false;openBtn=btn;btn.setAttribute("aria-expanded","true");
+    var r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+    var x=Math.max(8,Math.min(innerWidth-pw-8,r.left+r.width/2-pw/2)),y=r.bottom+8;
+    if(y+ph>innerHeight-8)y=Math.max(8,r.top-ph-8);
+    pop.style.left=x+"px";pop.style.top=y+"px";
+    pop.querySelector(".tp-x").focus({preventScroll:true});
+  }
+  /* capture phase, so tapping a word inside a clickable box (a table area, a lesson card) only opens the meaning */
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest(".term");
+    if(b){e.preventDefault();e.stopPropagation();if(openBtn===b)close();else open(b);return}
+    if(e.target.closest&&e.target.closest(".tp-x")){close();return}
+    if(!pop.contains(e.target))close();
+  },true);
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!pop.hidden){var b=openBtn;close();if(b)b.focus()}});
+  window.addEventListener("scroll",close,{passive:true});window.addEventListener("resize",close);
+  document.addEventListener("conan-lang",function(){close();later()});document.addEventListener("conan-terms",function(){close();later()});
+  later();
+})();
 window.__redraw=function(){showArea();[["#phaseList",function(){renderSteps()}],["#lvlOut",function(){lvl()}],["#actTabs",function(){renderTabs()}],["#winOut",function(){win()}],["#contactOut",function(){contact()}],["#glList",function(){renderGl()}],["#quizBox",function(){renderQ()}],["#funfact",function(){funFact(false)}],["#homestats",homeStats],["#cotd",function(){if(COTD)cotd()}]].forEach(function(x){if($(x[0]))x[1]()})};
 applyStatic();if(LANG==="vi")window.__redraw();
 })();

@@ -4,7 +4,8 @@
    and anime episodes when the anime used a different title). Checked 2026-11-29.
    A story not listed here was not found in those lists (it may be a movie, a spin-off or a special);
    the card view then offers a search link instead of a guess.
-   e: TV episode numbers, v: manga volume where the story starts. */
+   e: TV episode numbers, v: manga volume where the story starts, m: movie number,
+   q: named after a character's line, party: anniversary card, jewel: named after the jewel in that story. */
 window.CONAN_STORIES={
 "大阪“3つのK”事件":{e:[238,239],v:29},"コナンと平次 恋の暗号":{e:[763,764],v:83},"17年前と同じ現場":{e:[861,862],v:89},
 "ギスギスしたお茶会":{e:[770,771],v:84},"どっちの推理ショー":{e:[381,382],v:43},"怪盗キッドの絡繰箱":{e:[887,888],v:91},
@@ -25,7 +26,15 @@ window.CONAN_STORIES={
 "閉ざされた秘密":{e:[217,218],v:28},"裏切りの街角":{e:[176,177,178],v:24},"キッドVS安室 王妃の前髪":{e:[1105,1106],v:101},
 "出会っていた5人組":{v:107},"帰らざる刑事":{e:[304],v:36},"工藤新一NYの事件":{e:[286,287,288],v:34},"コナンVS怪盗キッド":{e:[76],v:16},
 "あんた何者や":{e:[277,278],v:34},"邂逅":{e:[76],v:16},"緋色の疑惑":{e:[781,782,783],v:85},"コードネーム・シェリー":{e:[129],v:18},
-"平成のホームズ":{e:[1],v:1},"探偵の目":{e:[1003,1004,1005],v:97}
+"平成のホームズ":{e:[1],v:1},"探偵の目":{e:[1003,1004,1005],v:97},
+/* added 2026-11-29 by hand from the same two lists: card titles worded differently from the episode title */
+"西の名探偵vs.英語教師":{e:[277,278],v:34},"コナンvs．キッド　赤面の人魚":{e:[724,725],v:78},
+"妖精の唇":{e:[983,984],v:96,jewel:1},
+/* movies: Japanese Wikipedia's episode list names them as the 28th and 29th films */
+"隻眼の残像":{m:28},"ハイウェイの堕天使":{m:29},
+/* not a single story */
+"「この勝負、もろたで工藤!!!」":{q:1},"「愛しい愛しい…宿敵さん？」":{q:1},"「またまたわたしの勝ちね！」":{q:1},
+"TVアニメ「名探偵コナン」放送30周年！":{party:1}
 };
 /* shared helper: a short "Story" block for a Case card's Japanese title */
 window.conanStoryHTML=function(jp,vi){
@@ -34,10 +43,14 @@ window.conanStoryHTML=function(jp,vi){
   function eps(a){var out=[],i=0;while(i<a.length){var j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;out.push(j>i?a[i]+"–"+a[j]:String(a[i]));i=j+1}return out.join(", ")}
   var s=(window.CONAN_STORIES||{})[jp],q=encodeURIComponent("名探偵コナン "+jp);
   var link='<a href="https://ja.wikipedia.org/w/index.php?search='+q+'" target="_blank" rel="noopener">'+T("🔎 Look it up (Japanese Wikipedia)","🔎 Tra cứu (Wikipedia tiếng Nhật)")+'</a>';
-  var h='<div class="story"><b>'+T("📺 The story behind this case","📺 Câu chuyện của vụ án này")+'</b><span lang="ja">「'+esc(jp)+'」</span>';
-  if(s){
+  var h='<div class="story"><b>'+T("📺 The story behind this case","📺 Câu chuyện của vụ án này")+'</b><span lang="ja">'+(/^「/.test(jp)?esc(jp):"「"+esc(jp)+"」")+'</span>';
+  if(s&&s.q)h+='<span>'+T("This card is named after a character's famous line, not after one story.","Lá này mang tên một câu thoại nổi tiếng của nhân vật, không phải một câu chuyện cụ thể.")+'</span>';
+  else if(s&&s.party)h+='<span>'+T("A celebration card for the TV anime's 30th anniversary, not one story.","Lá kỷ niệm 30 năm phát sóng anime truyền hình, không phải một câu chuyện cụ thể.")+'</span>';
+  else if(s&&s.m)h+='<span>'+T("Movie: Detective Conan film no. "+s.m,"Phim điện ảnh: Thám tử lừng danh Conan, phim thứ "+s.m)+'</span>';
+  else if(s){
+    if(s.jewel)h+='<span>'+T("Named after the jewel in this story.","Mang tên viên ngọc trong câu chuyện này.")+'</span>';
     if(s.e)h+='<span>'+T("Anime: episode"+(s.e.length>1?"s ":" "),"Anime: tập ")+eps(s.e)+'</span>';
     if(s.v)h+='<span>'+T("Manga: volume ","Truyện tranh: tập ")+s.v+(s.e?"":T(" (not in the TV anime yet)"," (chưa có trong anime truyền hình)"))+'</span>';
   }else h+='<span>'+T("Not found in the TV episode or manga lists. It may come from a movie, a spin-off or a special.","Không có trong danh sách tập anime hay truyện tranh. Có thể là từ phim điện ảnh, ngoại truyện hoặc tập đặc biệt.")+'</span>';
-  return h+'<small>'+link+' · '+T("Episode numbers follow the Japanese broadcast.","Số tập theo bản phát sóng ở Nhật.")+'</small></div>';
+  return h+'<small>'+link+(s&&s.e?' · '+T("Episode numbers follow the Japanese broadcast.","Số tập theo bản phát sóng ở Nhật."):'')+'</small></div>';
 };

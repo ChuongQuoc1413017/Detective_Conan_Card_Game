@@ -138,7 +138,7 @@ Build a 40-card deck from the full card list.
 - **🖼️ Deck picture** draws the whole deck as one image to save or share: partner, case, counts, and every card with its copies. The official site does not allow its card pictures to be copied into an image, so booster cards are drawn as tiles (colour, level, name, AP and LP); starter-deck cards use the pictures in `Card_List` when the site is served (not when the file is opened directly).
 - Rare cards (SR, MR, SEC, SP and parallels) tilt toward the pointer and catch a foil shine.
 - A link such as `deck.html#card=B01092` opens that card.
-- **📺 The story behind this case:** every Case card shows which TV anime episodes and which manga volume its story comes from (61 of the 82 Case stories), with a Japanese Wikipedia search link. Stories not found are marked as such instead of guessed. The same box appears when you enlarge a Case in the practice game. The numbers live in `assets/stories.js`; they were matched by Japanese title against Japanese Wikipedia's anime and manga episode lists on 2026-11-29. When new Case cards arrive, add their stories there.
+- **📺 The story behind this case:** every Case card shows which TV anime episodes and which manga volume its story comes from (64 of the 82 Case stories), or which movie (2 more), with a Japanese Wikipedia search link. Four cards are named after a character's line or the anime's 30th anniversary and say so. The last 12 (booster, theme-deck and promo cards) are marked as not found instead of guessed. The same box appears when you enlarge a Case in the practice game. The numbers live in `assets/stories.js`; they were matched by Japanese title against Japanese Wikipedia's anime and manga episode lists on 2026-11-29. When new Case cards arrive, add their stories there.
 - In the card view, tap a **[keyword]** to see what it means, or use **🐞 Report a problem with this card** to open a pre-filled GitHub issue.
 - Color dots carry a letter (B, G, W, R, Y, K for black) so colors can be told apart without seeing them.
 
@@ -155,6 +155,8 @@ Card data is read only from the saved copy in `assets/cards-data.js`, taken from
 | AP calculator | `actions.html` | What happens in this Contact? |
 
 ### 📖 Glossary and Advanced Rules
+
+**Tap a game word:** on the home page, the six learning pages and in the practice game's tips and "Why are some buttons grey?" list, game words such as *Deduce*, *Contact*, *Cut-in*, *FILE area* and *Swift* have a dotted underline. Tapping one shows its meaning from the glossary (English or Vietnamese, with the Japanese term) and a link to the Words page. Each word is underlined once per paragraph. The word list is `W` in the "Tap a game word" part of `assets/site.js`.
 
 Search game terms next to their Japanese names. Refresh, MR cards and multi-character names are explained in a separate fold-out section.
 
