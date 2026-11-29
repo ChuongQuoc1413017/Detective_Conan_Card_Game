@@ -97,6 +97,34 @@ var regUnits=[],regTexts=[],regOpts=[];
   document.querySelectorAll("select option").forEach(function(o){if(VS.opt[o.textContent.trim()])regOpts.push({el:o,en:o.textContent})});
 })();
 var attrEls=[];document.querySelectorAll("[placeholder],[aria-label]").forEach(function(e){if(e.closest("#pgame")||e.hasAttribute("data-langsw"))return;["placeholder","aria-label"].forEach(function(a){var v=e.getAttribute(a);if(v&&VS.attr[v])attrEls.push({el:e,a:a,en:v})})});
+/* ===== Learning path: "Step 2 of 6" bar on the six learning pages; steps you have opened get a tick ===== */
+(function(){
+  var P=[["board.html","🧩","Table","Bàn chơi"],["turn.html","⏰","A turn","Lượt"],["actions.html","⚡","Moves","Ra chiêu"],["demo.html","🎬","Demo","Ván mẫu"],["practice.html","🎮","Play","Chơi"],["quiz.html","⭐","Quiz","Đố vui"]];
+  var file=(location.pathname.split("/").pop()||"index.html").toLowerCase(),cur=-1;
+  P.forEach(function(x,i){if(x[0]===file)cur=i});
+  var main=document.querySelector("main.wrap");if(cur<0||!main)return;
+  var seen={};try{seen=JSON.parse(localStorage.getItem("conanSteps")||"{}")||{}}catch(e){}
+  seen[file]=1;try{localStorage.setItem("conanSteps",JSON.stringify(seen))}catch(e){}
+  var nav=document.createElement("div");nav.className="steppath";nav.setAttribute("role","navigation");nav.setAttribute("aria-label","Learning steps");
+  var h='<p class="sp-head" data-vi="Bước '+(cur+1)+' / '+P.length+'">Step '+(cur+1)+' of '+P.length+'</p><ol>';
+  P.forEach(function(x,i){
+    var st=i===cur?"now":seen[x[0]]?"done":"todo";
+    h+='<li class="sp-'+st+'"><a href="'+x[0]+'"'+(i===cur?' aria-current="step"':'')+'><span class="sp-dot" aria-hidden="true">'+(st==="done"?"✓":(i+1))+'</span><span class="sp-lbl" data-vi="'+x[1]+' '+x[3]+'">'+x[1]+' '+x[2]+'</span></a></li>';
+  });
+  nav.innerHTML=h+'</ol>';
+  main.insertBefore(nav,main.firstChild);
+})();
+/* ===== Phone menu: on small screens the top bar shows the current page and a Menu button that opens the full list ===== */
+(function(){
+  var nav=document.querySelector("nav.top"),wrap=nav&&nav.querySelector(".wrap");if(!wrap)return;
+  var b=document.createElement("button");b.type="button";b.className="menubtn";b.setAttribute("aria-expanded","false");
+  b.setAttribute("data-vi","☰ Mục lục");b.innerHTML="☰ Menu";
+  var sw=wrap.querySelector("[data-langsw]");wrap.insertBefore(b,sw?sw.nextSibling:null);
+  function set(open){nav.classList.toggle("open",open);b.setAttribute("aria-expanded",String(open))}
+  b.addEventListener("click",function(){set(!nav.classList.contains("open"))});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&nav.classList.contains("open")){set(false);b.focus()}});
+  document.addEventListener("click",function(e){if(nav.classList.contains("open")&&!nav.contains(e.target))set(false)});
+})();
 var dataVi=[].slice.call(document.querySelectorAll("[data-vi]")).map(function(e){return {el:e,en:e.innerHTML}});
 function applyStatic(){
   var vi=LANG==="vi";

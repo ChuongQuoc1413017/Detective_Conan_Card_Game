@@ -298,6 +298,7 @@ function view(num){
   var ja=block("能力",c.text)+block("ヒラメキ",c.hira)+block("カットイン",c.cut);
   $("#viewbody").innerHTML=pic(c,"big2")+'<div><h3>'+dots(c)+esc(c.name)+'</h3><p lang="ja">'+esc(c.jp)+'</p><p>'+esc(c.num)+' · '+esc(c.rarity)+' · '+esc(c.box)+'<br>'+esc(stats(c))+'</p>'+
     (c.traits?'<p>'+esc(t.traits)+'</p>':'')+
+    (c.type==="事件"&&window.conanStoryHTML?conanStoryHTML(c.jp,LANG==="vi"):'')+
     block(T("Ability","Năng lực"),t.text,1)+block(T("Flash of insight","Tia linh cảm"),t.hira,1)+block("Cut-in",t.cut,1)+'<p class="note kwtip" id="kwtip" hidden></p>'+
     (ja?'<details class="more"><summary>'+T("Original Japanese","Bản gốc tiếng Nhật")+'</summary><div class="inside" lang="ja">'+ja+'</div></details>':'')+
     (/^MR/.test(c.rarity)?'<p class="note">'+T("⭐ MR card: if it leaves the Scene during your opponent's turn, it moves to your Partner area. There it cannot deduce or take Actions, but abilities that say so still work. When a new MR enters your Scene, any MR already in your Scene or Partner area is removed.","⭐ Lá MR: nếu rời Hiện trường trong lượt của đối thủ, lá này chuyển vào khu Cộng sự. Ở đó không thể suy luận hay thực hiện Hành động, nhưng các năng lực có ghi vẫn dùng được. Khi một MR mới vào Hiện trường, MR đang ở Hiện trường hoặc khu Cộng sự sẽ bị loại.")+'</p>':'')+

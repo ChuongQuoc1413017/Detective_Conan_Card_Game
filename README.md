@@ -63,6 +63,8 @@ python3 -m http.server 8765
 | Anytime | `words.html` | Search the English and Japanese glossary (Vietnamese in VI mode). |
 | Anytime | `about.html` | Contact the author. |
 
+Steps 1 to 6 show a **Step 2 of 6** bar at the top with a dot for each step; tap a dot to jump there, and steps you have already opened get a ✓ (remembered in your browser).
+
 Use the **EN / VI** buttons in the top bar to change language. Your choice is remembered in your browser.
 
 ---
@@ -83,7 +85,9 @@ The demo is a teaching story: the card order is chosen in advance and some card 
 
 Play a simplified match against a bot with four levels.
 
-At the top of the page, a **🔍 Did you know?** box shows a random fact each time you open or refresh the page: one of 28 detectives, mystery writers, real people and stories that Gosho Aoyama drew names and ideas from (Sherlock Holmes, Edogawa Ranpo, Arsène Lupin, Hercule Poirot, Ellery Queen, Inspector Maigret and more), and which Conan characters they inspired. Each fact comes with a **🔎 Detective tip** based on it, and a link to Detective School. **🔄 Another fact** shows a different one. The facts live in `assets/facts.js`, in English and Vietnamese.
+The page is laid out for first-time players: until you have played a game, a big **🎒 Start my first game** button sits at the top. Below it are two numbered steps (**1. Who do you play against?** and **2. Pick a character and press Play**, where each deck shows its partner card picture, which you can tap to start). The opponent's deck, your own deck, the deck test and the sound and animation settings are folded into **⚙️ More options**. The daily case, puzzles and your record come last, under **More ways to play**, and the 🔍 Did you know? box sits below the game.
+
+Below the game, a **🔍 Did you know?** box shows a random fact each time you open or refresh the page: one of 28 detectives, mystery writers, real people and stories that Gosho Aoyama drew names and ideas from (Sherlock Holmes, Edogawa Ranpo, Arsène Lupin, Hercule Poirot, Ellery Queen, Inspector Maigret and more), and which Conan characters they inspired. Each fact comes with a **🔎 Detective tip** based on it, and a link to Detective School. **🔄 Another fact** shows a different one. The facts live in `assets/facts.js`, in English and Vietnamese.
 
 | Bot level | Difficulty | How it plays |
 |---|---|---|
@@ -97,9 +101,12 @@ The bot never looks at your hand or either deck, and your chosen level is rememb
 - Choose one of six starter decks or your own deck from the Deck page, and pick the bot's deck or leave it random.
 - **Own decks:** `assets/card-effects.js` reads each card's Japanese text. An ability runs only when every part of it is understood; otherwise it does nothing and the card is marked ⚠️. About 81% of printed abilities are covered, including Disguise, cards set on characters, face-up evidence, Investigate and many Case abilities. **MR cards** follow their rules from the Official Rule Manual (page 26): an MR that leaves the Scene during the opponent's turn moves to the Partner area, a new MR entering removes any MR already in your Scene or Partner area, and abilities marked as working in the Partner area can be used from there (it cannot deduce or take Actions there).
 - Unavailable moves are greyed out, with the reason shown.
+- **On phones**, the move buttons, any question (such as the opening hand or a guard) and the latest tip sit in a bar fixed to the bottom of the screen, with both players' evidence counts. Your hand is a row you swipe sideways, and tapping a card picture opens the whole card in a pop-up.
 - Press **💡 Hint** during your turn to see what the Master Sleuth bot would do in your place, and why.
 - Inspect cards, read the game log and view the Remove area.
 - **🧪 Test my deck** plays your own deck against each starter deck 100 times (bot against bot) and shows the win rates. Only supported abilities are used, so treat it as a rough guide.
+- **🤔 Which deck suits me?** Above the deck choices, a 4-question quiz (how you like to win, a favourite kind of character, how you like to play, a colour) suggests one of the six starter decks, with its partner picture and a Play button. The questions and scores are `DQS` in `practice.js`.
+- **The opposing partner talks:** the bot's partner (Conan, Sherry, Heiji, Kid, Akai or Amuro) says short in-character lines in a speech bubble above the board: at the start, on some of its turns, when it is close to winning, when a character is removed and when the game ends. When you win, your own partner congratulates you on the win screen. The lines are original, in English and Vietnamese, and live in `SAY` in `practice.js`. They are skipped in two-player games, puzzles and the daily case.
 - **🎒 Guided first game:** a game against the Novice where a coach bar explains each step and highlights the button or card to press next.
 - **👥 A friend on this device:** two players take turns on one screen. Between turns a cover screen hides both hands until the next player taps to continue, and the player to move is always shown at the bottom. The other player is asked directly when they can guard, use a Cut-in or Misdirect.
 - **🎞️ Replay:** after a game, step through it line by line or turn by turn, or let it play, with a small picture of both sides at each step.
@@ -131,6 +138,7 @@ Build a 40-card deck from the full card list.
 - **🖼️ Deck picture** draws the whole deck as one image to save or share: partner, case, counts, and every card with its copies. The official site does not allow its card pictures to be copied into an image, so booster cards are drawn as tiles (colour, level, name, AP and LP); starter-deck cards use the pictures in `Card_List` when the site is served (not when the file is opened directly).
 - Rare cards (SR, MR, SEC, SP and parallels) tilt toward the pointer and catch a foil shine.
 - A link such as `deck.html#card=B01092` opens that card.
+- **📺 The story behind this case:** every Case card shows which TV anime episodes and which manga volume its story comes from (61 of the 82 Case stories), with a Japanese Wikipedia search link. Stories not found are marked as such instead of guessed. The same box appears when you enlarge a Case in the practice game. The numbers live in `assets/stories.js`; they were matched by Japanese title against Japanese Wikipedia's anime and manga episode lists on 2026-11-29. When new Case cards arrive, add their stories there.
 - In the card view, tap a **[keyword]** to see what it means, or use **🐞 Report a problem with this card** to open a pre-filled GitHub issue.
 - Color dots carry a letter (B, G, W, R, Y, K for black) so colors can be told apart without seeing them.
 
@@ -221,6 +229,7 @@ The project uses plain HTML, CSS and JavaScript, with no build step or framework
 │   ├── fx.js          Animations, sounds and foil shine (optional)
 │   ├── facts.js       "Did you know?" facts and tips for the Play page
 │   ├── school.js      Detective School lessons and activities
+│   ├── stories.js     Anime episodes and manga volume for each Case card's story
 │   └── icons/         App icons
 ├── practice.js        Practice game, bot, puzzles and deck test
 ├── sw.js, manifest.webmanifest  Offline support and app install

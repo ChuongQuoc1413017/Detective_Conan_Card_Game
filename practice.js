@@ -275,6 +275,7 @@ function setLang(l,fromEvent){
 }
 function syncSw(){var b=document.querySelectorAll("[data-gamelang] button");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",String(b[i].dataset.l===LANG))}
 (function mountSwitch(){
+  if(document.querySelector&&document.querySelector("nav [data-langsw]"))return; /* the top bar already has EN / VI */
   if(!document.getElementById("conan-lang-css")){var st=document.createElement("style");st.id="conan-lang-css";st.textContent=".plang{display:flex;justify-content:flex-end;align-items:center;gap:0;margin:10px 0 0}.plang span{font:600 .7rem/1 ui-monospace,Menlo,monospace;letter-spacing:.05em;margin-right:8px;opacity:.7}.plang button{font:inherit;font-weight:700;font-size:.8rem;padding:6px 12px;cursor:pointer;border:2px solid #8a5a3c;background:transparent;color:inherit}.plang button:first-of-type{border-radius:6px 0 0 6px}.plang button:last-of-type{border-radius:0 6px 6px 0;border-left-width:0}.plang button[aria-pressed=true]{background:#8a5a3c;color:#fff}";document.head.appendChild(st)}
   var bar=document.createElement("div");bar.className="plang";bar.setAttribute("data-gamelang","1");bar.setAttribute("role","group");bar.setAttribute("aria-label","Language");
   bar.innerHTML='<span>LANG</span><button type="button" data-l="en" aria-pressed="false">EN</button><button type="button" data-l="vi" aria-pressed="false">VI</button>';
@@ -481,7 +482,7 @@ function mkChar(b){var c=Object.assign({},b);c.base=b;c.state="active";c.fresh=t
 function trName(c){if(c.custom)return c.trTxt||"";var T={police:"Police",thief:"Phantom thief",magistrate:"Magistrate",suzuki:"Suzuki family",det:"Detective",mouri:"Mouri Detective Agency",boys:"Detective Boys",hs:"High schooler",karate:"Karate",inv:"Inventor",sci:"Scientist",org:"Black Organization",fbi:"FBI",akai:"Akai family",cia:"CIA",shogi:"Shogi player",mpd:"Metropolitan Police",koan:"Public Security"};return (c.tr||[]).map(function(x){return V(T[x])}).join(", ")}
 
 /* ---------- game end, deck handling ---------- */
-function endGame(w,why){G.over={w:w,why:why};G.act=null;G.ask=null;if(fxOn())endFx(w,why);render();throw OVER}
+function endGame(w,why){G.over={w:w,why:why};G.act=null;G.ask=null;if(w===0||w===1)say(w===1?"win":"lose");if(fxOn())endFx(w,why);render();throw OVER}
 function takeTop(p){var c=p.deck.pop();if(c)delete c.up;if(!p.deck.length)refresh(p);return c}
 function refresh(p){
   if(!p.rem.length){endGame(1-p.i,nm(p.i)+(p.i?" had":" had")+" to refresh with an empty Remove area.")}
@@ -542,6 +543,7 @@ async function removeHandCard(p,title){
 async function removeChar(o,c,why){
   if(!leaveScene(o,c))return false;
   o.rem.push(c.base);
+  if(talkOK()&&rnd(3))say(o.i===0?"ko":"hurt");
   log(c.n+" is removed from "+(o.i?"the opponent's":"your")+" Scene"+(why?" ("+why+")":"")+".");
   settleMR();
   await onLeave(o,c,why);
@@ -2405,6 +2407,7 @@ async function startGame(keyA,keyB,sim,bots,opts){
         log(nm(i)+" redraw"+(i?"s ":" ")+ab.length+" card"+(ab.length>1?"s":"")+".");
       }
     });
+    say("start");
     for(;;){
       G.turn++;G.cur=(first+G.turn-1)%2;
       if(G.sim&&G.turn>200){G.over={w:-1,why:"turn cap"};throw OVER}
@@ -2419,7 +2422,8 @@ async function startGame(keyA,keyB,sim,bots,opts){
         });
       }
       cleanup();
-      if(G.cur===1){G.recap=[];G.recapStart=[G.p[0].ev.length,G.p[1].ev.length]}
+      if(G.cur===1){G.recap=[];G.recapStart=[G.p[0].ev.length,G.p[1].ev.length];
+        var opp=G.p[1];if(opp.phase==="solution"&&opp.lv-opp.ev.length<=2)say("ahead");else if(G.turn<=2||rnd(2))say("turn")}
       autoPhase(p);
       var starters=p.scene.slice();
       for(var s=0;s<starters.length;s++)if(p.scene.indexOf(starters[s])>-1)await trigger(p,starters[s],"main",{});
@@ -2432,6 +2436,77 @@ async function startGame(keyA,keyB,sim,bots,opts){
   if(!G.sim)gameDone();
   render();
   return G;
+}
+
+
+/* ---------- fan touches: the opposing partner talks during the game (original lines, not quotes) ---------- */
+var SAY={
+ conan:{start:[["Let's see if you can keep up with me!","Để xem bạn có theo kịp mình không nhé!"]],
+  turn:[["Hmm… something doesn't add up.","Hừm… có gì đó không khớp."],["Every clue leads somewhere.","Manh mối nào cũng dẫn tới đâu đó."]],
+  ahead:[["Just one more piece and the puzzle is complete.","Chỉ thiếu một mảnh nữa là ghép xong."]],
+  ko:[["Sorry! That was the only logical move.","Xin lỗi nhé! Đó là nước đi hợp lý duy nhất."]],
+  hurt:[["Ow… I didn't see that coming.","Ui… mình không ngờ tới chiêu đó."]],
+  win:[["Case closed. The truth always comes out!","Vụ án khép lại. Sự thật luôn lộ diện!"]],
+  lose:[["Well played… you'd make a fine detective.","Hay lắm… bạn sẽ là một thám tử giỏi đấy."]],
+  mywin:[["Great deduction, partner!","Suy luận tuyệt lắm, cộng sự!"]]},
+ org:{start:[["Don't expect any mercy from the Organization.","Đừng mong Tổ chức nương tay."]],
+  turn:[["The shadows are moving…","Bóng tối đang chuyển động…"],["Every move is being watched.","Mọi nước đi đều bị theo dõi."]],
+  ahead:[["It's almost time to make the evidence disappear.","Sắp đến lúc xóa sạch chứng cứ rồi."]],
+  ko:[["One less problem.","Bớt đi một rắc rối."]],
+  hurt:[["Tch. Careless.","Chậc. Bất cẩn quá."]],
+  win:[["No traces left behind.","Không để lại dấu vết nào."]],
+  lose:[["So the light wins… this time.","Vậy là ánh sáng thắng… lần này thôi."]],
+  mywin:[["Hmph. Not bad at all.","Hừm. Không tệ chút nào."]]},
+ heiji:{start:[["The detective of the West is here! Ready?","Thám tử miền Tây đến rồi đây! Sẵn sàng chưa?"]],
+  turn:[["Leave this one to me!","Cứ để vụ này cho tôi!"],["I'm faster than Kudo, you know.","Tôi nhanh hơn Kudo đấy nhé."]],
+  ahead:[["I can almost see the answer!","Tôi gần thấy đáp án rồi!"]],
+  ko:[["Ha! Too slow!","Ha! Chậm quá!"]],
+  hurt:[["Ouch! Kazuha's gonna laugh at me…","Ui da! Kazuha sẽ cười tôi mất…"]],
+  win:[["Told ya! The West wins!","Thấy chưa! Miền Tây thắng!"]],
+  lose:[["Argh! Rematch, right now!","Á! Đấu lại ngay!"]],
+  mywin:[["Now that's how ya solve a case!","Phá án là phải thế chứ!"]]},
+ kid:{start:[["Ladies and gentlemen, the show begins!","Thưa quý vị, màn trình diễn bắt đầu!"]],
+  turn:[["Now you see me…","Giờ thì bạn thấy tôi…"],["Watch closely, detective.","Nhìn kỹ nhé, thám tử."]],
+  ahead:[["The final trick is almost ready.","Màn ảo thuật cuối sắp sẵn sàng."]],
+  ko:[["Poof! Gone, just like magic.","Bùm! Biến mất như ảo thuật."]],
+  hurt:[["Oh? A clever trick of your own.","Ồ? Bạn cũng có chiêu hay đấy."]],
+  win:[["And for my final trick… victory!","Và màn cuối cùng… chiến thắng!"]],
+  lose:[["You caught me this time, detective.","Lần này bạn bắt được tôi rồi, thám tử."]],
+  mywin:[["A dazzling finish! Take a bow.","Kết màn rực rỡ! Cúi chào nào."]]},
+ akai:{start:[["Let's begin. I'm always aiming.","Bắt đầu thôi. Tôi luôn nhắm sẵn."]],
+  turn:[["Patience. The target will move.","Kiên nhẫn. Mục tiêu sẽ cử động."],["I've already read your next step.","Tôi đã đọc được bước tiếp theo của bạn."]],
+  ahead:[["One more shot is all I need.","Chỉ cần thêm một phát nữa."]],
+  ko:[["Target down.","Đã hạ mục tiêu."]],
+  hurt:[["Interesting. You're sharper than I thought.","Thú vị. Bạn sắc sảo hơn tôi nghĩ."]],
+  win:[["Checkmate.","Chiếu tướng."]],
+  lose:[["Well done. I'll remember that.","Làm tốt lắm. Tôi sẽ nhớ điều đó."]],
+  mywin:[["A clean finish. Good work.","Kết thúc gọn gàng. Làm tốt lắm."]]},
+ amuro:{start:[["Shall we? I'll be serving up a challenge.","Bắt đầu nhé? Tôi sẽ phục vụ bạn một thử thách."]],
+  turn:[["Everything is going according to plan.","Mọi thứ đang theo đúng kế hoạch."],["Public Security never rests.","Công an không bao giờ nghỉ."]],
+  ahead:[["The pieces are falling into place.","Các mảnh ghép đang vào đúng chỗ."]],
+  ko:[["Sorry, I have a country to protect.","Xin lỗi, tôi còn cả đất nước phải bảo vệ."]],
+  hurt:[["Hm. I'll have to adjust the plan.","Hừm. Phải chỉnh lại kế hoạch thôi."]],
+  win:[["Plan complete.","Kế hoạch hoàn tất."]],
+  lose:[["Impressive. I underestimated you.","Ấn tượng đấy. Tôi đã đánh giá thấp bạn."]],
+  mywin:[["Perfect timing. Well done!","Đúng lúc tuyệt vời. Giỏi lắm!"]]},
+ any:{start:[["Good luck. You'll need it!","Chúc may mắn. Bạn sẽ cần đấy!"]],
+  turn:[["My move. Let's see…","Đến lượt tôi. Để xem nào…"],["I have a plan.","Tôi có kế hoạch rồi."]],
+  ahead:[["I'm one step from solving it!","Tôi chỉ còn một bước nữa là phá án!"]],
+  ko:[["Got you!","Bắt được rồi!"]],
+  hurt:[["Hey, that was mine!","Này, đó là của tôi mà!"]],
+  win:[["Case solved!","Phá án rồi!"]],
+  lose:[["You win this one!","Ván này bạn thắng!"]],
+  mywin:[["We did it, partner!","Mình làm được rồi, cộng sự!"]]}
+};
+function sayPick(key,ev){var set=SAY[key]||SAY.any,l=set[ev]||SAY.any[ev];return l?l[rnd(l.length)]:null}
+function sayLine(key,ev){var x=sayPick(key,ev);return x?TT(x[0],x[1]):""}
+function talkOK(){return G&&!G.sim&&!G.hot&&G.puzzle===undefined&&!G.daily}
+/* the opponent (player 1) says something; shown above the board, and in the bar on phones */
+function say(ev){if(!talkOK())return;var x=sayPick(G.p[1].def.key,ev);if(x)G.say={t:x,ev:ev}}
+function sayHTML(){
+  if(!G||!G.say||!talkOK())return "";
+  var d=G.p[1].def,pic=cimg(d.set,d.partnerNo,"sayimg",d.partner.n);
+  return '<div class="saybub say-'+G.say.ev+'">'+(pic?'<span class="saypic">'+pic+'</span>':'')+'<div><b>'+d.partner.n+'</b><span>“'+TT(G.say.t[0],G.say.t[1])+'”</span></div></div>';
 }
 
 /* ---------- hint for the player ---------- */
@@ -2575,6 +2650,7 @@ function endFx(w,why){
   if(G.hot)title=TT("Player "+(seatOf(G.p[w])+1)+" wins!","Người chơi "+(seatOf(G.p[w])+1)+" thắng!");
   else if(G.puzzle!==undefined||G.daily)title=w===0?TT("Puzzle solved!","Giải được rồi!"):TT("Not yet","Chưa được");
   else title=w===0?TT("Case solved!","Phá án thành công!"):TT("The other side solved it","Đối thủ đã phá án");
+  if(talkOK()){var sp=w===0?G.p[0]:G.p[1],ln=sayLine(sp.def.key,w===0?"mywin":"win");if(ln)why='<span class="fx-say">'+sp.def.partner.n+': “'+ln+'”</span>'+why}
   FX.celebrate({win:win,title:title,sub:why});
 }
 
@@ -2772,13 +2848,87 @@ function settingsHTML(){
     '<div class="pbtns"><span class="mono">'+TT("Sound","Âm thanh")+'</span>'+b("sound",true,TT("On","Bật"))+b("sound",false,TT("Off","Tắt"))+'</div></div>';
 }
 var OPPKIND="bot";
-function extrasHTML(){
-  return dailyHTML()+
-    '<div class="pbtns modes"><button class="btn" data-a="tutor">🎒 '+TT("Guided first game","Ván đầu có hướng dẫn")+'</button>'+
-    '<span class="mono" style="align-self:center">'+TT("Play against","Đấu với")+'</span><button class="btn '+(OPPKIND==="bot"?'':'ghost')+'" data-a="oppkind" data-v="bot" aria-pressed="'+(OPPKIND==="bot")+'">🤖 '+TT("A bot","Bot")+'</button><button class="btn '+(OPPKIND==="hot"?'':'ghost')+'" data-a="oppkind" data-v="hot" aria-pressed="'+(OPPKIND==="hot")+'">👥 '+TT("A friend on this device","Bạn bè trên cùng thiết bị")+'</button>'+
-    (FX?'<button class="btn ghost" data-a="settings" aria-expanded="'+SET_OPEN+'">⚙️ '+TT("Settings","Cài đặt")+'</button>':'')+'</div>'+
-    (OPPKIND==="hot"?'<p class="why" style="margin:0 0 10px">'+TT("Two players take turns on this device. Player 1 picks a deck below; Player 2 gets the deck chosen under “Bot plays”. The screen hides each hand when the device changes hands. In the log, “You” means the player whose turn it is.","Hai người thay phiên trên cùng thiết bị. Người chơi 1 chọn bộ bài bên dưới; Người chơi 2 dùng bộ bài chọn ở mục “Bot chơi”. Màn hình che bài khi đổi người. Trong nhật ký, “Bạn” là người đang tới lượt.")+'</p>':'')+
-    (SET_OPEN?settingsHTML():'')+recordHTML();
+
+/* ---------- "Which deck suits me?" quiz on the Play page ---------- */
+var DQ=null;
+var DQS=[
+ {q:["How do you like to win?","Bạn thích thắng theo cách nào?"],a:[
+  [["Fast! Rush in and attack.","Nhanh! Xông lên tấn công."],{conan:2,akai:2,heiji:1}],
+  [["Trick my opponent.","Đánh lừa đối thủ."],{kid:3}],
+  [["Knock out the other side's characters.","Hạ gục nhân vật bên kia."],{org:2,heiji:2}],
+  [["Build a strong team that keeps coming back.","Xây một đội mạnh, ngã rồi lại đứng lên."],{amuro:3,kid:1}]]},
+ {q:["Which kind of character do you like best?","Bạn thích kiểu nhân vật nào nhất?"],a:[
+  [["A brilliant detective","Thám tử thiên tài"],{conan:2,heiji:2}],
+  [["A mysterious thief","Siêu trộm bí ẩn"],{kid:3}],
+  [["A cool secret agent","Đặc vụ ngầu"],{akai:2,amuro:2}],
+  [["A villain in black","Kẻ phản diện áo đen"],{org:3}]]},
+ {q:["During a game, you would rather…","Khi chơi, bạn thích…"],a:[
+  [["Keep it simple","Chơi đơn giản"],{conan:2}],
+  [["Plan every move carefully","Tính kỹ từng nước"],{amuro:2,org:1}],
+  [["Take risks and go all in","Liều một phen"],{akai:2,heiji:1}],
+  [["Surprise everyone","Làm mọi người bất ngờ"],{kid:2}]]},
+ {q:["Pick a colour","Chọn một màu"],a:[
+  [["🔵 Blue","🔵 Xanh dương"],{conan:1}],[["⚫ Black","⚫ Đen"],{org:1}],[["🟢 Green","🟢 Xanh lá"],{heiji:1}],
+  [["⚪ White","⚪ Trắng"],{kid:1}],[["🔴 Red","🔴 Đỏ"],{akai:1}],[["🟡 Yellow","🟡 Vàng"],{amuro:1}]]}
+];
+var DQWHY={
+ conan:["Fast attackers and surprise Cut-ins. A great first deck, and the one the guided game uses.","Nhân vật tấn công nhanh và Cut-in bất ngờ. Bộ bài đầu tay tuyệt vời, cũng là bộ dùng trong ván có hướng dẫn."],
+ org:["You remove the other side's characters and can even win by destroying evidence.","Bạn loại bỏ nhân vật bên kia và còn có thể thắng bằng cách tiêu hủy chứng cứ."],
+ heiji:["Heiji and Kazuha put opposing characters to sleep, so you can attack while they rest.","Heiji và Kazuha cho nhân vật đối phương đi ngủ, để bạn tấn công khi chúng còn nghỉ."],
+ kid:["Stun tricks keep the other side's characters down, and your team keeps bouncing back.","Chiêu làm choáng giữ nhân vật bên kia gục lâu, còn đội bạn liên tục đứng dậy."],
+ akai:["FBI attackers whose Actions are hard to guard. Bold and direct.","Nhân vật FBI có Hành động khó đỡ. Mạnh mẽ và thẳng thắn."],
+ amuro:["A team that grows stronger together and brings characters back from the Remove area.","Một đội mạnh dần lên cùng nhau và đưa nhân vật quay lại từ Khu loại bỏ."]
+};
+function dqResult(){var best=null,bs=-1;["conan","kid","heiji","akai","amuro","org"].forEach(function(k){if(DECKS[k]&&(DQ.sc[k]||0)>bs){bs=DQ.sc[k]||0;best=k}});return best}
+function dqHTML(){
+  if(!DQ)return '<button type="button" class="btn ghost dqopen" data-a="dqopen">🤔 '+TT("Not sure? Take a 4-question quiz","Chưa biết chọn? Làm bài đố 4 câu")+'</button>';
+  var h='<div class="panel dkq">';
+  if(DQ.i<DQS.length){
+    var Q=DQS[DQ.i];
+    h+='<div class="dqtop"><span class="mono">'+TT("Question","Câu")+' '+(DQ.i+1)+' / '+DQS.length+'</span><button type="button" class="chip" data-a="dqclose">✕ '+TT("Close","Đóng")+'</button></div>'+
+      '<div class="dqbar"><i style="width:'+Math.round(100*DQ.i/DQS.length)+'%"></i></div><h3>'+TT(Q.q[0],Q.q[1])+'</h3><div class="dqopts">'+
+      Q.a.map(function(a,i){return '<button type="button" class="btn ghost" data-a="dqans" data-v="'+i+'">'+TT(a[0][0],a[0][1])+'</button>'}).join("")+'</div>';
+  }else{
+    var k=dqResult(),d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
+    h+='<div class="dqtop"><span class="mono">'+TT("Your deck","Bộ bài của bạn")+'</span><button type="button" class="chip" data-a="dqclose">✕ '+TT("Close","Đóng")+'</button></div>'+
+      '<div class="dqres dk-'+d.color+'">'+(pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+d.name)+'">'+pic+'</button>':'')+
+      '<div><h3>'+TT("You're a "+d.name+" player!","Bạn hợp với bộ "+d.name+"!")+'</h3><p>'+TT(DQWHY[k][0],DQWHY[k][1])+'</p><p class="why">'+TT("Partner","Cộng sự")+': '+d.partner.n+'</p>'+
+      '<div class="pbtns"><button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button><button type="button" class="btn ghost" data-a="dqopen">'+TT("🔄 Try again","🔄 Làm lại")+'</button></div></div></div>';
+  }
+  return h+'</div>';
+}
+
+/* ---------- the Play menu: guided game first, then two simple steps, then everything else ---------- */
+var MORE_OPEN=false;
+function menuHTML(){
+  var mine=loadCustom(),r=recGet(),newbie=!r.tutor&&!tot(r.w)&&!tot(r.l);
+  var hot=OPPKIND==="hot",h='<div class="panel pmenu">';
+  if(baseOK===-2)h+='<div class="note" style="margin:0 0 12px">Card images were not found. To see them, keep this HTML file next to your <b>Card_List</b> folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.</div>';
+  if(newbie)h+='<div class="starthero"><span class="sh-ico" aria-hidden="true">🎒</span><div><h3>'+TT("New here? Start with a guided game","Mới chơi? Bắt đầu với ván có hướng dẫn")+'</h3><p>'+TT("A coach shows you what to press, one step at a time. You play Conan against the easiest bot.","Huấn luyện viên chỉ cho bạn bấm gì, từng bước một. Bạn chơi bộ Conan với bot dễ nhất.")+'</p><button class="btn bigbtn" data-a="tutor">'+TT("🎒 Start my first game","🎒 Bắt đầu ván đầu tiên")+'</button></div></div>'+
+    '<p class="why orline">'+TT("Already know the basics? Choose below.","Đã biết luật cơ bản? Chọn bên dưới.")+'</p>';
+  /* step 1 */
+  h+='<h3 class="pstep"><span>1</span>'+TT("Who do you play against?","Bạn đấu với ai?")+'</h3>'+
+    '<div class="pbtns" style="margin-bottom:8px"><button class="btn '+(hot?'ghost':'')+'" data-a="oppkind" data-v="bot" aria-pressed="'+!hot+'">🤖 '+TT("A bot","Bot")+'</button><button class="btn '+(hot?'':'ghost')+'" data-a="oppkind" data-v="hot" aria-pressed="'+hot+'">👥 '+TT("A friend on this device","Bạn bè trên cùng thiết bị")+'</button></div>';
+  if(hot)h+='<p class="why" style="margin:0 0 10px">'+TT("Two players take turns on this device. Player 1 picks a deck below; Player 2 gets the deck chosen under “Opponent's deck” in More options. The screen hides each hand when the device changes hands. In the log, “You” means the player whose turn it is.","Hai người thay phiên trên cùng thiết bị. Người chơi 1 chọn bộ bài bên dưới; Người chơi 2 dùng bộ bài chọn ở mục “Bộ bài đối thủ” trong Tùy chọn khác. Màn hình che bài khi đổi người. Trong nhật ký, “Bạn” là người đang tới lượt.")+'</p>';
+  else h+='<div class="pbtns botpick" style="margin-bottom:4px"><span class="mono" style="align-self:center">Bot level</span>'+Object.keys(BOTS).map(function(k){var b=BOTS[k];return '<button class="btn '+(BOT===k?'':'ghost')+'" data-a="botlv" data-v="'+k+'" aria-pressed="'+(BOT===k)+'"><span>'+b.name+'</span> · <small>'+b.tag+'</small></button>'}).join('')+'</div><p class="why" style="margin:0 0 10px">'+BOTS[BOT].desc+'</p>';
+  /* step 2 */
+  h+='<h3 class="pstep"><span>2</span>'+TT("Pick a character and press Play","Chọn nhân vật và bấm Chơi")+'</h3><p class="why" style="margin:0 0 10px">'+TT("Each deck is built around one character, shown on its partner card. Tap the picture or the Play button. A coin toss decides who goes first.","Mỗi bộ bài xoay quanh một nhân vật, in trên lá cộng sự. Chạm vào hình hoặc nút Chơi. Tung đồng xu để chọn ai đi trước.")+'</p>'+dqHTML()+'<div class="cols">'+
+    Object.keys(DECKS).map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
+      return '<div class="panel ctype dk dk-'+d.color+'"><h3 class="dkh">'+d.name+'</h3><div class="dkrow">'+
+        (pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+d.name)+'" title="'+TT("Play "+d.name,"Chơi bộ "+d.name)+'">'+pic+'</button>':'')+
+        '<div class="dkbody"><p class="dkwho">'+TT("Partner","Cộng sự")+': <b>'+d.partner.n+'</b></p><p>'+d.blurb+'</p><p class="why">Case: '+d.caze.n+'.</p></div></div>'+
+        '<button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button></div>'}).join("")+'</div>';
+  /* more options */
+  var note=mine.deck?TT("Your saved deck is ready: "+mine.full+" of its 40 cards are fully automated. The others still work as characters, but some of their text does nothing.","Bộ bài đã lưu sẵn sàng: "+mine.full+"/40 lá được tự động hóa đầy đủ. Các lá còn lại vẫn dùng được làm nhân vật, nhưng một phần chữ không có tác dụng."):(mine.error||TT("To play your own cards, build a deck first.","Muốn chơi bài của riêng bạn, hãy xếp bộ bài trước."));
+  h+='<details class="more moreopts"'+(MORE_OPEN||TEST?' open':'')+'><summary>⚙️ '+TT("More options: opponent's deck, your own deck, sound","Tùy chọn khác: bộ bài đối thủ, bộ bài riêng, âm thanh")+'</summary><div class="inside">'+
+    '<div class="pbtns" style="margin-bottom:12px"><span class="mono" style="align-self:center">'+TT("Opponent's deck","Bộ bài đối thủ")+'</span>'+['random'].concat(Object.keys(DECKS)).map(function(k){return '<button class="btn '+(OPP===k?'':'ghost')+'" data-a="opp" data-v="'+k+'">'+(k==='random'?'':'<span class="dot dk-'+DECKS[k].color+'"></span>')+(k==='random'?'Random':DECKS[k].name)+'</button>'}).join('')+'</div>'+
+    '<div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+
+    (FX?settingsHTML():'')+'</div></details>';
+  /* more ways to play */
+  h+='<h3 class="pstep"><span>★</span>'+TT("More ways to play","Thêm cách chơi")+'</h3>'+dailyHTML()+
+    (newbie?'':'<div class="pbtns" style="margin:0 0 10px"><button class="btn ghost" data-a="tutor">🎒 '+TT("Guided first game","Ván đầu có hướng dẫn")+'</button></div>')+
+    puzzleMenu()+recordHTML();
+  return h+'</div>';
 }
 
 /* ---------- rendering ---------- */
@@ -2800,7 +2950,7 @@ function mat(p,isMe){
   h+='<div class="cell c-file"><div class="mono">FILE area</div><div class="big">'+p.file.length+(p.partner==="file"?" + 1":"")+'</div><span>Level cap '+cap(p)+(p.partner==="file"?" (partner counts)":"")+'</span>'+(p.partner==="file"?'<span class="filepartner">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</span>':'')+'</div>';
   h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="big">'+p.deck.length+'</div><span>cards left</span></div>';
   h+='<div class="cell c-remove"><div class="mono">Remove area</div><button type="button" class="chip" data-a="rem" data-v="'+p.i+'">'+p.rem.length+' card'+(p.rem.length===1?"":"s")+' · view list</button>'+(last?'<span class="lastrem">Latest: '+last.n+'</span>':'')+(isMe?'<button type="button" class="chip" data-a="log">Game log · view</button>':'')+'</div>';
-  if(isMe)h+='<div class="cell c-hand"><div class="mono">Hand ('+p.hand.length+')</div><div class="hand">'+p.hand.map(function(c){return handCard(c,p)}).join("")+'</div></div><div class="cell c-act"><div class="mono">Your turn actions</div>'+controls(p)+'<div class="action-prompt-slot"></div>'+((G.over||G.act)?'<div><button class="btn ghost" data-a="menu">'+(G.over?"Play again":"Back to deck choice")+'</button></div>':'')+'</div>';
+  if(isMe)h+='<div class="cell c-hand"><div class="mono">Hand ('+p.hand.length+')</div><span class="swipehint">'+TT("Swipe for more cards · tap a picture to read the whole card","Vuốt để xem thêm · chạm vào hình để đọc cả lá")+'</span><div class="hand">'+p.hand.map(function(c){return handCard(c,p)}).join("")+'</div></div><div class="cell c-act'+(G.mull||G.ask?' busy':'')+'"><div class="mono">Your turn actions</div><div class="barstat">'+barStat()+'</div>'+controls(p)+'<div class="action-prompt-slot"></div>'+((G.over||G.act)?'<div class="barmenu"><button class="btn ghost" data-a="menu">'+(G.over?"Play again":"Back to deck choice")+'</button></div>':'')+'</div>';
   else {var rev=OPP_HAND_REVEALED;h+='<div class="cell c-hand opp-hand'+(rev?' opp-revealed':'')+'"><div class="mono">Opponent hand ('+p.hand.length+')</div>'+(rev?'<span class="reveal-note">Revealed by card effect</span><button type="button" class="btn ghost finish-reveal" data-a="finishReveal">Finish reveal</button><div class="hand">'+p.hand.map(opponentHandCard).join("")+'</div>':'<div class="hand">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'">Hidden<br>card</div>'}).join("")+'</div><span>Hidden until a reveal effect resolves.</span>')+'</div>'; }
   return h+'</div>';
 }
@@ -2837,7 +2987,7 @@ function controls(p){
   h+='</div>';
   if(live&&!hm){
     var w=defs.filter(function(d){return R[d[0]]}).map(function(d){return "<li>"+R[d[0]]+"</li>"}).join("");
-    if(w)h+='<div class="why">Greyed out because:<ul class="tight">'+w+'</ul></div>';
+    if(w)h+='<details class="why whybox"'+(whyOpen()?' open':'')+'><summary>'+TT("Why are some buttons grey?","Vì sao vài nút bị mờ?")+'</summary><ul class="tight">'+w+'</ul></details>';
   }
   return h;
 }
@@ -2847,14 +2997,28 @@ function puzzleMenu(){
     PUZZLES.map(function(z,i){return '<button class="btn '+(done[i]?'':'ghost')+'" data-a="puzzle" data-v="'+i+'">'+(done[i]?'✅ ':'')+(i+1)+'. '+(LANG==="vi"?z.name[1]:z.name[0])+'</button>'}).join("")+'</div>';
 }
 function findChar(uid){var r=null;G.p.forEach(function(o){o.scene.forEach(function(c){if(c.uid===uid)r=c})});return r}
-function render(){if(G&&G.sim)return;render0();xlate(root)}
+var SCROLL_HAND=false;
+function render(){if(G&&G.sim)return;render0();xlate(root);fitBar();
+  if(SCROLL_HAND){SCROLL_HAND=false;var hd=root.querySelector(".mat-me .c-hand");if(hd)try{hd.scrollIntoView({block:"start"})}catch(e){}}}
+/* ---------- phones: action bar fixed to the bottom of the screen ---------- */
+function narrow(){return !!(window.matchMedia&&window.matchMedia("(max-width:760px)").matches)}
+var WHY_OPEN=null;
+function whyOpen(){return WHY_OPEN===null?!narrow():WHY_OPEN}
+function barStat(){
+  var me=G.p[0],op=G.p[1];
+  var who=G.over?TT("Game over","Hết ván"):G.turn===0?TT("Getting ready","Chuẩn bị"):G.hot?TT("Player "+(G.seat+1)+"'s turn","Lượt của Người chơi "+(G.seat+1)):G.cur===0?TT("Your turn","Lượt của bạn"):TT("Opponent's turn","Lượt đối thủ");
+  return '<b>'+who+'</b><span>🔎 '+TT("You","Bạn")+' <b>'+me.ev.length+'/'+me.lv+'</b></span><span>'+TT("Opponent","Đối thủ")+' <b>'+op.ev.length+'/'+op.lv+'</b></span>';
+}
+function fitBar(){
+  var b=root.querySelector&&root.querySelector(".mat-me .c-act"),h=(b&&narrow())?b.offsetHeight+12:0;
+  if(document.body&&document.body.style)document.body.style.paddingBottom=h?h+"px":"";
+  if(document.documentElement&&document.documentElement.style)document.documentElement.style.scrollPaddingBottom=h?h+"px":"";
+}
+if(window.addEventListener)window.addEventListener("resize",function(){if(G&&!G.sim)fitBar()});
+if(root.addEventListener)root.addEventListener("toggle",function(e){var c=e.target.classList;if(!c)return;if(c.contains("moreopts"))MORE_OPEN=e.target.open;if(c.contains("whybox")){WHY_OPEN=e.target.open;fitBar()}},true);
 function render0(){
   if(G&&G.sim)return;
-  if(!G){
-    var mine=loadCustom();
-    var note=mine.deck?TT("Your saved deck is ready: "+mine.full+" of its 40 cards are fully automated. The others still work as characters, but some of their text does nothing.","Bộ bài đã lưu sẵn sàng: "+mine.full+"/40 lá được tự động hóa đầy đủ. Các lá còn lại vẫn dùng được làm nhân vật, nhưng một phần chữ không có tác dụng."):(mine.error||TT("To play your own cards, build a deck first.","Muốn chơi bài của riêng bạn, hãy xếp bộ bài trước."));
-    root.innerHTML='<div class="panel"><div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+(baseOK===-2?'<div class="note" style="margin:0 0 12px">Card images were not found. To see them, keep this HTML file next to your <b>Card_List</b> folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.</div>':'')+extrasHTML()+'<p>Choose your deck, and which deck the bot plays. You play first or second by coin toss, start with 5 cards and one redraw, and win by gathering enough evidence and solving the case in its solution phase.</p><div class="pbtns botpick" style="margin-bottom:4px"><span class="mono" style="align-self:center">Bot level</span>'+Object.keys(BOTS).map(function(k){var b=BOTS[k];return '<button class="btn '+(BOT===k?'':'ghost')+'" data-a="botlv" data-v="'+k+'" aria-pressed="'+(BOT===k)+'"><span>'+b.name+'</span> · <small>'+b.tag+'</small></button>'}).join('')+'</div><p class="why" style="margin:0 0 14px">'+BOTS[BOT].desc+'</p><div class="pbtns" style="margin-bottom:12px"><span class="mono" style="align-self:center">Bot plays</span>'+['random'].concat(Object.keys(DECKS)).map(function(k){return '<button class="btn '+(OPP===k?'':'ghost')+'" data-a="opp" data-v="'+k+'">'+(k==='random'?'':'<span class="dot dk-'+DECKS[k].color+'"></span>')+(k==='random'?'Random':DECKS[k].name)+'</button>'}).join('')+'</div><div class="cols">'+
-      Object.keys(DECKS).map(function(k){var d=DECKS[k];return '<div class="panel ctype dk dk-'+d.color+'"><h3 class="dkh">'+d.name+'</h3><p>'+d.blurb+'</p><p class="why">Partner: '+d.partner.n+'. Case: '+d.caze.n+'.</p><button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button></div>'}).join("")+'</div>'+puzzleMenu()+'</div>';
+  if(!G){root.innerHTML=menuHTML();return;
     return;
   }
   if(G.cover){root.innerHTML=coverHTML();xlate(root);return}
@@ -2869,7 +3033,7 @@ function render0(){
   if(G.rv!==undefined&&G.rv!==null)h+=replayHTML();
   h+=coachHTML();
   if(G.recap&&G.recap.length)h+='<div class="note recap" style="margin:0"><b>'+(G.cur===1?"What the opponent is doing":"What the opponent did last turn")+'</b><ol class="tight" style="margin:6px 0">'+G.recap.map(function(l){return "<li>"+l+"</li>"}).join("")+'</ol><span>'+"Opponent evidence: "+G.recapStart[1]+" → "+op.ev.length+". Your evidence: "+G.recapStart[0]+" → "+me.ev.length+"."+'</span></div>';
-  h+=mat(op,false)+mat(me,true);
+  h+=sayHTML()+mat(op,false)+mat(me,true);
   h+='<div class="under">';
   h+='<div class="mid">';
   if(G.over){
@@ -2887,19 +3051,21 @@ function render0(){
   }
   if(G.remView!==null&&G.remView!==undefined){
     var rp=G.p[G.remView];
-    h+='<div class="note" style="margin:0"><b>'+(G.remView?"Opponent":"Your")+' Remove area</b> · '+rp.rem.length+' card'+(rp.rem.length===1?"":"s")+', newest first. The number shows the order they were removed (1 is the oldest).'+
+    h+='<div class="note gsheet" style="margin:0"><b>'+(G.remView?"Opponent":"Your")+' Remove area</b> · '+rp.rem.length+' card'+(rp.rem.length===1?"":"s")+', newest first. The number shows the order they were removed (1 is the oldest).'+
       (rp.rem.length?'<div class="remgrid">'+rp.rem.map(function(c,i){return {c:c,n:i+1}}).reverse().map(function(x){var c=x.c;return '<div class="remc"><span class="rn">'+x.n+'</span>'+cimg(c.set,c.img,"rm",c.n)+'<small>'+c.n+'</small></div>'}).join("")+'</div>':'<div class="why" style="margin-top:6px">Nothing has been removed yet.</div>')+
       '<div><button class="btn ghost" data-a="remclose" style="margin-top:8px">Close</button></div></div>';
   }
   if(G.logView){
-    h+='<div class="note" style="margin:0"><b>Game log</b> · newest first.<ul class="plog" style="margin-top:6px;max-height:18em">'+G.log.slice(0,40).map(function(l){return "<li>"+l+"</li>"}).join("")+'</ul><div><button class="btn ghost" data-a="logclose" style="margin-top:8px">Close</button></div></div>';
+    h+='<div class="note gsheet" style="margin:0"><b>Game log</b> · newest first.<ul class="plog" style="margin-top:6px;max-height:18em">'+G.log.slice(0,40).map(function(l){return "<li>"+l+"</li>"}).join("")+'</ul><div><button class="btn ghost" data-a="logclose" style="margin-top:8px">Close</button></div></div>';
   }
-  if(G.info){var ic=findChar(G.info);if(ic)h+='<div class="note infoimg" style="margin:0">'+cimg(ic.set,ic.img,"big",ic.n)+'<div><b>'+ic.n+'</b> · Level '+ic.lv+' · '+trName(ic)+'<br>'+ic.txt+'</div></div>'}
-  if(G.zoom){h+='<div class="note infoimg" style="margin:0">'+cimg(G.zoom.set,G.zoom.img,"big",G.zoom.n)+'<div><b>'+G.zoom.n+'</b>'+(G.zoom.lv!==undefined?' · Level '+G.zoom.lv:'')+'<br>'+G.zoom.txt+'<br><button class="btn ghost" data-a="unzoom" style="margin-top:8px">Close</button></div></div>'}
-  if(G.tip&&!G.over)h+='<div class="note" style="margin:0">'+G.tip+'</div>';
+  if(G.info){var ic=findChar(G.info);if(ic)h+='<div class="note infoimg gsheet" style="margin:0">'+cimg(ic.set,ic.img,"big",ic.n)+'<div><b>'+ic.n+'</b> · Level '+ic.lv+' · '+trName(ic)+'<br>'+ic.txt+'<br><button class="btn ghost" data-a="info" data-v="'+ic.uid+'" style="margin-top:8px">Close</button></div></div>'}
+  if(G.zoom){h+='<div class="note infoimg gsheet" style="margin:0">'+cimg(G.zoom.set,G.zoom.img,"big",G.zoom.n)+'<div><b>'+G.zoom.n+'</b>'+(G.zoom.lv!==undefined?' · Level '+G.zoom.lv:'')+'<br>'+G.zoom.txt+'<br><button class="btn ghost" data-a="unzoom" style="margin-top:8px">Close</button></div></div>'}
+  if(G.tip&&!G.over)h+='<div class="note gtip" style="margin:0">'+G.tip+'</div>';
   h+='</div></div>';
   root.innerHTML=h;
   var ps=root.querySelector(".mat-me .action-prompt-slot"),pp=root.querySelector(".under .prompt");if(ps&&pp)ps.appendChild(pp);
+  if(narrow()){var tn=root.querySelector(".under .gtip"),bs=root.querySelector(".mat-me .barstat"),sb=root.querySelector(".saybub");if(tn&&bs)bs.parentNode.insertBefore(tn,bs.nextSibling);if(sb&&bs)bs.parentNode.insertBefore(sb,bs.nextSibling);
+    if(!G.seen&&G.rv==null){G.seen=true;SCROLL_HAND=true}}
   coachTarget();
   if(FX)try{afterRender(before)}catch(e){}
   if(G.ask&&G.ask!==lastAsk){var pr=root.querySelector(".prompt");if(pr&&pr.scrollIntoView)try{pr.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}}
@@ -2922,6 +3088,9 @@ root.addEventListener("click",function(e){
   if(a==="fxset"&&FX){var kv=String(v).split(":"),val=kv[1]==="true"?true:kv[1]==="false"?false:+kv[1];FX.settings[kv[0]]=val;FX.save();if(kv[0]==="sound"&&val)FX.sound("badge");render();return}
   if(a==="settings"){SET_OPEN=!SET_OPEN;render();return}
   if(a==="gsettings"&&G){G.showSet=!G.showSet;render();return}
+  if(a==="dqopen"){DQ={i:0,sc:{}};render();return}
+  if(a==="dqclose"){DQ=null;render();return}
+  if(a==="dqans"&&DQ&&DQ.i<DQS.length){var w=DQS[DQ.i].a[+v][1];Object.keys(w).forEach(function(k){DQ.sc[k]=(DQ.sc[k]||0)+w[k]});DQ.i++;render();var dq=root.querySelector(".dkq");if(dq&&dq.scrollIntoView)try{dq.scrollIntoView({block:"nearest"})}catch(e){}return}
   if(a==="oppkind"){OPPKIND=v==="hot"?"hot":"bot";render();return}
   if(a==="daily"){if(G&&!G.over)return;if(TEST&&TEST.running)return;stopReplay();startDaily();return}
   if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();startGame("conan","org",false,null,{tutor:true});return}
@@ -2942,7 +3111,7 @@ root.addEventListener("click",function(e){
   if(a==="log"&&G){G.logView=!G.logView;render();return}
   if(a==="logclose"&&G){G.logView=false;render();return}
   if(a==="zoomp"&&G){var d=G.p[nv].def;G.zoom={n:"Partner: "+d.partner.n,set:d.set,img:d.partnerNo,txt:"Partner (LP "+d.partner.lp+"). While active it can deduce, use Assist (moves to the FILE area) and declare Case Solved."};render();return}
-  if(a==="zoomk"&&G){var d2=G.p[nv].def;G.zoom={n:"Case: "+d2.caze.n,set:d2.set,img:d2.cardNo,txt:d2.caze.txt};render();return}
+  if(a==="zoomk"&&G){var d2=G.p[nv].def,kc=window.CONAN_CARDS&&CONAN_CARDS.cards.find(function(x){return x.card_num===d2.cardNo}),st=kc&&window.conanStoryHTML?conanStoryHTML(kc.title,LANG==="vi"):"";G.zoom={n:"Case: "+d2.caze.n,set:d2.set,img:d2.cardNo,txt:d2.caze.txt+st};render();return}
   if(a==="zoom"&&G){var zc=G.p[0].hand.find(function(c){return c.uid===nv});G.zoom=zc||null;render();return}
   if(a==="unzoom"&&G){G.zoom=null;render();return}
   if(a==="info"&&G){G.info=(G.info===nv?null:nv);render();return}

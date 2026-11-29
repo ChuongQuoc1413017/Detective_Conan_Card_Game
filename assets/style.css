@@ -706,3 +706,159 @@ button.sc-cell{cursor:pointer}
 .sc-track small{font-size:.72rem}
 @media (max-width:900px){.sc-tracks{grid-template-columns:repeat(6,minmax(0,1fr))}.sc-track{grid-column:span 2}.sc-track:nth-child(4),.sc-track:nth-child(5){grid-column:span 3}}
 @media (max-width:560px){.sc-tracks{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-track,.sc-track:nth-child(4){grid-column:auto}.sc-track:nth-child(5){grid-column:1/-1}.sc-track small:not(.sc-track-n){display:none}}
+
+/* ===== phones: action bar fixed to the bottom, swipeable hand, pop-up card details ===== */
+.barstat,.swipehint{display:none}
+.whybox summary{cursor:pointer;font-weight:700}
+.whybox ul{margin-top:4px}
+@media (max-width:760px){
+  .pwide{left:auto;transform:none;width:auto}
+  #pgame .mat-me .c-act{position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:55vh;overflow-y:auto;margin:0;border-radius:16px 16px 0 0;border-width:2px 0 0;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));gap:6px;box-shadow:0 -6px 18px rgba(0,0,0,.22)}
+  #pgame .c-act>.mono,#pgame .c-act.busy>.pbtns,#pgame .c-act.busy>.whybox{display:none}
+  .barstat{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-family:var(--font-display);font-size:.92rem}
+  .barstat>b{margin-right:auto}
+  .barstat span{color:var(--muted)}.barstat span b{color:var(--fg)}
+  #pgame .c-act>.pbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  #pgame .c-act>.pbtns .btn{padding:8px 4px;font-size:.82rem;line-height:1.1;min-height:40px}
+  #pgame .c-act .gtip{font-size:.84rem;padding:6px 10px;max-height:6.5em;overflow-y:auto}
+  #pgame .c-act .whybox{font-size:.8rem}
+  #pgame .c-act .prompt{margin-top:2px}
+  #pgame .c-act .barmenu .btn{padding:4px 12px;font-size:.78rem}
+  .swipehint{display:block}
+  #pgame .mat-me .c-hand{scroll-margin-top:10px}
+  .c-hand .hand{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 8px;overscroll-behavior-x:contain}
+  .c-hand .hand .pc{flex:0 0 42%;width:42%;scroll-snap-align:start}
+  .c-hand .hand .pc i{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .opp-hand .hand{flex-wrap:nowrap;overflow-x:auto}
+  .opp-hand .hand .card-back{flex:0 0 auto}
+  #pgame .under .gsheet{position:fixed;left:12px;right:12px;top:12px;z-index:60;max-height:calc(100vh - 24px);overflow-y:auto;box-shadow:0 16px 48px rgba(0,0,0,.4),0 0 0 100vmax rgba(20,12,6,.45)}
+  #pgame .under .infoimg.gsheet{flex-direction:column;align-items:center}#pgame .under .infoimg.gsheet img.big{width:min(70%,240px)}
+}
+
+/* ===== phone menu (button added by assets/site.js) ===== */
+.menubtn{display:none}
+@media (max-width:640px){
+  nav.top{padding:8px 12px 18px}
+  nav.top .wrap{gap:6px}
+  nav.top a.brand{order:0;margin-right:2px}
+  nav.top .brand img{height:38px;width:84px;border-width:2px;border-radius:10px}
+  nav.top .langsw button{padding:6px 8px}
+  nav.top a{order:4;display:none}
+  nav.top a.brand{display:inline-block}
+  nav.top a[aria-current="page"]{order:1;display:inline-block;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  nav.top .langsw{order:2;margin-left:auto}
+  .menubtn{order:3;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 12px;border-radius:999px;border:2px solid var(--line);background:var(--surface2);color:var(--fg);font:700 .95rem var(--font-display);cursor:pointer}
+  nav.top.open .menubtn{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+  nav.top.open a:not(.brand){display:block;flex:0 0 calc(50% - 3px);box-sizing:border-box;padding:10px 12px;font-size:.95rem;background:var(--surface2);border-color:var(--line);max-width:none;white-space:normal}
+  nav.top.open a[aria-current="page"]{order:4;background:var(--accent)}
+}
+@media (max-width:360px){nav.top:not(.open) a[aria-current="page"]{display:none}}
+
+/* ===== Play menu: guided game first, numbered steps ===== */
+.starthero{display:flex;gap:16px;align-items:center;margin:0 0 6px;padding:18px 20px;border:3px solid var(--gold);border-radius:18px;background:linear-gradient(135deg,var(--gold-bg),var(--surface) 80%);box-shadow:0 4px 0 var(--gold)}
+.starthero h3{margin:0 0 4px;font-size:1.35rem}
+.starthero p{margin:0 0 12px}
+.sh-ico{font-size:3rem;line-height:1;flex:none}
+.bigbtn{font-size:1.15rem;padding:12px 26px}
+.orline{margin:10px 0 4px;text-align:center}
+.pstep{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+.pstep span{display:inline-grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:1rem}
+.pmenu>.pstep:first-child{margin-top:4px}
+.moreopts{margin:16px 0 0}
+@media (max-width:560px){.starthero{flex-direction:column;text-align:center;padding:16px}.bigbtn{width:100%}}
+@media (max-width:560px){.pmenu .botpick{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pmenu .botpick>.mono{grid-column:1/-1}.pmenu .botpick .btn{padding:8px 6px;font-size:.88rem;line-height:1.15}.pmenu .botpick .btn small{display:block}.pmenu .botpick .btn>span+small{margin-top:2px}}
+@media (max-width:560px){
+  .pmenu.panel{padding:12px}
+  .pmenu .cols{gap:10px}
+  .pmenu .ctype.dk{padding:10px 12px;gap:6px}
+  .pmenu .ctype.dk .dkh{margin:0;font-size:1rem;padding:6px 10px}
+  .pmenu .ctype.dk p{margin:0;font-size:.88rem;line-height:1.35}
+  .pmenu .ctype.dk p.why{display:none}
+  .pmenu .ctype.dk .btn{padding:7px 16px;font-size:.92rem}
+}
+
+/* ===== home: plain "How do you win?" steps ===== */
+.goallead{margin:6px 0 0;font-size:1.02rem}
+.goal .gn{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:4px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:.9rem;vertical-align:2px}
+.goal .t>span{display:block}
+.goal .gw{display:inline-block;margin-top:10px;padding:3px 9px;border:1px dashed var(--line);border-radius:999px;font-size:.78rem;color:var(--muted)}
+.goal .gw b{display:inline;font:inherit;font-weight:700;color:var(--fg);margin:0}
+.goalwarn{margin:14px 0 0;padding:10px 14px;border:2px solid var(--gold);border-radius:14px;background:var(--gold-bg)}
+.goal .t b span{color:inherit;font-size:inherit}
+.goalwarn+h2{margin-top:40px}
+.goal div .t .gw b{display:inline;font-family:inherit;font-size:inherit;margin:0}
+
+/* ===== Play menu: decks shown by their partner character ===== */
+.dkrow{display:flex;gap:12px;align-items:flex-start}
+.dkpic{flex:none;padding:0;border:0;background:none;cursor:pointer;border-radius:8px;line-height:0;transition:transform .15s}
+.dkpic:hover,.dkpic:focus-visible{transform:translateY(-3px) rotate(-2deg)}
+.dkpic img.dkp{width:92px;height:auto;border-radius:6px;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.dkbody{min-width:0}
+.dkbody p{margin:0 0 6px}
+.dkwho{font-size:.92rem}
+@media (max-width:560px){.dkpic img.dkp{width:72px}.pmenu .ctype.dk .dkwho{font-size:.85rem}}
+@media (prefers-reduced-motion:reduce){.dkpic{transition:none}.dkpic:hover{transform:none}}
+
+/* ===== fan touches: the opposing partner speaks ===== */
+.saybub{display:flex;align-items:center;gap:10px;max-width:560px;padding:8px 14px 8px 8px;background:var(--surface);border:2px solid var(--brown-line);border-radius:16px 16px 16px 4px;box-shadow:0 3px 0 var(--brown-line);animation:sayin .35s ease}
+.saybub b{display:block;font-family:var(--font-display);font-size:.85rem;color:var(--muted);line-height:1.1}
+.saybub span{font-size:.95rem;line-height:1.3}
+.saypic{flex:none;width:42px;height:42px;border-radius:50%;overflow:hidden;border:2px solid var(--brown-line);background:var(--bg);line-height:0}
+.saypic img.sayimg{width:100%;height:auto;object-fit:cover;object-position:50% 18%;transform:scale(1.9) translateY(12%)}
+.say-win,.say-ahead{border-color:var(--bad)}
+.say-lose,.say-hurt{border-color:var(--good)}
+@keyframes sayin{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.saybub{animation:none}}
+.fx-say{display:block;margin:2px 0 6px;font-style:italic;color:var(--fg)}
+@media (max-width:760px){#pgame .c-act .saybub{max-width:none;padding:5px 10px 5px 5px;box-shadow:none;border-width:1px}#pgame .c-act .saypic{width:32px;height:32px}#pgame .c-act .saybub span{font-size:.85rem}}
+
+/* ===== Play menu: which deck suits me? ===== */
+.dqopen{margin:0 0 12px}
+.dkq{margin:0 0 14px;border:2px solid var(--accent);display:grid;gap:10px}
+.dkq h3{margin:0}
+.dqtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dqbar{height:8px;border-radius:999px;background:var(--surface2);overflow:hidden}
+.dqbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.dqopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.dqopts .btn{text-align:left;white-space:normal}
+.dqres{display:flex;gap:14px;align-items:flex-start}
+.dqres p{margin:4px 0 8px}
+@media (max-width:560px){.dqopts{grid-template-columns:1fr}}
+
+/* ===== Case cards: the story behind the case ===== */
+.story{display:grid;gap:3px;margin:10px 0;padding:10px 12px;border:2px dashed var(--brown-line);border-radius:14px;background:var(--surface2,var(--surface))}
+.story b{font-family:var(--font-display)}
+.story span{font-size:.92rem}
+.story small{color:var(--muted);font-size:.78rem}
+
+/* ===== home: smaller logo so the first steps show sooner ===== */
+.hero{max-width:520px;margin:18px auto 0;border-width:6px;border-radius:20px}
+.hero img{max-height:150px;object-fit:contain}
+@media (max-width:560px){.hero{max-width:300px;margin-top:12px;border-width:4px;border-radius:16px}.hero img{max-height:90px}.hero+.pagehead{padding-top:16px}}
+
+/* ===== Detective School marked as a bonus ===== */
+.tile-bonus{border-style:dashed;background:linear-gradient(135deg,var(--gold-bg),var(--surface) 70%)}
+.bonustag{position:absolute;top:22px;right:14px;padding:2px 10px;border-radius:999px;background:var(--gold);color:#2b1608;font:700 .78rem var(--font-display)}
+.bonusnote{margin:10px 0 0}
+
+/* ===== learning path bar (assets/site.js) ===== */
+.steppath{margin:18px 0 0}
+.sp-head{margin:0 0 6px;font:700 .8rem var(--font-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.steppath ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;counter-reset:none}
+.steppath li{position:relative;text-align:center}
+.steppath li+li::before{content:"";position:absolute;top:15px;right:50%;width:100%;height:3px;background:var(--line);z-index:0}
+.steppath li.sp-done+li::before,.steppath li.sp-done+li.sp-now::before{background:var(--accent)}
+.steppath a{position:relative;z-index:1;display:grid;justify-items:center;gap:3px;text-decoration:none;color:var(--muted)}
+.sp-dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:2px solid var(--line);background:var(--surface);font:700 .9rem var(--font-display)}
+.sp-done .sp-dot{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.sp-now .sp-dot{width:36px;height:36px;margin-top:-2px;border-color:var(--accent);background:var(--gold-bg);color:var(--fg);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+.sp-now a{color:var(--fg);font-weight:700}
+.sp-lbl{font-size:.8rem;line-height:1.15}
+.steppath a:hover .sp-dot{border-color:var(--accent)}
+.steppath+.pagehead{padding-top:16px}
+@media (max-width:560px){.sp-lbl{font-size:.68rem}.steppath li:not(.sp-now) .sp-lbl{visibility:hidden;height:0}.sp-now .sp-lbl{white-space:nowrap}}
+
+/* ===== home: "nothing to install" reassurance ===== */
+.easychips{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.easychips li{padding:5px 12px;border:2px solid var(--line);border-radius:999px;background:var(--surface);font-size:.9rem;font-weight:600}
+@media (max-width:560px){.easychips li{font-size:.84rem;padding:4px 10px}}
