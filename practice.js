@@ -2818,7 +2818,8 @@ function dailyHTML(){
 function coachHTML(){
   if(!G.tutor||G.over||G.cover)return "";
   var t;
-  if(G.mull)t=TT("Welcome! You win by collecting as much evidence as your case level and then declaring Case Solved. First, your opening hand: tap any high-level card (6 or more) to redraw it, then press the button.","Chào mừng! Bạn thắng khi gom đủ chứng cứ bằng cấp Vụ án rồi tuyên bố Phá án. Trước tiên là bài khởi đầu: chạm các lá cấp cao (6 trở lên) để đổi, rồi bấm nút.");
+  if(G.mull&&G.p[0].def.caze.alt)t=TT("Welcome! You play the Black Organization. You collect evidence like everyone else, but instead of Case Solved your partner declares Evidence Destruction: in the solution phase, give up as much evidence as your case level and the opponent loses. First, your opening hand: tap any high-level card (6 or more) to redraw it, then press the button.","Chào mừng! Bạn chơi Tổ chức Áo Đen. Bạn vẫn gom chứng cứ như mọi người, nhưng thay vì Phá án, cộng sự của bạn tuyên bố Tiêu hủy chứng cứ: ở giai đoạn giải đáp, bỏ đi số chứng cứ bằng cấp vụ án và đối thủ thua. Trước tiên là bài khởi đầu: chạm các lá cấp cao (6 trở lên) để đổi, rồi bấm nút.");
+  else if(G.mull)t=TT("Welcome! You win by collecting as much evidence as your case level and then declaring Case Solved. First, your opening hand: tap any high-level card (6 or more) to redraw it, then press the button.","Chào mừng! Bạn thắng khi gom đủ chứng cứ bằng cấp Vụ án rồi tuyên bố Phá án. Trước tiên là bài khởi đầu: chạm các lá cấp cao (6 trở lên) để đổi, rồi bấm nút.");
   else if(G.ask)t=TT("Choose one of the options in the box. Each one says what it does.","Chọn một lựa chọn trong khung. Mỗi lựa chọn đều ghi rõ tác dụng.");
   else if(G.act&&G.cur===0)t=suggest().replace(/^💡\s*/,"");
   else t=TT("The bot is taking its turn. The box at the top lists what it does, step by step.","Bot đang chơi lượt của nó. Khung phía trên liệt kê từng việc nó làm.");
@@ -2891,20 +2892,28 @@ function dqHTML(){
   }else{
     var k=dqResult(),d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
     h+='<div class="dqtop"><span class="mono">'+TT("Your deck","Bộ bài của bạn")+'</span><button type="button" class="chip" data-a="dqclose">✕ '+TT("Close","Đóng")+'</button></div>'+
-      '<div class="dqres dk-'+d.color+'">'+(pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+d.name)+'">'+pic+'</button>':'')+
+      '<div class="dqres dk-'+d.color+'">'+(pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'">'+pic+'</button>':'')+
       '<div><h3>'+TT("You're a "+d.name+" player!","Bạn hợp với bộ "+d.name+"!")+'</h3><p>'+TT(DQWHY[k][0],DQWHY[k][1])+'</p><p class="why">'+TT("Partner","Cộng sự")+': '+d.partner.n+'</p>'+
-      '<div class="pbtns"><button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button><button type="button" class="btn ghost" data-a="dqopen">'+TT("🔄 Try again","🔄 Làm lại")+'</button></div></div></div>';
+      '<div class="pbtns"><button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button><button type="button" class="btn ghost" data-a="tutor" data-v="'+k+'">'+TT("🎒 Try it with a coach","🎒 Thử với huấn luyện viên")+'</button><button type="button" class="btn ghost" data-a="dqopen">'+TT("🔄 Try again","🔄 Làm lại")+'</button></div></div></div>';
   }
   return h+'</div>';
 }
 
+var TUTOR_PICK=false;
+function tutorPickHTML(){
+  if(!TUTOR_PICK)return "";
+  return '<div class="tutorpick"><p class="why">'+TT("Pick who you want to play. The coach helps the same way with every deck, and the bot plays its easiest level.","Chọn nhân vật bạn muốn chơi. Huấn luyện viên giúp như nhau với mọi bộ bài, và bot chơi ở mức dễ nhất.")+'</p><div class="tpgrid">'+
+    Object.keys(DECKS).filter(function(k){return k!=="custom"}).map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
+      return '<button type="button" class="tpbtn dk-'+d.color+'" data-a="tutor" data-v="'+k+'">'+pic+'<b>'+d.name+'</b></button>'}).join("")+'</div></div>';
+}
 /* ---------- the Play menu: guided game first, then two simple steps, then everything else ---------- */
 var MORE_OPEN=false;
 function menuHTML(){
   var mine=loadCustom(),r=recGet(),newbie=!r.tutor&&!tot(r.w)&&!tot(r.l);
   var hot=OPPKIND==="hot",h='<div class="panel pmenu">';
+  if(FX)h+='<div class="menutools"><button type="button" class="chip" data-a="settings" aria-expanded="'+SET_OPEN+'">⚙️ '+TT("Sound & animations","Âm thanh & hoạt ảnh")+'</button></div>'+(SET_OPEN?settingsHTML():'');
   if(baseOK===-2)h+='<div class="note" style="margin:0 0 12px">Card images were not found. To see them, keep this HTML file next to your <b>Card_List</b> folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.</div>';
-  if(newbie)h+='<div class="starthero"><span class="sh-ico" aria-hidden="true">🎒</span><div><h3>'+TT("New here? Start with a guided game","Mới chơi? Bắt đầu với ván có hướng dẫn")+'</h3><p>'+TT("A coach shows you what to press, one step at a time. You play Conan against the easiest bot.","Huấn luyện viên chỉ cho bạn bấm gì, từng bước một. Bạn chơi bộ Conan với bot dễ nhất.")+'</p><button class="btn bigbtn" data-a="tutor">'+TT("🎒 Start my first game","🎒 Bắt đầu ván đầu tiên")+'</button></div></div>'+
+  if(newbie)h+='<div class="starthero"><span class="sh-ico" aria-hidden="true">🎒</span><div><h3>'+TT("New here? Start with a guided game","Mới chơi? Bắt đầu với ván có hướng dẫn")+'</h3><p>'+TT("A coach shows you what to press, one step at a time. You play Conan against the easiest bot.","Huấn luyện viên chỉ cho bạn bấm gì, từng bước một. Bạn chơi bộ Conan với bot dễ nhất.")+'</p><button class="btn bigbtn" data-a="tutor">'+TT("🎒 Start my first game","🎒 Bắt đầu ván đầu tiên")+'</button> <button type="button" class="btn ghost" data-a="tutorpick" aria-expanded="'+TUTOR_PICK+'">'+TT("…or pick another character","…hoặc chọn nhân vật khác")+'</button>'+tutorPickHTML()+'</div></div>'+
     '<p class="why orline">'+TT("Already know the basics? Choose below.","Đã biết luật cơ bản? Chọn bên dưới.")+'</p>';
   /* step 1 */
   h+='<h3 class="pstep"><span>1</span>'+TT("Who do you play against?","Bạn đấu với ai?")+'</h3>'+
@@ -2915,18 +2924,17 @@ function menuHTML(){
   h+='<h3 class="pstep"><span>2</span>'+TT("Pick a character and press Play","Chọn nhân vật và bấm Chơi")+'</h3><p class="why" style="margin:0 0 10px">'+TT("Each deck is built around one character, shown on its partner card. Tap the picture or the Play button. A coin toss decides who goes first.","Mỗi bộ bài xoay quanh một nhân vật, in trên lá cộng sự. Chạm vào hình hoặc nút Chơi. Tung đồng xu để chọn ai đi trước.")+'</p>'+dqHTML()+'<div class="cols">'+
     Object.keys(DECKS).map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
       return '<div class="panel ctype dk dk-'+d.color+'"><h3 class="dkh">'+d.name+'</h3><div class="dkrow">'+
-        (pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+d.name)+'" title="'+TT("Play "+d.name,"Chơi bộ "+d.name)+'">'+pic+'</button>':'')+
+        (pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'" title="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'">'+pic+'</button>':'')+
         '<div class="dkbody"><p class="dkwho">'+TT("Partner","Cộng sự")+': <b>'+d.partner.n+'</b></p><p>'+d.blurb+'</p><p class="why">Case: '+d.caze.n+'.</p></div></div>'+
         '<button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button></div>'}).join("")+'</div>';
   /* more options */
   var note=mine.deck?TT("Your saved deck is ready: "+mine.full+" of its 40 cards are fully automated. The others still work as characters, but some of their text does nothing.","Bộ bài đã lưu sẵn sàng: "+mine.full+"/40 lá được tự động hóa đầy đủ. Các lá còn lại vẫn dùng được làm nhân vật, nhưng một phần chữ không có tác dụng."):(mine.error||TT("To play your own cards, build a deck first.","Muốn chơi bài của riêng bạn, hãy xếp bộ bài trước."));
-  h+='<details class="more moreopts"'+(MORE_OPEN||TEST?' open':'')+'><summary>⚙️ '+TT("More options: opponent's deck, your own deck, sound","Tùy chọn khác: bộ bài đối thủ, bộ bài riêng, âm thanh")+'</summary><div class="inside">'+
+  h+='<details class="more moreopts"'+(MORE_OPEN||TEST?' open':'')+'><summary>⚙️ '+TT("More options: opponent's deck, your own deck","Tùy chọn khác: bộ bài đối thủ, bộ bài riêng")+'</summary><div class="inside">'+
     '<div class="pbtns" style="margin-bottom:12px"><span class="mono" style="align-self:center">'+TT("Opponent's deck","Bộ bài đối thủ")+'</span>'+['random'].concat(Object.keys(DECKS)).map(function(k){return '<button class="btn '+(OPP===k?'':'ghost')+'" data-a="opp" data-v="'+k+'">'+(k==='random'?'':'<span class="dot dk-'+DECKS[k].color+'"></span>')+(k==='random'?'Random':DECKS[k].name)+'</button>'}).join('')+'</div>'+
-    '<div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+
-    (FX?settingsHTML():'')+'</div></details>';
+    '<div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+'</div></details>';
   /* more ways to play */
   h+='<h3 class="pstep"><span>★</span>'+TT("More ways to play","Thêm cách chơi")+'</h3>'+dailyHTML()+
-    (newbie?'':'<div class="pbtns" style="margin:0 0 10px"><button class="btn ghost" data-a="tutor">🎒 '+TT("Guided first game","Ván đầu có hướng dẫn")+'</button></div>')+
+    (newbie?'':'<div class="pbtns" style="margin:0 0 10px"><button class="btn ghost" data-a="tutorpick" aria-expanded="'+TUTOR_PICK+'">🎒 '+TT("Guided game with a coach","Ván có huấn luyện viên")+'</button></div>'+tutorPickHTML())+
     puzzleMenu()+recordHTML();
   return h+'</div>';
 }
@@ -3093,7 +3101,8 @@ root.addEventListener("click",function(e){
   if(a==="dqans"&&DQ&&DQ.i<DQS.length){var w=DQS[DQ.i].a[+v][1];Object.keys(w).forEach(function(k){DQ.sc[k]=(DQ.sc[k]||0)+w[k]});DQ.i++;render();var dq=root.querySelector(".dkq");if(dq&&dq.scrollIntoView)try{dq.scrollIntoView({block:"nearest"})}catch(e){}return}
   if(a==="oppkind"){OPPKIND=v==="hot"?"hot":"bot";render();return}
   if(a==="daily"){if(G&&!G.over)return;if(TEST&&TEST.running)return;stopReplay();startDaily();return}
-  if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();startGame("conan","org",false,null,{tutor:true});return}
+  if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();var tk=(v&&DECKS[v]&&v!=="custom")?v:"conan";TUTOR_PICK=false;startGame(tk,tk==="org"?"conan":"org",false,null,{tutor:true});return}
+  if(a==="tutorpick"){TUTOR_PICK=!TUTOR_PICK;render();return}
   if(a==="replay"&&G&&G.frames){G.rv=0;render();try{root.scrollIntoView({block:"start",behavior:"smooth"})}catch(x){}return}
   if(a==="rvclose"&&G){stopReplay();G.rv=null;render();return}
   if(a==="rvgo"&&G&&G.frames){G.rv=Math.max(0,Math.min(G.frames.length-1,nv));render();return}
