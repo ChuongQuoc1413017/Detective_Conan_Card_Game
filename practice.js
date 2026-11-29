@@ -5,7 +5,8 @@ var OVER={over:true}, G=null, UID=0, OPP="random", lastAsk=null, OPP_HAND_REVEAL
 var BOTS={easy:{name:"Novice",tag:"Easy",desc:"Plays at random and often misses chances. Good for your first games."},
   normal:{name:"Sleuth",tag:"Normal",desc:"Plays its strongest cards and mostly gathers evidence."},
   hard:{name:"Master Sleuth",tag:"Hard",desc:"Attacks your evidence, picks off sleeping characters and guards with care."},
-  expert:{name:"Detective vs Sleuth",tag:"Expert",desc:"Thinks ahead: tries each move it could make, plays the next few turns out in its head, and picks the move that works out best. It never looks at your hand or the order of either deck."}};
+  expert:{name:"Detective vs Sleuth",tag:"Expert",desc:"Thinks ahead: tries each move it could make, plays the next few turns out in its head, and picks the move that works out best. It never looks at your hand or the order of either deck."},
+  supreme:{name:"Supreme Detective",tag:"Legend",desc:"The final challenge. Only the very best detectives beat it."}};
 var BOT="normal";
 try{var savedBot=localStorage.getItem("conanBot");if(BOTS[savedBot])BOT=savedBot}catch(e){}
 /* ===== Language (EN / VI) for the practice game ===== */
@@ -32,7 +33,7 @@ var EX={
  "Revealed by card effect":"Được lật bởi hiệu ứng của lá bài","Finish reveal":"Xong lật bài","Hidden":"Lá bài","card":"ẩn","Hidden until a reveal effect resolves.":"Ẩn cho đến khi một hiệu ứng lật bài được thực hiện.",
  "Case phase":"Giai đoạn vụ án","Solution phase":"Giai đoạn giải đáp","Active":"Hoạt động","Sleeping":"Đang ngủ","Stunned":"Bị choáng","Just arrived":"Vừa vào","In FILE area":"Trong Khu FILE","In hand":"Trên tay",
  "Random":"Ngẫu nhiên","Bot plays":"Bot chơi bộ",
- "Bot level":"Độ khó","Novice":"Tân binh","Sleuth":"Thám tử","Master Sleuth":"Thám tử bậc thầy","Detective vs Sleuth":"Thám tử đối đầu","Expert":"Chuyên gia",
+ "Bot level":"Độ khó","Novice":"Tân binh","Sleuth":"Thám tử","Master Sleuth":"Thám tử bậc thầy","Detective vs Sleuth":"Thám tử đối đầu","Expert":"Chuyên gia","Supreme Detective":"Thám tử tối thượng","Legend":"Huyền thoại","The final challenge. Only the very best detectives beat it.":"Thử thách cuối cùng. Chỉ những thám tử giỏi nhất mới thắng được.",
  "Thinks ahead: tries each move it could make, plays the next few turns out in its head, and picks the move that works out best. It never looks at your hand or the order of either deck.":"Biết tính trước: thử từng nước có thể đi, nhẩm trước vài lượt tiếp theo trong đầu rồi chọn nước có kết quả tốt nhất. Bot không bao giờ nhìn bài trên tay bạn hay thứ tự của bộ bài.","Easy":"Dễ","Normal":"Thường","Hard":"Khó","Bot:":"Bot:",
  "Plays at random and often misses chances. Good for your first games.":"Chơi ngẫu nhiên và hay bỏ lỡ cơ hội. Hợp cho những ván đầu tiên.",
  "Plays its strongest cards and mostly gathers evidence.":"Dùng các lá mạnh nhất và chủ yếu lo thu chứng cứ.",
@@ -454,8 +455,11 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t=a[i];a[i]=a[j
 function sleep(ms){return (G&&G.sim)?Promise.resolve():new Promise(function(r){setTimeout(r,ms)})}
 function nm(i){return i?"Opponent":"You"}
 function isHuman(pi){return !G.sim&&(pi===0||!!G.hot)}
-/* bot levels: easy = Novice, normal = Sleuth, hard = Master Sleuth, expert = Detective vs Sleuth. No level looks at hidden cards. */
+/* bot levels: easy = Novice, normal = Sleuth, hard = Master Sleuth, expert = Detective vs Sleuth, supreme = Supreme Detective.
+   Only supreme sees hidden cards: it runs the expert look-ahead on the real hands and real deck order (see weigh).
+   On purpose, the site does not say this; its description stays vague. */
 function lvlOf(pi){return (G&&G.bot&&G.bot[pi])||"normal"}
+function looksAhead(pi){var l=lvlOf(pi);return l==="expert"||l==="supreme"}
 function chance(n){return rnd(100)<n}
 function mkDeck(def){var d=[];def.cards.forEach(function(k){for(var i=0;i<k.x;i++)d.push(Object.assign({t:"c"},k,{uid:++UID}))});return shuffle(d)}
 function mkP(i,def){return {i:i,def:def,deck:mkDeck(def),hand:[],file:[],ev:[],rem:[],scene:[],pa:[],caseSrc:(def.fx||[]).some(function(a){return a.trig==="decl"})?{n:def.caze.n,fx:def.fx,uid:++UID,decl:"fx",isCase:true,under:[]}:null,partner:"active",phase:"case",lv:7,usedHand:false,usedHint:false}}
@@ -1752,7 +1756,7 @@ async function contactRun(){
       G.askFor=pl;var v=await ask("Contact: your "+(mineA?s.atk:s.def).n+" has AP "+my+" against "+their,"Play one Cut-in from hand or pass. Each player acts at most once per Contact.",opts);
       if(typeof v==="string"&&v.charAt(0)==="d"){await swap(dis.find(function(c){return "d"+c.uid===v}));return true}
       card=v===null?null:cis.find(function(c){return c.uid===v});
-    }else if(lvlOf(pl)==="expert"&&!G.imagined&&LOOK.cut){
+    }else if(looksAhead(pl)&&LOOK.cut&&!G.imagined){
       await sleep(500);
       var choice=await expertCutin(pl,cis,dis,my,their,mineA);
       if(typeof choice==="string"){var dc2=dis.find(function(c){return "d"+c.uid===choice});if(dc2){await swap(dc2);return true}}
@@ -1800,8 +1804,10 @@ async function chooseGuard(dpi,atk,tgt,guards,pi){
   }
   if(G.force&&G.force.kind==="guard"){var fv=G.force.v;G.force=null;return fv===null?null:guards.find(function(c){return c.uid===fv})||null}
   if(lvlOf(dpi)==="easy")return chance(20)?guards[rnd(guards.length)]:null;
-  if(lvlOf(dpi)==="expert"&&!G.imagined&&LOOK.guard)return await expertGuard(dpi,atk,tgt,guards,pi);
-  if(lvlOf(dpi)==="hard"||lvlOf(dpi)==="expert")return hardGuard(p,o,atk,tgt,guards);
+  if(looksAhead(dpi)&&!G.imagined&&LOOK.guard)return await expertGuard(dpi,atk,tgt,guards,pi);
+  if(lvlOf(dpi)==="hard"||looksAhead(dpi))return hardGuard(p,o,atk,tgt,guards);
+  /* "wary" exists only inside Supreme Detective's imagined games: Master Sleuth play that always guards */
+  if(lvlOf(dpi)==="wary")return hardGuard(p,o,atk,tgt,guards)||guards.slice().sort(function(a,b){return apOf(b,o)-apOf(a,o)})[0]||null;
   var s=guards.filter(function(c){return apOf(c,o)>apOf(atk,p)}).sort(function(a,b){return apOf(a,o)-apOf(b,o)})[0];
   if(s)return s;
   if(tgt.kind==="case"&&rnd(10)<3)return guards.slice().sort(function(a,b){return val(a,o)-val(b,o)})[0];
@@ -2044,7 +2050,12 @@ async function hardTurn(pi){
 /* guard: imagine each guard choice on the opponent's turn (on).
    cut: imagine each Cut-in / Disguise choice in a Contact. Off: in 240 paired games it lost slightly more
    often than Master Sleuth's own Cut-in rule (20 games worse, 16 better even with a strict margin). */
-var LOOK={tries:24,turns:40,margin:0.06,cutMargin:0.2,guard:true,cut:false};
+var LOOK={tries:24,turns:40,margin:0.06,cutMargin:0.2,guard:true,cut:false},SEEN=6,
+  SUP={honest:12,peek:12,styles:["hard","normal"],agg:"min"};
+/* Supreme Detective's search (settings above). Measured 2026-11-29 with tests/levels.js-style pairings:
+   vs Sleuth 82% (216 games), vs Master Sleuth 61% (216), vs Detective vs Sleuth 52% (432; the same search
+   without peeking scored 50%). Peeking in every imagined game, or against a single style, scored 36-43%
+   against Detective vs Sleuth: it trusted predictions that fail against a different player. */
 /* the look-ahead uses its own dice and never touches the game's, so the game plays out the same whatever it imagines */
 var lookCount=0;
 function lookSeed(){lookCount++;return (lookCount*2654435761+(G?G.turn*40503:0))>>>0}
@@ -2148,32 +2159,54 @@ async function imagineTurn(){
   cleanup();autoPhase(p);
   var st=p.scene.slice();for(var s=0;s<st.length;s++)if(p.scene.indexOf(st[s])>-1)await trigger(p,st[s],"main",{});
   await paWatch(p,"main",{});
-  await hardTurn(G.cur);
+  if(lvlOf(G.cur)==="hard"||lvlOf(G.cur)==="wary")await hardTurn(G.cur);else await aiTurn(G.cur);
   cleanup();
 }
 /* imagine move m a few times; returns the average result */
-async function weigh(pi,m,seed){
-  var real=G,total=0,keepRandom=Math.random;
+/* play one imagined game from now after move m; true if player pi wins it.
+   style: how the other side plays in it ("hard" = Master Sleuth, "normal" = Sleuth). peek: use the real hidden cards. */
+async function rollout(pi,m,real,peek,style){
+  var g=cloneState(real,new Map());
+  g.sim=true;g.bot=["hard","hard"];g.bot[1-pi]=style||"hard";g.log=[];g.recap=null;g.imagined=true;
+  var me=g.p[pi],op=g.p[1-pi];
+  /* honest levels reshuffle what they cannot see: the other hand together with its deck, and their own deck */
+  if(!peek){var pool=shuffle(op.hand.concat(op.deck)),hn=op.hand.length;op.hand=pool.slice(0,hn);op.deck=pool.slice(hn);me.deck=shuffle(me.deck.slice())}
+  /* supreme uses the real hands and the next SEEN cards of both decks; only the far end of each deck is shuffled */
+  else [me,op].forEach(function(q){var k=Math.max(0,q.deck.length-SEEN);q.deck=shuffle(q.deck.slice(0,k)).concat(q.deck.slice(k))});
+  G=g;
   try{
-  for(var r=0;r<LOOK.tries;r++){
-    Math.random=seeded(seed+r*7919);
-    var g=cloneState(real,new Map());
-    g.sim=true;g.bot=["hard","hard"];g.log=[];g.recap=null;g.imagined=true;
-    /* reshuffle what the bot cannot see */
-    var me=g.p[pi],op=g.p[1-pi],pool=shuffle(op.hand.concat(op.deck)),hn=op.hand.length;
-    op.hand=pool.slice(0,hn);op.deck=pool.slice(hn);me.deck=shuffle(me.deck.slice());
-    G=g;
-    try{
-      if(m.t==="end")await endTurnEffects(G.p[pi]);
-      else if(m.t==="react")await m.run();
-      else{await doMove(G.p[pi],m);await finishTurnHard(G.p[pi])}
-      for(var k=0;k<LOOK.turns&&!G.over;k++)await imagineTurn();
-    }catch(e){if(e!==OVER){G=real;total+=-500;continue}}
-    total+=judge(pi)>0?1:0;
-    G=real;
-  }
+    if(m.t==="end")await endTurnEffects(G.p[pi]);
+    else if(m.t==="react")await m.run();
+    else{await doMove(G.p[pi],m);await finishTurnHard(G.p[pi])}
+    for(var k=0;k<LOOK.turns&&!G.over;k++)await imagineTurn();
+  }catch(e){if(e!==OVER){G=real;return null}}
+  var won=judge(pi)>0;G=real;return won;
+}
+/* imagine move m many times; returns how often it wins (an imagined game that breaks counts as a heavy loss) */
+async function weigh(pi,m,seed){
+  var real=G,total=0,keepRandom=Math.random,n;
+  try{
+    if(lvlOf(pi)==="supreme"){
+      var C=SUP,sc=0;n=0;
+      /* part 1: honest imagined games, reshuffling hidden cards like Detective vs Sleuth (robust) */
+      for(var h=0;h<C.honest;h++){Math.random=seeded(seed+h*7919);var hw=await rollout(pi,m,real,false,"hard");sc+=hw===null?-20:hw?1:0;n++}
+      /* part 2: imagined games with the real hidden cards, played against each style; "min" keeps the worse result */
+      for(var r=0;r<C.peek;r++){
+        var res=[];
+        for(var si=0;si<C.styles.length;si++){
+          Math.random=seeded(seed+(r+101)*7919);
+          var w=await rollout(pi,m,real,true,C.styles[si]);res.push(w===null?-20:w?1:0);
+          if(C.agg==="min"&&res[res.length-1]<=0)break;
+        }
+        sc+=(C.agg==="min"?Math.min.apply(null,res):res.reduce(function(a,b){return a+b},0)/res.length)*(C.peekWeight||1);n+=(C.peekWeight||1);
+      }
+      total=sc;
+    }else{
+      n=LOOK.tries;
+      for(var r2=0;r2<n;r2++){Math.random=seeded(seed+r2*7919);var w2=await rollout(pi,m,real,false,"hard");total+=w2===null?-500:w2?1:0}
+    }
   }finally{Math.random=keepRandom;G=real}
-  return total/LOOK.tries;
+  return total/n;
 }
 /* what Master Sleuth would do now, in its usual order: the move to beat */
 function hardDefault(p,moves){
@@ -2286,7 +2319,7 @@ async function expertTurn(pi){
 async function aiTurn(pi){
   if(lvlOf(pi)==="easy")return easyTurn(pi);
   if(lvlOf(pi)==="hard")return hardTurn(pi);
-  if(lvlOf(pi)==="expert")return expertTurn(pi);
+  if(looksAhead(pi))return expertTurn(pi);
   var p=G.p[pi],o=G.p[1-pi];
   await sleep(700);
   await aiSolve(p);
@@ -2701,6 +2734,7 @@ var BADGES=[
   ["normal","🕵️",["Beat the Sleuth","Thắng Thám tử"],["Win against Sleuth.","Thắng bot Thám tử."],function(r){return (r.w.normal||0)>0}],
   ["hard","🎓",["Beat the Master Sleuth","Thắng Thám tử bậc thầy"],["Win against Master Sleuth.","Thắng bot Thám tử bậc thầy."],function(r){return (r.w.hard||0)>0}],
   ["expert","🧠",["Out-thought the thinker","Hơn cả người tính trước"],["Win against Detective vs Sleuth.","Thắng bot Thám tử đối đầu."],function(r){return (r.w.expert||0)>0}],
+  ["supreme","👑",["Supreme victory","Chiến thắng tối thượng"],["Win against Supreme Detective.","Thắng bot Thám tử tối thượng."],function(r){return (r.w.supreme||0)>0}],
   ["ten","🔟",["Ten cases","Mười vụ án"],["Win 10 games against bots.","Thắng 10 ván trước bot."],function(r){return tot(r.w)>=10}],
   ["colors","🌈",["Every colour","Đủ sắc màu"],["Win with all six starter decks.","Thắng với cả sáu bộ khởi đầu."],function(r){return ["conan","org","heiji","kid","akai","amuro"].every(function(k){return r.deck[k]&&r.deck[k][0]>0})}],
   ["puzzles","🧩",["Puzzle master","Bậc thầy câu đố"],["Solve every puzzle.","Giải hết các câu đố."],function(){var d=puzzlesDone();return PUZZLES.every(function(z,i){return d[i]})}],

@@ -83,7 +83,7 @@ The demo is a teaching story: the card order is chosen in advance and some card 
 
 ### 🎮 Practice Game
 
-Play a simplified match against a bot with four levels.
+Play a simplified match against a bot with five levels.
 
 The page is laid out for first-time players: until you have played a game, a big **🎒 Start my first game** button sits at the top. Below it are two numbered steps (**1. Who do you play against?** and **2. Pick a character and press Play**, where each deck shows its partner card picture, which you can tap to start). The opponent's deck, your own deck and the deck test are folded into **⚙️ More options**; sound and animations are under the **⚙️ Sound & animations** button at the top. The daily case, puzzles and your record come last, under **More ways to play**, and the 🔍 Did you know? box sits below the game.
 
@@ -95,8 +95,9 @@ Below the game, a **🔍 Did you know?** box shows a random fact each time you o
 | Sleuth | Normal | Plays its strongest cards and mostly gathers evidence. The default. |
 | Master Sleuth | Hard | Attacks your evidence, picks off sleeping characters and guards with care. |
 | Detective vs Sleuth (Thám tử đối đầu) | Expert | Thinks ahead. For each move it could make, and for each way to guard your Actions, it plays the rest of the game out in its head many times and picks the choice that wins most often. |
+| Supreme Detective (Thám tử tối thượng) | Legend | The final challenge. Only the very best detectives beat it. |
 
-The bot never looks at your hand or either deck, and your chosen level is remembered in your browser. Detective vs Sleuth stays fair the same way: before each imagined game it reshuffles everything it cannot see (your hand together with your deck, and its own deck).
+Novice, Sleuth, Master Sleuth and Detective vs Sleuth never look at your hand or either deck, and your chosen level is remembered in your browser. Detective vs Sleuth stays fair the same way: before each imagined game it reshuffles everything it cannot see (your hand together with your deck, and its own deck).
 
 - Choose one of six starter decks or your own deck from the Deck page, and pick the bot's deck or leave it random.
 - **Own decks:** `assets/card-effects.js` reads each card's Japanese text. An ability runs only when every part of it is understood; otherwise it does nothing and the card is marked ⚠️. About 81% of printed abilities are covered, including Disguise, cards set on characters, face-up evidence, Investigate and many Case abilities. **MR cards** follow their rules from the Official Rule Manual (page 26): an MR that leaves the Scene during the opponent's turn moves to the Partner area, a new MR entering removes any MR already in your Scene or Partner area, and abilities marked as working in the Partner area can be used from there (it cannot deduce or take Actions there).
@@ -110,7 +111,7 @@ The bot never looks at your hand or either deck, and your chosen level is rememb
 - **🎒 Guided game:** a game against the Novice where a coach bar explains each step and highlights the button or card to press next. It starts with Conan, but **…or pick another character** lets you play any of the six starter decks (the bot plays the Black Organization, or Conan if you pick the Black Organization), and the deck quiz's result has a **🎒 Try it with a coach** button. With the Black Organization, the coach explains Evidence Destruction.
 - **👥 A friend on this device:** two players take turns on one screen. Between turns a cover screen hides both hands until the next player taps to continue, and the player to move is always shown at the bottom. The other player is asked directly when they can guard, use a Cut-in or Misdirect.
 - **🎞️ Replay:** after a game, step through it line by line or turn by turn, or let it play, with a small picture of both sides at each step.
-- **🏅 Record and badges:** wins and losses against each bot level, and 18 badges (beat each level, win with all six starter decks, solve every puzzle, daily streaks, perfect quiz and more). Saved in your browser only.
+- **🏅 Record and badges:** wins and losses against each bot level, and 19 badges (beat each level, win with all six starter decks, solve every puzzle, daily streaks, perfect quiz and more). Saved in your browser only.
 
 #### Animations and sound
 
@@ -266,7 +267,7 @@ This takes about 3 minutes, most of it for the look-ahead bot; add `--full` for 
 | Ability coverage | `tests/coverage.js` | How many printed abilities the game can run. Fails if the number drops below `tests/baseline.json`. |
 | Card ability checks | `tests/cards.js` | Scripted checks of single effects, then every supported ability run once on its own without errors or lost cards. |
 | Random own-deck games | `tests/games.js` | Bot games with random legal decks finish without errors. |
-| Bot levels | `tests/levels.js` | Each bot level still beats the level below it with the starter decks (Detective vs Sleuth is checked against Master Sleuth with fewer games, as it is slower). |
+| Bot levels | `tests/levels.js` | Each bot level still beats the level below it with the starter decks (Detective vs Sleuth and Supreme Detective are checked against Master Sleuth with fewer games, as they are slower). |
 | Puzzles | `tests/puzzles.js` | Each puzzle can be solved, a wrong line fails, and the hint points the right way. |
 | MR card rules | `tests/mr.js` | The three MR rules, Partner-area abilities, and many games with MR-heavy decks. |
 | Daily case, two players, guided game | `tests/features.js` | Daily boards are the same for a date, differ between dates and can be won; two-player games finish with the mover always at the bottom; the guided game and the record are saved. |
