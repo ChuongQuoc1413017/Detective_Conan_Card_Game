@@ -1,0 +1,936 @@
+/* Detective of the Multiverse: the Conan card game with multiverse time travel.
+   Every board in the grid is a whole card-game table. Playing a board is one Main phase on that table; ending the turn
+   there makes the next table to its right. A character can travel to another table where it is your turn, and a trip
+   into the past splits off a new timeline. Solve your case on any table to win.
+   The engine (top) has no DOM code, so tests can load it in Node. The page UI (bottom) draws the grid on a canvas. */
+(function () {
+"use strict";
+
+/* ============================== ENGINE ============================== */
+var E = (function () {
+  var UID = 0;
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function mkDeck(def) {
+    var d = [];
+    def.cards.forEach(function (k) {
+      for (var i = 0; i < k.x; i++) {
+        var c = { u: ++UID, k: k.k, n: k.n, lv: k.lv, t: k.t || "c" };
+        if (c.t === "c") { c.ap = k.ap; c.lp = k.lp; if (k.sw) c.sw = 1; if (k.as) c.as = 1; if (k.ci) c.ci = k.ci; }
+        else c.ef = k.lv <= 2 ? "draw" : "snipe";
+        d.push(c);
+      }
+    });
+    return shuffle(d);
+  }
+  function mkP(def, key, lv) {
+    return { key: key, deck: mkDeck(def), hand: [], file: [], ev: [], rem: [], scene: [],
+      pt: "active", plp: def.partner.lp, ph: "case", lv: lv, uh: false, ui: false, hint: false };
+  }
+  /* who is to move on a board at this ply: the first player on even plies */
+  function who(st, ply) { return ((ply % 2) + 2) % 2 === 0 ? st.first : 1 - st.first; }
+
+  function newGame(decks, keyA, keyB, first) {
+    var b = { P: [mkP(decks[keyA], keyA, decks[keyA].caze.lv[first === 0 ? 0 : 1]), mkP(decks[keyB], keyB, decks[keyB].caze.lv[first === 1 ? 0 : 1])], log: [], won: null, lost: null };
+    for (var i = 0; i < 5; i++) { draw(b, 0); draw(b, 1); }
+    autoPhase(b, first, true);
+    return { first: first, minL: 0, maxL: 0, over: null, tl: { 0: { start: 0, boards: [{ s0: copy(b), s: b }], parent: null } } };
+  }
+
+  /* ---- multiverse bookkeeping (the same shape as 5D chess) ---- */
+  function endPly(t) { return t.start + t.boards.length - 1; }
+  function rec(st, l, p) { var t = st.tl[l]; if (!t) return null; var k = p - t.start; return k >= 0 && k < t.boards.length ? t.boards[k] : null; }
+  /* a player's extra timelines only count while the other player has made nearly as many (one ahead at most) */
+  function isActive(st, l) {
+    var a = st.maxL, b = -st.minL;
+    if (l > 0) return l <= Math.min(a, b + 1);
+    if (l < 0) return -l <= Math.min(b, a + 1);
+    return true;
+  }
+  /* the present is the earliest last table among the active timelines */
+  function present(st) {
+    var m = Infinity;
+    for (var l = st.minL; l <= st.maxL; l++) if (isActive(st, l)) { var e = endPly(st.tl[l]); if (e < m) m = e; }
+    return m;
+  }
+  function toMove(st) { return who(st, present(st)); }
+  function playable(st, pi) {
+    var r = [];
+    for (var l = st.minL; l <= st.maxL; l++) { var e = endPly(st.tl[l]); if (who(st, e) === pi) r.push({ l: l, p: e }); }
+    return r;
+  }
+  function required(st, pi) {
+    var pr = present(st); if (who(st, pr) !== pi) return [];
+    var r = [];
+    for (var l = st.minL; l <= st.maxL; l++) if (isActive(st, l) && endPly(st.tl[l]) === pr) r.push({ l: l, p: pr });
+    return r;
+  }
+  function cloneSt(st) {
+    var t = { first: st.first, minL: st.minL, maxL: st.maxL, over: st.over, tl: {} };
+    for (var l = st.minL; l <= st.maxL; l++) { var o = st.tl[l]; t.tl[l] = { start: o.start, boards: o.boards.slice(), parent: o.parent }; }
+    return t;
+  }
+
+  /* ---- one table ---- */
+  function fileCount(P) { return P.file.length + (P.pt === "file" ? 1 : 0); }
+  function say(b, t) { b.log.push(t); if (b.log.length > 30) b.log.shift(); }
+  function takeTop(b, pi) {
+    var P = b.P[pi];
+    if (!P.deck.length) {
+      if (!P.rem.length) { b.lost = pi; return null; }
+      P.deck = shuffle(P.rem.splice(0));
+      say(b, "P" + pi + ":refresh");
+      var o = b.P[1 - pi]; if (o.deck.length) o.ev.push(o.deck.pop());
+    }
+    return P.deck.pop();
+  }
+  function draw(b, pi) { var c = takeTop(b, pi); if (c) b.P[pi].hand.push(c); }
+  function gainEv(b, pi, n) { for (var i = 0; i < n; i++) { var c = takeTop(b, pi); if (!c) return; b.P[pi].ev.push(c); } }
+  function autoPhase(b, pi, firstTurn) {
+    var P = b.P[pi];
+    P.pt = "active";
+    P.scene.forEach(function (c) { c.st = c.st === "stun" ? "sleep" : "active"; c.fr = false; });
+    draw(b, pi);
+    for (var i = 0; i < (firstTurn ? 1 : 2); i++) { var c = takeTop(b, pi); if (c) P.file.push(c); }
+    P.uh = false; P.ui = false; P.hint = false;
+  }
+  function canAct(c) { return c.st === "active" && (!c.fr || !!c.sw || !!c.as); }
+  function canDeduce(c) { return c.st === "active" && (!c.fr || !!c.sw); }
+  function maxCut(P) { var m = 0; P.hand.forEach(function (c) { if (c.ci && c.ci > m) m = c.ci; }); return m; }
+  /* plays the smallest Cut-in in hand that covers the gap; returns the AP it adds */
+  function useCut(b, pi, need) {
+    var P = b.P[pi], best = -1;
+    P.hand.forEach(function (c, i) { if (c.ci && c.ci >= need && (best < 0 || c.ci < P.hand[best].ci)) best = i; });
+    if (best < 0) return 0;
+    var c = P.hand.splice(best, 1)[0]; P.rem.push(c); say(b, "P" + pi + ":cutin:" + c.n + ":" + c.ci); return c.ci;
+  }
+  function strip(c) { var r = copy(c); delete r.st; delete r.fr; delete r.tr; return r; }
+  function removeChar(b, pi, c) { var P = b.P[pi], i = P.scene.indexOf(c); if (i > -1) { P.scene.splice(i, 1); P.rem.push(strip(c)); } }
+  /* Contact: the defender is removed if the attacker's AP is equal or higher. Each side may add one Cut-in. */
+  function contact(b, pi, atk, def) {
+    var a = atk.ap, d = def.ap;
+    if (a >= d) d += useCut(b, 1 - pi, a - d + 1);
+    if (a < d) a += useCut(b, pi, d - a);
+    var win = a >= d;
+    say(b, "P" + pi + ":contact:" + atk.n + ":" + a + ":" + def.n + ":" + d + ":" + (win ? "ko" : "safe"));
+    if (win) removeChar(b, 1 - pi, def);
+  }
+  /* guards are chosen for the defender: the weakest active character that can win the Contact */
+  function pickGuard(b, pi, atk) {
+    var o = b.P[1 - pi], cut = maxCut(o), best = null;
+    o.scene.forEach(function (c) { if (c.st === "active" && c.ap + cut > atk.ap && (!best || c.ap < best.ap)) best = c; });
+    return best;
+  }
+
+  /* Each action checks itself and returns an error code (a reason the page can show), or "" when it is allowed. */
+  var A = {
+    play: function (b, pi, a, dry) {
+      var P = b.P[pi], c = P.hand[a.h]; if (!c) return "nocard";
+      if (P.uh && !P.hint) return "usedhand";
+      if (c.lv > fileCount(P)) return "level";
+      if (c.t === "c" && P.scene.length >= 5 && !(a.sw >= 0 && P.scene[a.sw])) return "full";
+      if (dry) return "";
+      P.hand.splice(a.h, 1); P.uh = true; P.hint = false;
+      if (c.t === "c") {
+        if (P.scene.length >= 5) removeChar(b, pi, P.scene[a.sw]);
+        var ch = copy(c); ch.st = "active"; ch.fr = true; P.scene.push(ch); say(b, "P" + pi + ":play:" + c.n);
+      } else {
+        say(b, "P" + pi + ":event:" + c.n + ":" + c.ef);
+        if (c.ef === "draw") { draw(b, pi); draw(b, pi); }
+        else {
+          var o = b.P[1 - pi], tgt = null;
+          o.scene.forEach(function (x) { if (x.ap <= 6000 && (!tgt || x.ap > tgt.ap)) tgt = x; });
+          if (tgt) { say(b, "P" + pi + ":snipe:" + tgt.n); removeChar(b, 1 - pi, tgt); }
+        }
+        P.rem.push(c);
+      }
+      return "";
+    },
+    hint: function (b, pi, a, dry) {
+      var P = b.P[pi];
+      if (P.hint) return "hinting"; if (P.uh) return "usedhand"; if (P.ui) return "usedhint"; if (!P.file.length) return "nofile";
+      if (dry) return "";
+      P.hand.push(P.file.pop()); P.ui = true; P.hint = true; say(b, "P" + pi + ":hint"); return "";
+    },
+    skip: function (b, pi, a, dry) { var P = b.P[pi]; if (!P.hint) return "nohint"; if (dry) return ""; P.hint = false; P.uh = true; return ""; },
+    deduce: function (b, pi, a, dry) {
+      var P = b.P[pi];
+      if (P.hint) return "hinting";
+      if (a.c === "pt") {
+        if (P.pt !== "active") return "ptbusy";
+        if (dry) return "";
+        P.pt = "sleep"; say(b, "P" + pi + ":deduce:pt:" + P.plp); gainEv(b, pi, P.plp); return "";
+      }
+      var c = P.scene[a.c]; if (!c) return "nocard";
+      if (c.st !== "active") return "asleep"; if (!canDeduce(c)) return "fresh";
+      if (dry) return "";
+      c.st = "sleep"; say(b, "P" + pi + ":deduce:" + c.n + ":" + Math.max(0, c.lp)); gainEv(b, pi, Math.max(0, c.lp)); return "";
+    },
+    attack: function (b, pi, a, dry) {
+      var P = b.P[pi], o = b.P[1 - pi], c = P.scene[a.c]; if (!c) return "nocard";
+      if (P.hint) return "hinting";
+      if (c.st !== "active") return "asleep"; if (!canAct(c)) return "freshact";
+      var tgt = null;
+      if (a.t === "case") { if (!o.ev.length) return "noev"; }
+      else { tgt = o.scene[a.t]; if (!tgt) return "nocard"; if (tgt.st === "active") return "tgtactive"; }
+      if (dry) return "";
+      c.st = "sleep";
+      var g = pickGuard(b, pi, c);
+      say(b, "P" + pi + ":attack:" + c.n + ":" + (tgt ? tgt.n : "case") + (g ? ":guard:" + g.n : ""));
+      if (g) { g.st = "sleep"; contact(b, pi, c, g); return ""; }
+      if (tgt) { contact(b, pi, c, tgt); return ""; }
+      o.rem.push(o.ev.pop()); gainEv(b, pi, 1); say(b, "P" + pi + ":steal"); return "";
+    },
+    assist: function (b, pi, a, dry) {
+      var P = b.P[pi];
+      if (P.hint) return "hinting"; if (P.pt !== "active") return "ptbusy";
+      if (dry) return "";
+      P.pt = "file"; say(b, "P" + pi + ":assist");
+      if (P.ph === "case" && fileCount(P) >= 7) { P.ph = "solution"; say(b, "P" + pi + ":solution"); }
+      return "";
+    },
+    solve: function (b, pi, a, dry) {
+      var P = b.P[pi];
+      if (P.hint) return "hinting"; if (P.ph !== "solution") return "notsol"; if (P.pt !== "active") return "ptbusy"; if (P.ev.length < P.lv) return "fewev";
+      if (dry) return "";
+      P.pt = "sleep"; b.won = pi; say(b, "P" + pi + ":solved"); return "";
+    }
+  };
+
+  function checkOver(n, l, p, b) {
+    if (b.won !== null && b.won !== undefined) n.over = { w: b.won, l: l, p: p, why: "solved" };
+    else if (b.lost !== null && b.lost !== undefined) n.over = { w: 1 - b.lost, l: l, p: p, why: "deckout" };
+  }
+  /* Runs a table action on the last table of timeline l. Returns {st, err}; the state passed in is never changed. */
+  function act(st, l, name, a, dry) {
+    var t = st.tl[l]; if (!t || st.over) return { st: st, err: "over" };
+    var p = endPly(t), pi = who(st, p), r = t.boards[t.boards.length - 1];
+    if (dry) return { st: st, err: A[name](r.s, pi, a || {}, true) };
+    var b = copy(r.s), err = A[name](b, pi, a || {}, false);
+    if (err) return { st: st, err: err };
+    var n = cloneSt(st); n.tl[l].boards[n.tl[l].boards.length - 1] = { s0: r.s0, s: b };
+    checkOver(n, l, p, b);
+    return { st: n, err: "" };
+  }
+  /* ends the Main phase on timeline l: the next table appears with the other player's Auto phase done */
+  function endTurn(st, l) {
+    var t = st.tl[l], p = endPly(t), pi = who(st, p), r = t.boards[t.boards.length - 1];
+    if (st.over) return { st: st, err: "over" };
+    if (r.s.P[pi].hint) return { st: st, err: "hinting" };
+    var b = copy(r.s); b.log = [];
+    autoPhase(b, 1 - pi, false);
+    var n = cloneSt(st); n.tl[l].boards.push({ s0: copy(b), s: b });
+    checkOver(n, l, p + 1, b);
+    return { st: n, err: "" };
+  }
+  /* Where can Scene character ci on timeline l travel? Any table where it is your turn, other than its own:
+     another timeline's last table (it joins in), or a past table (a new timeline starts from the beginning of that turn). */
+  function travelTargets(st, l, ci) {
+    var t = st.tl[l], p = endPly(t), pi = who(st, p), cur = t.boards[t.boards.length - 1].s, c = cur.P[pi].scene[ci], out = [];
+    if (!c || !canAct(c) || cur.P[pi].hint || st.over) return out;
+    for (var l2 = st.minL; l2 <= st.maxL; l2++) {
+      var t2 = st.tl[l2], e2 = endPly(t2);
+      for (var p2 = t2.start; p2 <= e2; p2++) {
+        if (who(st, p2) !== pi || (l2 === l && p2 === p)) continue;
+        var isEnd = p2 === e2, base = isEnd ? t2.boards[p2 - t2.start].s : t2.boards[p2 - t2.start].s0;
+        if (base.P[pi].scene.length >= 5) continue;
+        out.push({ l: l2, p: p2, branch: !isEnd });
+      }
+    }
+    return out;
+  }
+  function travel(st, l, ci, l2, p2) {
+    var ok = travelTargets(st, l, ci).filter(function (d) { return d.l === l2 && d.p === p2; })[0];
+    if (!ok) return { st: st, err: "notravel" };
+    var t = st.tl[l], pi = who(st, endPly(t)), last = t.boards[t.boards.length - 1], src = copy(last.s);
+    var c = src.P[pi].scene.splice(ci, 1)[0];
+    var arrive = copy(c); arrive.st = "active"; arrive.fr = false; arrive.tr = 1;
+    say(src, "P" + pi + ":leave:" + c.n);
+    var n = cloneSt(st), newL = null;
+    n.tl[l].boards[n.tl[l].boards.length - 1] = { s0: last.s0, s: src };
+    if (!ok.branch) {
+      var t2 = n.tl[l2], r2 = t2.boards[t2.boards.length - 1], b2 = copy(r2.s);
+      b2.P[pi].scene.push(arrive); say(b2, "P" + pi + ":arrive:" + c.n);
+      t2.boards[t2.boards.length - 1] = { s0: r2.s0, s: b2 };
+    } else {
+      var base = copy(rec(st, l2, p2).s0); base.log = [];
+      base.P[pi].scene.push(arrive); say(base, "P" + pi + ":arrive:" + c.n);
+      newL = pi === n.first ? ++n.maxL : --n.minL;
+      n.tl[newL] = { start: p2, boards: [{ s0: copy(base), s: base }], parent: { l: l2, p: p2 } };
+    }
+    /* leaving ends your turn on the table it left */
+    var r = endTurn(n, l);
+    return { st: r.st, err: r.err, newL: newL };
+  }
+
+  /* ---- the bot: plays one table it must play ---- */
+  function cardScore(c) { return c.t === "e" ? (c.ef === "snipe" ? 5 : 3) : c.lp * 2.2 + c.ap / 2000 + (c.sw ? 1.2 : 0) + (c.as ? 0.6 : 0) + c.lv * 0.05; }
+  function botBoard(st, l, level, allowBranch) {
+    var steps = [], easy = level === "easy", pi = who(st, endPly(st.tl[l]));
+    function run(name, a) { var r = act(st, l, name, a); if (!r.err) { st = r.st; steps.push({ k: "act", name: name, a: a }); } return !r.err; }
+    function B() { var t = st.tl[l]; return t.boards[t.boards.length - 1].s; }
+    function me() { return B().P[pi]; }
+    function op() { return B().P[1 - pi]; }
+    if (st.over) return { st: st, steps: steps };
+    run("solve", {});
+    if (st.over) return { st: st, steps: steps };
+    function bestPlay() {
+      var P = me(), hi = -1, sc = -1;
+      P.hand.forEach(function (c, i) {
+        if (c.lv > fileCount(P)) return;
+        if (c.t === "e" && c.ef === "snipe" && !op().scene.some(function (x) { return x.ap <= 6000; })) return;
+        var s = cardScore(c) + (easy ? Math.random() * 4 : 0); if (s > sc) { sc = s; hi = i; }
+      });
+      if (hi < 0) return false;
+      var a = { h: hi };
+      if (P.hand[hi].t === "c" && P.scene.length >= 5) {
+        var w = 0; P.scene.forEach(function (c, i) { if (cardScore(c) < cardScore(P.scene[w])) w = i; });
+        if (cardScore(P.scene[w]) >= cardScore(P.hand[hi])) return false;
+        a.sw = w;
+      }
+      return run("play", a);
+    }
+    if (!me().uh && !bestPlay() && !easy && me().file.length >= 3) { if (run("hint", {}) && !bestPlay()) run("skip", {}); }
+    /* attack sleeping characters it can beat, and the case when the other player is close to winning */
+    var oppClose = op().ev.length >= op().lv - 2;
+    for (var i = 0; i < me().scene.length; i++) {
+      var cur = me().scene[i]; if (!canAct(cur)) continue;
+      var o = op(), ti = -1;
+      o.scene.forEach(function (x, j) { if (x.st !== "active" && x.ap <= cur.ap && (ti < 0 || x.ap > o.scene[ti].ap)) ti = j; });
+      if (ti >= 0 && (!easy || Math.random() < 0.5)) { run("attack", { c: i, t: ti }); continue; }
+      if (o.ev.length && (cur.lp <= 0 || oppClose) && (!easy || Math.random() < 0.5)) run("attack", { c: i, t: "case" });
+    }
+    /* sometimes keep a character back to send through time */
+    var spare = -1;
+    if (allowBranch && !easy && Math.random() < 0.3) me().scene.forEach(function (c, j) { if (spare < 0 && canAct(c) && E_hasTargets(st, l, j)) spare = j; });
+    me().scene.forEach(function (c, j) { if (j !== spare && canDeduce(c) && c.lp > 0) run("deduce", { c: j }); });
+    run("solve", {});
+    if (st.over) return { st: st, steps: steps };
+    var P = me();
+    if (P.ph === "case" && P.pt === "active" && fileCount(P) + 1 >= 7) run("assist", {});
+    else if (P.pt === "active" && !(P.ph === "solution" && P.ev.length + P.plp >= P.lv)) run("deduce", { c: "pt" });
+    if (spare >= 0 && me().scene[spare] && canAct(me().scene[spare])) {
+      var tg = travelTargets(st, l, spare), pres = tg.filter(function (d) { return !d.branch; }),
+        past = tg.filter(function (d) { return d.branch && d.p >= endPly(st.tl[l]) - 4; });
+      var pk = pres.length ? pres[rnd(pres.length)] : past.length ? past[rnd(past.length)] : null;
+      if (pk) {
+        var tr = travel(st, l, spare, pk.l, pk.p);
+        if (!tr.err) { steps.push({ k: "travel", c: spare, l2: tr.newL !== null ? tr.newL : pk.l, p2: pk.p, branch: pk.branch }); return { st: tr.st, steps: steps }; }
+      }
+    }
+    var e = endTurn(st, l); if (!e.err) { st = e.st; steps.push({ k: "end" }); }
+    return { st: st, steps: steps };
+  }
+  function E_hasTargets(st, l, j) { return travelTargets(st, l, j).length > 0; }
+
+  return {
+    newGame: newGame, who: who, endPly: endPly, rec: rec, isActive: isActive, present: present, toMove: toMove,
+    playable: playable, required: required, act: act, endTurn: endTurn, travel: travel, travelTargets: travelTargets,
+    fileCount: fileCount, canAct: canAct, canDeduce: canDeduce, botBoard: botBoard
+  };
+})();
+
+if (typeof module !== "undefined" && module.exports) { module.exports = E; return; }
+if (typeof document === "undefined" || !document.getElementById("mvStage")) return;
+
+/* ============================== PAGE UI ============================== */
+var DECKS = window.MV_DECKS;
+var LANG = (function () { try { var s = localStorage.getItem("conanLang"); if (s === "vi" || s === "en") return s; } catch (e) {} return String(navigator.language || "en").toLowerCase().indexOf("vi") === 0 ? "vi" : "en"; })();
+function L(en, vi) { return LANG === "vi" ? vi : en; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
+var $ = function (id) { return document.getElementById(id); };
+
+var DECK_VI = { conan: "Conan", org: "Tổ chức Áo Đen", heiji: "Heiji Hattori", kid: "Siêu đạo chích Kid", akai: "Akai", amuro: "Amuro" };
+var CARD_COL = { blue: "#3f7fe8", black: "#4a4458", green: "#2f9d5b", white: "#c9ccd9", red: "#d6453d", yellow: "#d9a516" };
+var SIDE_COL = ["#f2c14e", "#e0569b"];
+var ERR = {
+  nocard: ["That card is not there.", "Không có lá đó."], usedhand: ["You already played from hand this turn.", "Bạn đã đánh bài từ tay trong lượt này."],
+  level: ["Its level is higher than your FILE count.", "Cấp của lá cao hơn số lá FILE."], full: ["Scene is full: pick a character to switch out.", "Hiện trường đã đầy: chọn một nhân vật để đổi."],
+  hinting: ["Finish Next Hint first: play a card or skip.", "Hãy xong Gợi ý kế tiếp trước: đánh một lá hoặc bỏ qua."], usedhint: ["Next Hint was already used this turn.", "Đã dùng Gợi ý kế tiếp trong lượt này."],
+  nofile: ["Your FILE area is empty.", "Khu FILE trống."], nohint: ["No Next Hint in progress.", "Không có Gợi ý kế tiếp nào đang chờ."],
+  ptbusy: ["Your partner is not active.", "Cộng sự của bạn không ở trạng thái hoạt động."], asleep: ["That character is asleep.", "Nhân vật đó đang ngủ."],
+  fresh: ["It just entered: it can't deduce this turn (no Swift).", "Vừa vào sân: không thể suy luận lượt này (không có Nhanh nhẹn)."],
+  freshact: ["It just entered: no Actions or travel this turn (no Swift or Assault).", "Vừa vào sân: không thể Hành động hay du hành lượt này (không có Nhanh nhẹn hay Đột kích)."],
+  noev: ["Their case has no evidence to take.", "Vụ án của họ không có chứng cứ để lấy."], tgtactive: ["Only sleeping characters can be attacked.", "Chỉ tấn công được nhân vật đang ngủ."],
+  notsol: ["Your case is still in its case phase: Assist with 7 FILE cards first.", "Vụ án vẫn ở giai đoạn vụ án: hãy Hỗ trợ khi có 7 lá FILE trước."],
+  fewev: ["Not enough evidence yet.", "Chưa đủ chứng cứ."], notravel: ["There is no table it can travel to.", "Không có bàn nào để du hành tới."], over: ["The game is over.", "Ván đã kết thúc."]
+};
+function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
+
+var cv = $("mvCanvas"), ctx = cv.getContext("2d"), stage = $("mvStage");
+var G = null, cam = { x: 0, y: 0, z: 1 }, camT = null, dirty = true, DPR = 1, VW = 0, VH = 0;
+var focus = null, ui = { attackFrom: null, travelFrom: null, travelT: [], switchFor: null };
+var BW = 300, BH = 214, GX = 130, GY = 96, CW = BW + GX, RH = BH + GY;
+
+function deckName(k) { return LANG === "vi" ? DECK_VI[k] || DECKS[k].name : DECKS[k].name; }
+function pName(pi) {
+  if (!G) return "";
+  if (G.mode === "bot") return pi === G.human ? L("You", "Bạn") : "Bot";
+  return L("Player ", "Người chơi ") + (pi + 1);
+}
+function lName(l) { return "L" + (l > 0 ? "+" + l : l < 0 ? "−" + (-l) : "0"); }
+function turnOf(p) { return Math.floor(p / 2) + 1; }
+function where(l, p) { return "(" + lName(l) + " " + L("T", "L") + turnOf(p) + ")"; }
+function owner() { return G.log.length ? G.log[G.log.length - 1].pi : E.toMove(G.s); }
+function viewer() { return G.mode === "bot" ? G.human : owner(); }
+function isHumanTurn() { return !G.s.over && (G.mode === "duo" || owner() === G.human); }
+
+/* ---------- game flow ---------- */
+function newGame() {
+  var mode = $("mvMode").value, mine = $("mvDeck").value, theirs = $("mvOpp").value;
+  if (theirs === "random") { var ks = Object.keys(DECKS).filter(function (k) { return k !== mine; }); theirs = ks[Math.floor(Math.random() * ks.length)]; }
+  var f = $("mvFirst").value, first = f === "me" ? 0 : f === "them" ? 1 : Math.floor(Math.random() * 2);
+  G = { s: E.newGame(DECKS, mine, theirs, first), mode: mode, human: 0, level: $("mvLevel").value, undo: [], moves: [], prevMoves: [], log: [], busy: false, branched: false };
+  $("mvOver").hidden = true; clearUi(); focus = null;
+  startTurn(true);
+}
+function clearUi() { ui = { attackFrom: null, travelFrom: null, travelT: [], switchFor: null }; }
+function startTurn(first) {
+  var pi = E.toMove(G.s);
+  G.undo = []; G.moves = []; G.branched = false; clearUi();
+  G.busy = G.mode === "bot" && pi !== G.human;
+  G.log.push({ pi: pi, n: turnOf(E.present(G.s)), lines: [] });
+  var req = E.required(G.s, pi);
+  focus = req.length ? { l: req[0].l, p: req[0].p } : null;
+  focusPlayable(!first); if (first) snapCam();
+  render();
+  if (G.mode === "duo" && !first) flash(L("Pass the device to ", "Đưa máy cho ") + pName(pi) + " 🔁", true);
+  if (!isHumanTurn()) setTimeout(runBot, 650);
+}
+function commit(st, line, mv) {
+  G.undo.push({ s: G.s, moves: G.moves.slice(), lines: G.log[G.log.length - 1].lines.slice(), focus: focus, branched: G.branched });
+  G.s = st;
+  if (line) G.log[G.log.length - 1].lines.push(line);
+  if (mv) G.moves.push(mv);
+  clearUi();
+  if (G.s.over) return finish();
+  /* stay on a table that is still yours, otherwise move to the next one you must play */
+  var pi = owner(), t = focus && G.s.tl[focus.l];
+  if (!t || E.endPly(t) !== focus.p || E.who(G.s, focus.p) !== pi) {
+    var nx = E.required(G.s, pi)[0] || E.playable(G.s, pi).filter(function (b) { return E.isActive(G.s, b.l); })[0];
+    if (nx && E.who(G.s, E.present(G.s)) === pi) { focus = { l: nx.l, p: nx.p }; focusBoard(nx.l, nx.p); }
+    else if (t) focus = { l: focus.l, p: E.endPly(t) };
+  }
+  render();
+}
+function doAct(name, a) {
+  if (!focus || !isHumanTurn() || G.busy) return;
+  var before = E.rec(G.s, focus.l, focus.p).s.log.length, r = E.act(G.s, focus.l, name, a);
+  if (r.err) { flash(errText(r.err)); return; }
+  var added = E.rec(r.st, focus.l, focus.p).s.log.slice(before);
+  commit(r.st, where(focus.l, focus.p) + " " + added.map(logText).join(" · "));
+}
+function doEnd() {
+  if (!focus || !isHumanTurn() || G.busy) return;
+  var l = focus.l, p = focus.p, r = E.endTurn(G.s, l);
+  if (r.err) { flash(errText(r.err)); return; }
+  commit(r.st, where(l, p) + " ⏭ " + L("turn ended", "kết thúc lượt"), { k: "end", l: l, p: p });
+}
+function doTravel(dest) {
+  var l = focus.l, p = focus.p, ci = ui.travelFrom, c = E.rec(G.s, l, p).s.P[owner()].scene[ci];
+  var r = E.travel(G.s, l, ci, dest.l, dest.p);
+  if (r.err) { flash(errText(r.err)); return; }
+  var l2 = r.newL !== null ? r.newL : dest.l;
+  var line = where(l, p) + " 🌌 " + c.n + " → " + where(dest.l, dest.p) + (r.newL !== null ? " · " + L("new timeline ", "dòng thời gian mới ") + lName(r.newL) : "");
+  focus = { l: l2, p: dest.p };
+  fxAt(l2, dest.p, r.newL !== null);
+  commit(r.st, line, { k: "travel", l: l, p: p, l2: l2, p2: dest.p });
+  focusBoard(l2, dest.p);
+}
+function undo() {
+  if (!G || !G.undo.length || G.busy || !isHumanTurn()) return;
+  var u = G.undo.pop(); G.s = u.s; G.moves = u.moves; G.log[G.log.length - 1].lines = u.lines; focus = u.focus; G.branched = u.branched; clearUi(); render();
+}
+function canSubmit() { return !G.s.over && G.moves.length > 0 && E.who(G.s, E.present(G.s)) !== owner(); }
+function submit() {
+  if (!G || !isHumanTurn() || G.busy) return;
+  if (!canSubmit()) { flash(L("First end your turn on every glowing table at the present line.", "Hãy kết thúc lượt trên mọi bàn sáng ở vạch hiện tại trước.")); return; }
+  G.prevMoves = G.moves.slice(); startTurn(false);
+}
+function runBot() {
+  if (G.s.over || isHumanTurn()) { G.busy = false; render(); return; }
+  G.busy = true; render();
+  var pi = owner(), guard = 0;
+  (function step() {
+    if (G.s.over) return;
+    var req = E.required(G.s, pi);
+    if (!req.length || guard++ > 20) { G.busy = false; G.prevMoves = G.moves.slice(); startTurn(false); return; }
+    var l = req[0].l, p = req[0].p, before = E.rec(G.s, l, p).s.log.length;
+    var r = E.botBoard(G.s, l, G.level, !G.branched);
+    var added = E.rec(r.st, l, p).s.log.slice(before);
+    G.s = r.st; focus = { l: l, p: p };
+    var tr = r.steps.filter(function (x) { return x.k === "travel"; })[0];
+    var line = where(l, p) + " " + (added.length ? added.map(logText).join(" · ") : L("ended the turn", "kết thúc lượt"));
+    if (tr) {
+      G.branched = G.branched || tr.branch;
+      line += " → " + where(tr.l2, tr.p2) + (tr.branch ? " · " + L("new timeline ", "dòng thời gian mới ") + lName(tr.l2) : "");
+      G.moves.push({ k: "travel", l: l, p: p, l2: tr.l2, p2: tr.p2 });
+      fxAt(tr.l2, tr.p2, tr.branch);
+    } else G.moves.push({ k: "end", l: l, p: p });
+    G.log[G.log.length - 1].lines.push(line);
+    if (G.s.over) { finish(); return; }
+    focusBoard(l, p + 1);
+    render();
+    setTimeout(step, 1000);
+  })();
+}
+function finish() {
+  G.busy = false; clearUi();
+  var o = G.s.over, box = $("mvOver");
+  var meWon = G.mode === "duo" || o.w === G.human;
+  var title = G.mode === "duo" ? "🏆 " + pName(o.w) + L(" wins!", " thắng!") : meWon ? L("🏆 Case solved!", "🏆 Phá án thành công!") : L("🕵️ The bot solved its case first", "🕵️ Bot đã phá án trước");
+  var text = o.why === "solved"
+    ? L("Solved on timeline ", "Phá án trên dòng thời gian ") + lName(o.l) + L(", turn ", ", lượt ") + turnOf(o.p) + L(". One solved case anywhere in the multiverse is enough!", ". Chỉ cần phá án ở một nơi bất kỳ trong đa vũ trụ!")
+    : L("A deck ran out with an empty Remove area.", "Một bộ bài đã hết khi Khu loại bỏ trống.");
+  box.querySelector("h3").textContent = title; box.querySelector("p").textContent = text; box.hidden = false;
+  focus = { l: o.l, p: o.p }; focusBoard(o.l, o.p);
+  render();
+}
+
+/* turns an engine log code into words */
+function logText(code) {
+  var a = code.split(":"), who = pName(+a[0].slice(1));
+  switch (a[1]) {
+    case "play": return who + L(" played ", " đánh ") + a[2];
+    case "event": return who + L(" used ", " dùng ") + a[2] + (a[3] === "draw" ? L(" (draw 2)", " (rút 2)") : "");
+    case "snipe": return L("removed ", "loại bỏ ") + a[2];
+    case "hint": return who + L(": Next Hint", ": Gợi ý kế tiếp");
+    case "deduce": return (a[2] === "pt" ? L("partner", "cộng sự") : a[2]) + L(" deduced +", " suy luận +") + a[a.length - 1];
+    case "attack": return a[2] + " ⚔ " + (a[3] === "case" ? L("case", "vụ án") : a[3]) + (a[4] === "guard" ? " (" + a[5] + L(" guards)", " đỡ đòn)") : "");
+    case "contact": return a[2] + " " + a[3] / 1000 + "k vs " + a[4] + " " + a[5] / 1000 + "k" + (a[6] === "ko" ? L(": removed ", ": loại ") + a[4] : L(": no effect", ": không tác dụng"));
+    case "cutin": return "✂️ Cut-in " + a[2] + " +" + a[3] / 1000 + "k";
+    case "steal": return L("took 1 evidence", "lấy 1 chứng cứ");
+    case "assist": return who + L(": Assist", ": Hỗ trợ");
+    case "solution": return L("case → solution phase", "vụ án → giai đoạn giải đáp");
+    case "solved": return "🏆 " + who + L(": Case Solved!", ": Phá án!");
+    case "refresh": return who + L(" refreshed the deck", " làm mới bộ bài");
+    case "leave": return "🌌 " + a[2] + L(" left through time", " rời đi xuyên thời gian");
+    case "arrive": return "🌌 " + a[2] + L(" arrived from another time", " tới từ thời điểm khác");
+  }
+  return code;
+}
+
+/* ---------- the table panel (HTML) under the multiverse ---------- */
+function cardHtml(c, extra, deckKey) {
+  var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st && c.st !== "active";
+  var kw = (c.sw ? '<i title="Swift">⚡</i>' : "") + (c.as ? '<i title="Assault">💥</i>' : "") + (c.ci ? '<i title="Cut-in">✂️+' + c.ci / 1000 + "k</i>" : "") + (c.fr ? '<i title="Just entered">✨</i>' : "") + (c.tr ? '<i title="Time traveller">🌌</i>' : "");
+  return '<div class="mv-card' + (sleep ? " mv-sleep" : "") + '" style="--cc:' + col + '"><b>' + esc(c.n) + '</b><span class="mv-cs">' +
+    (c.t === "e" ? L("Event", "Sự kiện") + " · Lv " + c.lv + "<br>" + (c.ef === "draw" ? L("Draw 2", "Rút 2") : L("Remove 1 opposing character with AP ≤ 6000", "Loại 1 nhân vật đối thủ có AP ≤ 6000"))
+      : "Lv " + c.lv + " · " + c.ap / 1000 + "k AP · 🔑" + c.lp) + "</span>" +
+    (kw ? '<span class="mv-kw">' + kw + "</span>" : "") + (sleep ? '<span class="mv-zz" title="Asleep">💤</span>' : "") + (extra ? '<span class="mv-acts">' + extra + "</span>" : "") + "</div>";
+}
+function statsHtml(P, pi) {
+  return '<div class="mv-stats" style="--sc:' + SIDE_COL[pi] + '"><b>' + esc(pName(pi)) + " · " + esc(deckName(P.key)) + "</b>" +
+    '<span title="Evidence / case level">🔎 ' + P.ev.length + "/" + P.lv + '</span><span title="FILE">📂 ' + E.fileCount(P) + '</span><span title="Hand">✋ ' + P.hand.length + '</span><span title="Deck">🂠 ' + P.deck.length + "</span>" +
+    "<span>" + (P.pt === "active" ? L("🤝 partner ready", "🤝 cộng sự sẵn sàng") : P.pt === "file" ? L("📁 partner in FILE", "📁 cộng sự ở FILE") : L("😴 partner asleep", "😴 cộng sự ngủ")) + "</span>" +
+    "<span>" + (P.ph === "solution" ? L("🔓 solution phase", "🔓 giai đoạn giải đáp") : L("🔒 case phase", "🔒 giai đoạn vụ án")) + "</span></div>";
+}
+function btn(label, data, err, cls) {
+  return '<button type="button" class="mv-b ' + (cls || "") + '" data-a="' + esc(data) + '"' + (err ? ' disabled title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
+}
+function dryErr(name, a) { return E.act(G.s, focus.l, name, a, true).err; }
+function renderPanel() {
+  var box = $("mvTable");
+  if (!G || !focus || !E.rec(G.s, focus.l, focus.p)) { box.innerHTML = '<p class="mv-pempty">' + L("Tap a table in the multiverse to look at it.", "Chạm một bàn trong đa vũ trụ để xem.") + "</p>"; return; }
+  var r = E.rec(G.s, focus.l, focus.p), t = G.s.tl[focus.l], isEnd = E.endPly(t) === focus.p, mover = E.who(G.s, focus.p);
+  var mine = isHumanTurn() && !G.busy && isEnd && mover === owner() && !G.s.over;
+  var b = r.s, vw = viewer(), me = b.P[vw], op = b.P[1 - vw], h = "";
+  h += '<div class="mv-phead"><span class="mv-where" style="--tc:' + SIDE_COL[mover] + '">' + lName(focus.l) + " · " + L("Turn ", "Lượt ") + turnOf(focus.p) + " · " + esc(pName(mover)) + L(" to move", " đi") + "</span>" +
+    (mine ? '<span class="mv-yours">' + L("Your table: play your Main phase here, then end the turn.", "Bàn của bạn: chơi giai đoạn Chính ở đây, rồi kết thúc lượt.") + "</span>"
+      : !isEnd ? '<span class="mv-past">' + L("🕰️ The past: you can look, not touch. A character can travel back to the start of this turn to split off a new timeline.", "🕰️ Quá khứ: chỉ xem, không chạm. Một nhân vật có thể quay về đầu lượt này để tách ra dòng thời gian mới.") + "</span>"
+      : '<span class="mv-past">' + L("Waiting for ", "Đang chờ ") + esc(pName(mover)) + "</span>") + "</div>";
+  /* the other player */
+  h += statsHtml(op, 1 - vw);
+  h += '<div class="mv-row">' + (op.scene.length ? op.scene.map(function (c, j) {
+    var ex = mine && ui.attackFrom !== null ? btn("⚔ " + L("Attack this", "Tấn công"), "atk:" + j, dryErr("attack", { c: ui.attackFrom, t: j }), "warn") : "";
+    return cardHtml(c, ex, op.key);
+  }).join("") : '<p class="mv-none">' + L("No characters in their Scene", "Hiện trường của họ trống") + "</p>") + "</div>";
+  if (mine && ui.attackFrom !== null) h += '<div class="mv-choose">' + L("⚔ Pick a sleeping character above, or ", "⚔ Chọn một nhân vật đang ngủ ở trên, hoặc ") + btn("📂 " + L("their case (take 1 evidence)", "vụ án của họ (lấy 1 chứng cứ)"), "atk:case", dryErr("attack", { c: ui.attackFrom, t: "case" }), "warn") + " " + btn(L("Cancel", "Hủy"), "cancel") + "</div>";
+  h += '<div class="mv-mid"></div>';
+  /* your side */
+  h += '<div class="mv-row">' + (me.scene.length ? me.scene.map(function (c, i) {
+    var ex = "";
+    if (mine && ui.switchFor !== null) ex = btn("🔁 " + L("Switch out", "Đổi ra"), "sw:" + i, "", "warn");
+    else if (mine) {
+      var aErr = c.st !== "active" ? "asleep" : !E.canAct(c) ? "freshact" : me.hint ? "hinting" : "";
+      ex = btn("🔎 " + L("Deduce", "Suy luận") + " +" + Math.max(0, c.lp), "ded:" + i, dryErr("deduce", { c: i })) +
+        btn("⚔ " + L("Action", "Hành động"), "atkfrom:" + i, aErr) +
+        btn("🌌 " + L("Travel", "Du hành"), "trv:" + i, aErr || (E.travelTargets(G.s, focus.l, i).length ? "" : "notravel"), "go");
+    }
+    return cardHtml(c, ex, me.key);
+  }).join("") : '<p class="mv-none">' + L("No characters in your Scene", "Hiện trường của bạn trống") + "</p>") + "</div>";
+  h += statsHtml(me, vw);
+  if (mine && ui.switchFor !== null) h += '<div class="mv-choose">' + L("🔁 Scene is full: pick a character above to switch out. ", "🔁 Hiện trường đầy: chọn một nhân vật ở trên để đổi ra. ") + btn(L("Cancel", "Hủy"), "cancel") + "</div>";
+  if (mine && ui.travelFrom !== null) h += '<div class="mv-choose go">' + L("🌌 Now tap a table in the multiverse: 🟢 another present table (it joins you there) or 🔵 a past table (a new timeline starts from that turn). Leaving ends your turn on this table. ", "🌌 Giờ chạm một bàn trong đa vũ trụ: 🟢 bàn hiện tại khác (nhân vật tham gia ở đó) hoặc 🔵 bàn quá khứ (dòng thời gian mới bắt đầu từ lượt đó). Rời đi sẽ kết thúc lượt của bạn ở bàn này. ") + btn(L("Cancel", "Hủy"), "cancel") + "</div>";
+  /* hand */
+  h += '<div class="mv-handh">✋ ' + L("Your hand on this table", "Bài trên tay bạn ở bàn này") + (me.hint ? " · 💡 " + L("Next Hint: play a card of level ≤ " + E.fileCount(me) + ", or skip", "Gợi ý kế tiếp: đánh một lá cấp ≤ " + E.fileCount(me) + ", hoặc bỏ qua") : "") + '</div><div class="mv-row mv-hand">' + (me.hand.length ? me.hand.map(function (c, i) {
+    var e = mine ? dryErr("play", { h: i }) : ""; if (e === "full") e = "";
+    return cardHtml(c, mine ? btn("▶ " + L("Play", "Đánh"), "play:" + i, e) : "", me.key);
+  }).join("") : '<p class="mv-none">' + L("Empty hand", "Tay trống") + "</p>") + "</div>";
+  if (mine) {
+    h += '<div class="mv-tbar">' +
+      (me.hint ? btn("⏭ " + L("Skip the Next Hint play", "Bỏ qua lượt đánh Gợi ý"), "skip", "") : btn("💡 " + L("Next Hint", "Gợi ý kế tiếp"), "hint", dryErr("hint", {}))) +
+      btn("🤝 " + L("Partner deduces", "Cộng sự suy luận") + " +" + me.plp, "ded:pt", dryErr("deduce", { c: "pt" })) +
+      btn("📂 " + L("Assist", "Hỗ trợ"), "assist", dryErr("assist", {})) +
+      btn("🏆 " + L("Case Solved!", "Phá án!"), "solve", dryErr("solve", {}), "gold") +
+      btn("⏭ " + L("End turn on this table", "Kết thúc lượt ở bàn này"), "end", me.hint ? "hinting" : "", "go") + "</div>";
+  }
+  if (b.log.length) h += '<p class="mv-blog">📝 ' + b.log.slice(-6).map(logText).map(esc).join(" · ") + "</p>";
+  box.innerHTML = h;
+}
+$("mvTable").addEventListener("click", function (e) {
+  var bt = e.target.closest("button[data-a]"); if (!bt || bt.disabled || !G) return;
+  var a = bt.getAttribute("data-a"), k = a.split(":")[0], v = a.split(":")[1];
+  if (k === "cancel") { clearUi(); render(); return; }
+  if (k === "play") {
+    var P = E.rec(G.s, focus.l, focus.p).s.P[owner()];
+    if (P.hand[+v].t === "c" && P.scene.length >= 5) { clearUi(); ui.switchFor = +v; render(); return; }
+    doAct("play", { h: +v }); return;
+  }
+  if (k === "sw") { var hh = ui.switchFor; clearUi(); doAct("play", { h: hh, sw: +v }); return; }
+  if (k === "ded") { doAct("deduce", { c: v === "pt" ? "pt" : +v }); return; }
+  if (k === "atkfrom") { clearUi(); ui.attackFrom = +v; render(); return; }
+  if (k === "atk") { var f = ui.attackFrom; clearUi(); doAct("attack", { c: f, t: v === "case" ? "case" : +v }); return; }
+  if (k === "trv") {
+    clearUi(); ui.travelFrom = +v; ui.travelT = E.travelTargets(G.s, focus.l, +v);
+    var bb = bbox(ui.travelT.concat([focus])); fitTo(bb, 60, 1.2);
+    render(); stage.scrollIntoView({ behavior: "smooth", block: "center" }); return;
+  }
+  if (k === "hint" || k === "skip" || k === "assist" || k === "solve") { doAct(k, {}); return; }
+  if (k === "end") doEnd();
+});
+
+/* ---------- HUD ---------- */
+var flashT = null;
+function flash(msg, good) { var f = $("mvFlash"); f.textContent = msg; f.className = "mv-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3000); }
+function render() { hud(); renderPanel(); renderLog(); dirty = true; }
+function hud() {
+  if (!G) return;
+  var pi = owner(), chip = $("mvTurn");
+  chip.style.setProperty("--tc", SIDE_COL[pi]);
+  chip.innerHTML = '<span class="mv-dot"></span><b>' + esc(pName(pi)) + "</b> · " + esc(deckName(G.s.tl[0].boards[0].s.P[pi].key)) + ' <span class="mv-sub">' + L("Present: Turn ", "Hiện tại: Lượt ") + G.log[G.log.length - 1].n + " · " + L("Timelines: ", "Dòng thời gian: ") + (G.s.maxL - G.s.minL + 1) + "</span>";
+  var st = $("mvStatus"), msg, cls = "", req = G.s.over ? [] : E.required(G.s, pi);
+  if (G.s.over) msg = L("Game over. Press New game to play again.", "Hết ván. Bấm Ván mới để chơi lại.");
+  else if (G.busy || !isHumanTurn()) msg = L("🤖 The bot is playing its tables…", "🤖 Bot đang chơi các bàn của nó…");
+  else if (ui.travelFrom !== null) msg = L("🌌 Tap where to travel: 🟢 another present table · 🔵 a past table (splits a new timeline).", "🌌 Chạm nơi muốn du hành: 🟢 bàn hiện tại khác · 🔵 bàn quá khứ (tách dòng thời gian mới).");
+  else if (canSubmit()) { msg = L("✔ The present has moved on. Press Submit, or keep playing other glowing tables.", "✔ Hiện tại đã qua. Bấm Nộp lượt, hoặc chơi tiếp các bàn sáng khác."); cls = "good"; }
+  else msg = L("Play your turn on every glowing table at the present line, and end the turn there (" + req.length + " left). Tables are below the map.", "Chơi lượt của bạn trên mọi bàn sáng ở vạch hiện tại và kết thúc lượt ở đó (còn " + req.length + "). Bàn chơi nằm bên dưới bản đồ.");
+  st.textContent = msg; st.className = "mv-status " + cls;
+  var human = isHumanTurn() && !G.busy;
+  $("mvSubmit").disabled = !(human && canSubmit());
+  $("mvUndo").disabled = !(human && G.undo.length);
+}
+function renderLog() {
+  var box = $("mvLog"); if (!G) return;
+  var h = "";
+  G.log.forEach(function (t) {
+    if (!t.lines.length) return;
+    h += '<li><span class="mv-lt" style="--tc:' + SIDE_COL[t.pi] + '">' + esc(pName(t.pi)) + " · " + L("Turn ", "Lượt ") + t.n + "</span>" + t.lines.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") + "</li>";
+  });
+  box.innerHTML = h || '<li class="mv-empty">' + L("No moves yet.", "Chưa có nước đi nào.") + "</li>";
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- camera ---------- */
+function boardPos(l, p) { return { x: p * CW, y: l * RH }; }
+function bbox(list) {
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  list.forEach(function (b) { var p = boardPos(b.l, b.p); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + BW); y1 = Math.max(y1, p.y + BH); });
+  return { x0: x0, y0: y0, x1: x1, y1: y1 };
+}
+function fitTo(r, pad, maxZ) {
+  var w = r.x1 - r.x0 + pad * 2, h = r.y1 - r.y0 + pad * 2;
+  var z = Math.max(0.12, Math.min(VW / w, VH / h, maxZ || 1.6));
+  camT = { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, z: z }; dirty = true;
+}
+function snapCam() { if (camT) { cam = { x: camT.x, y: camT.y, z: camT.z }; camT = null; } dirty = true; }
+function inView(r) {
+  var c = camT || cam, vx0 = c.x - VW / 2 / c.z, vx1 = c.x + VW / 2 / c.z, vy0 = c.y - VH / 2 / c.z, vy1 = c.y + VH / 2 / c.z;
+  return r.x0 >= vx0 && r.x1 <= vx1 && r.y0 >= vy0 && r.y1 <= vy1;
+}
+function focusPlayable(soft) {
+  if (!G) return;
+  var pi = E.toMove(G.s), list = E.playable(G.s, pi).filter(function (b) { return E.isActive(G.s, b.l); });
+  if (!list.length) list = E.playable(G.s, pi);
+  var r = bbox(list); r.x0 = Math.max(0, r.x0 - CW);
+  if (soft && inView(r) && cam.z > 0.4) return;
+  fitTo(r, 50, 1.3);
+}
+function focusBoard(l, p) {
+  var r = bbox([{ l: l, p: p }]); if (inView(r)) return;
+  var c = camT || cam, vx0 = c.x - VW / 2 / c.z, vx1 = c.x + VW / 2 / c.z, vy0 = c.y - VH / 2 / c.z, vy1 = c.y + VH / 2 / c.z;
+  fitTo({ x0: Math.min(vx0, r.x0), y0: Math.min(vy0, r.y0), x1: Math.max(vx1, r.x1), y1: Math.max(vy1, r.y1) }, 30, c.z);
+}
+function fitAll() {
+  var list = [{ l: 0, p: 0 }];
+  for (var l = G.s.minL; l <= G.s.maxL; l++) { var t = G.s.tl[l]; list.push({ l: l, p: t.start }, { l: l, p: E.endPly(t) }); }
+  var r = bbox(list); r.x0 -= 110; r.y0 -= 60;
+  fitTo(r, 60, 1.3);
+}
+function toWorld(sx, sy) { return { x: (sx - VW / 2) / cam.z + cam.x, y: (sy - VH / 2) / cam.z + cam.y }; }
+function pickBoard(sx, sy) {
+  var w = toWorld(sx, sy), p = Math.floor((w.x + 10) / CW), l = Math.floor((w.y + 10) / RH);
+  var lx = w.x - p * CW, ly = w.y - l * RH;
+  if (lx < -10 || ly < -10 || lx > BW + 10 || ly > BH + 10) return null;
+  return E.rec(G.s, l, p) ? { l: l, p: p } : null;
+}
+
+/* ---------- drawing ---------- */
+var STARS = []; for (var si = 0; si < 170; si++) STARS.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.3 + 0.3, d: Math.random() * 0.6 + 0.2, a: Math.random() * 0.6 + 0.25 });
+var fxList = [];
+function fxAt(l, p, big) { var o = boardPos(l, p); fxList.push({ x: o.x + BW / 2, y: o.y + BH / 2, t0: performance.now(), big: big }); dirty = true; }
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function hexA(hex, a) { var v = parseInt(hex.slice(1), 16); return "rgba(" + (v >> 16 & 255) + "," + (v >> 8 & 255) + "," + (v & 255) + "," + a + ")"; }
+function arrow(a, b, col, w) {
+  var dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy); if (len < 1) return;
+  var k = Math.min(len * 0.25, 160), cx = (a.x + b.x) / 2 - dy / len * k, cy = (a.y + b.y) / 2 + dx / len * k;
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.globalAlpha *= 0.9; ctx.shadowColor = col; ctx.shadowBlur = w * 2;
+  var ang = Math.atan2(b.y - cy, b.x - cx), hs = w * 3.4;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(cx, cy, b.x - Math.cos(ang) * hs * 0.8, b.y - Math.sin(ang) * hs * 0.8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - hs * Math.cos(ang - 0.45), b.y - hs * Math.sin(ang - 0.45)); ctx.lineTo(b.x - hs * Math.cos(ang + 0.45), b.y - hs * Math.sin(ang + 0.45)); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function shortName(n) { if (n.length <= 11) return n; var w = n.split(" "); return w[0].length > 3 && w[0].length <= 11 ? w[0] : n.slice(0, 10) + "…"; }
+function drawCard(c, x, y, w, h, deckKey) {
+  var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st !== "active";
+  ctx.save();
+  ctx.globalAlpha *= sleep ? 0.55 : 1;
+  rr(x, y, w, h, 5); ctx.fillStyle = "#fbf6ea"; ctx.fill();
+  ctx.save(); rr(x, y, w, h, 5); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(x, y, w, 8); ctx.restore();
+  ctx.lineWidth = c.tr ? 2.5 : 1.2; ctx.strokeStyle = c.tr ? "#4fb6ff" : "rgba(0,0,0,.35)"; rr(x, y, w, h, 5); ctx.stroke();
+  ctx.fillStyle = "#1b1530"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "700 9px 'Nunito',system-ui,sans-serif"; ctx.fillText(shortName(c.n), x + w / 2, y + 18);
+  ctx.font = "800 14px 'Baloo 2',system-ui,sans-serif"; ctx.fillText(c.ap / 1000 + "k", x + w / 2, y + 34);
+  ctx.font = "700 9px 'Nunito',system-ui,sans-serif"; ctx.fillText("🔑" + c.lp + (c.sw ? " ⚡" : "") + (c.as ? " 💥" : ""), x + w / 2, y + 48);
+  if (sleep) { ctx.font = "12px sans-serif"; ctx.fillText("💤", x + w - 9, y + h - 8); }
+  if (c.fr) { ctx.font = "10px sans-serif"; ctx.fillText("✨", x + 9, y + h - 8); }
+  ctx.restore();
+}
+function drawSide(b, pi, top, x, y) {
+  var P = b.P[pi], cw = 50, ch = 60, gap = 6, sx = x + (BW - (5 * cw + 4 * gap)) / 2;
+  var rowY = top ? y + 10 : y + BH - 10 - ch, statY = top ? y + 10 + ch + 13 : y + BH - 10 - ch - 13;
+  for (var i = 0; i < 5; i++) {
+    var cx = sx + i * (cw + gap), c = P.scene[i];
+    if (c) drawCard(c, cx, rowY, cw, ch, P.key);
+    else { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 1; rr(cx, rowY, cw, ch, 5); ctx.stroke(); ctx.restore(); }
+  }
+  ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.font = "800 11px 'Nunito',system-ui,sans-serif";
+  ctx.fillStyle = SIDE_COL[pi]; var label = pName(pi) + "  "; ctx.fillText(label, x + 12, statY);
+  var lw = ctx.measureText(label).width;
+  ctx.font = "700 11px 'Nunito',system-ui,sans-serif";
+  ctx.fillStyle = P.ev.length >= P.lv ? "#8dffb5" : "#efe9ff"; ctx.fillText("🔎" + P.ev.length + "/" + P.lv, x + 12 + lw, statY);
+  ctx.fillStyle = "#efe9ff"; ctx.fillText("📂" + E.fileCount(P) + "  ✋" + P.hand.length + "  🂠" + P.deck.length, x + 12 + lw + 50, statY);
+  ctx.textAlign = "right"; ctx.fillText((P.pt === "active" ? "🤝" : P.pt === "file" ? "📁" : "😴") + (P.ph === "solution" ? " 🔓" : " 🔒"), x + BW - 12, statY);
+}
+function draw(now) {
+  dirty = false;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  var bg = ctx.createRadialGradient(VW * 0.45, VH * 0.35, 0, VW * 0.5, VH * 0.5, Math.max(VW, VH) * 0.85);
+  bg.addColorStop(0, "#2b1f52"); bg.addColorStop(0.55, "#160f33"); bg.addColorStop(1, "#07051a");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
+  STARS.forEach(function (s) {
+    var x = ((s.x * VW - cam.x * cam.z * 0.04 * s.d) % VW + VW) % VW, y = ((s.y * VH - cam.y * cam.z * 0.04 * s.d) % VH + VH) % VH;
+    ctx.globalAlpha = s.a; ctx.fillStyle = "#cfc6ff"; ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.283); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  if (!G) return;
+  var st = G.s, z = cam.z, vw = viewer(), l, k;
+  ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - cam.x * z), DPR * (VH / 2 - cam.y * z));
+  var vx0 = cam.x - VW / 2 / z, vx1 = cam.x + VW / 2 / z, vy0 = cam.y - VH / 2 / z, vy1 = cam.y + VH / 2 / z;
+  var pi = owner(), tcol = SIDE_COL[pi], pr = E.present(st), maxP = 0;
+  for (l = st.minL; l <= st.maxL; l++) maxP = Math.max(maxP, E.endPly(st.tl[l]));
+
+  /* present band */
+  var px = pr * CW - GX * 0.3, py0 = st.minL * RH - GY * 0.55, py1 = st.maxL * RH + BH + GY * 0.55;
+  var pg = ctx.createLinearGradient(px, 0, px + BW + GX * 0.6, 0);
+  pg.addColorStop(0, "rgba(255,255,255,0)"); pg.addColorStop(0.5, hexA(tcol, st.over ? 0.05 : 0.16)); pg.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = pg; ctx.fillRect(px, py0, BW + GX * 0.6, py1 - py0);
+  ctx.strokeStyle = hexA(tcol, 0.5); ctx.lineWidth = 2 / z; ctx.setLineDash([10 / z, 8 / z]);
+  ctx.beginPath(); ctx.moveTo(pr * CW + BW / 2, py0); ctx.lineTo(pr * CW + BW / 2, py1); ctx.stroke(); ctx.setLineDash([]);
+
+  /* turn labels: each turn is two tables, one per player */
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 30px 'Baloo 2',system-ui,sans-serif";
+  for (var p = 0; p <= maxP; p += 2) {
+    var lx = p * CW + (CW + BW) / 2;
+    if (lx < vx0 - CW || lx > vx1 + CW) continue;
+    ctx.fillStyle = (p === pr || p + 1 === pr) ? tcol : "rgba(220,210,255,.5)";
+    ctx.fillText(L("Turn ", "Lượt ") + (p / 2 + 1), lx, st.minL * RH - GY * 0.62);
+  }
+
+  /* timelines: connectors and labels */
+  for (l = st.minL; l <= st.maxL; l++) {
+    var t = st.tl[l], act = E.isActive(st, l), rowY = l * RH + BH / 2, own = l === 0 ? null : (l > 0 ? st.first : 1 - st.first);
+    ctx.globalAlpha = act ? 1 : 0.4;
+    ctx.strokeStyle = own === null ? "rgba(200,190,255,.5)" : hexA(SIDE_COL[own], 0.6); ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.moveTo(t.start * CW + BW / 2, rowY); ctx.lineTo(E.endPly(t) * CW + BW / 2, rowY); ctx.stroke();
+    if (t.parent) {
+      var a = boardPos(t.parent.l, t.parent.p);
+      ctx.beginPath(); ctx.moveTo(a.x + BW / 2, a.y + (l > t.parent.l ? BH : 0)); ctx.bezierCurveTo(a.x + BW / 2, rowY, a.x + BW / 2, rowY, t.start * CW + BW / 2, rowY); ctx.stroke();
+    }
+    ctx.globalAlpha = act ? 1 : 0.45;
+    ctx.textAlign = "right"; ctx.font = "800 34px 'Baloo 2',system-ui,sans-serif";
+    ctx.fillStyle = own === null ? "#e6defc" : SIDE_COL[own];
+    ctx.fillText(lName(l), t.start * CW - 24, rowY - (act ? 0 : 12));
+    if (!act) { ctx.font = "700 15px 'Nunito',system-ui,sans-serif"; ctx.fillText(L("resting", "tạm nghỉ"), t.start * CW - 24, rowY + 18); }
+    ctx.globalAlpha = 1;
+  }
+
+  /* tables */
+  var play = {}, req = {}, tgt = {};
+  if (!st.over && isHumanTurn() && !G.busy) E.playable(st, pi).forEach(function (b) { play[b.l + ":" + b.p] = 1; });
+  if (!st.over) E.required(st, pi).forEach(function (b) { req[b.l + ":" + b.p] = 1; });
+  ui.travelT.forEach(function (d) { tgt[d.l + ":" + d.p] = d; });
+  for (l = st.minL; l <= st.maxL; l++) {
+    var tt = st.tl[l], active = E.isActive(st, l);
+    for (k = 0; k < tt.boards.length; k++) {
+      var bp = tt.start + k, r = tt.boards[k], o = boardPos(l, bp), key = l + ":" + bp, mover = E.who(st, bp);
+      if (o.x > vx1 || o.x + BW < vx0 || o.y > vy1 || o.y + BH < vy0) continue;
+      var isPlay = play[key], isFocus = focus && focus.l === l && focus.p === bp, tg = tgt[key], won = st.over && st.over.l === l && st.over.p === bp;
+      var glow = won ? "#ffd770" : tg ? (tg.branch ? "#4fb6ff" : "#3ee089") : isPlay ? tcol : null;
+      ctx.globalAlpha = active ? 1 : 0.5;
+      ctx.save();
+      if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = req[key] || tg || won ? 36 : 18; }
+      var felt = ctx.createLinearGradient(o.x, o.y, o.x, o.y + BH);
+      felt.addColorStop(0, "#1a4339"); felt.addColorStop(1, "#0f2a25");
+      ctx.fillStyle = felt; rr(o.x - 8, o.y - 8, BW + 16, BH + 16, 14); ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = active ? 1 : 0.5;
+      ctx.lineWidth = glow || isFocus ? 5 : 3;
+      ctx.strokeStyle = isFocus && !tg ? "#ffffff" : glow || hexA(SIDE_COL[mover], 0.5);
+      rr(o.x - 8, o.y - 8, BW + 16, BH + 16, 14); ctx.stroke();
+      if (z * BW > 60) {
+        drawSide(r.s, 1 - vw, true, o.x, o.y);
+        drawSide(r.s, vw, false, o.x, o.y);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 11px 'Nunito',system-ui,sans-serif"; ctx.fillStyle = hexA(SIDE_COL[mover], 0.95);
+        ctx.fillText("— " + pName(mover) + L(" to move", " đi") + " —", o.x + BW / 2, o.y + BH / 2);
+      } else {
+        ctx.fillStyle = SIDE_COL[mover]; ctx.font = "800 60px 'Baloo 2',system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(r.s.P[vw].ev.length + "–" + r.s.P[1 - vw].ev.length, o.x + BW / 2, o.y + BH / 2);
+      }
+      ctx.textBaseline = "middle"; ctx.textAlign = "center";
+      if (req[key] && !st.over) { ctx.fillStyle = tcol; ctx.font = "800 16px 'Nunito',system-ui,sans-serif"; ctx.fillText(isPlay ? L("▲ PLAY HERE", "▲ CHƠI Ở ĐÂY") : L("THEIR MOVE", "LƯỢT HỌ"), o.x + BW / 2, o.y + BH + 24); }
+      if (tg) { ctx.fillStyle = tg.branch ? "#4fb6ff" : "#3ee089"; ctx.font = "800 16px 'Nunito',system-ui,sans-serif"; ctx.fillText(tg.branch ? L("🔵 NEW TIMELINE", "🔵 DÒNG THỜI GIAN MỚI") : L("🟢 JOIN HERE", "🟢 THAM GIA"), o.x + BW / 2, o.y - 22); }
+      if (won) { ctx.font = "64px sans-serif"; ctx.fillText("🏆", o.x + BW / 2, o.y + BH / 2); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  /* time-travel arrows: last turn faded, this turn bright */
+  function travelArrow(m, alpha) {
+    if (m.k !== "travel") return;
+    var a = boardPos(m.l, m.p), b = boardPos(m.l2, m.p2);
+    ctx.save(); ctx.globalAlpha = alpha; arrow({ x: a.x + BW / 2, y: a.y + BH * 0.72 }, { x: b.x + BW / 2, y: b.y + BH * 0.72 }, "#4fb6ff", 6); ctx.restore();
+  }
+  G.prevMoves.forEach(function (m) { travelArrow(m, 0.45); });
+  G.moves.forEach(function (m) { travelArrow(m, 1); });
+
+  var tnow = now || performance.now();
+  fxList = fxList.filter(function (f) { return tnow - f.t0 < 1000; });
+  fxList.forEach(function (f) {
+    var q = (tnow - f.t0) / 1000;
+    ctx.save(); ctx.globalAlpha = 1 - q; ctx.strokeStyle = f.big ? "#4fb6ff" : "#ffd770"; ctx.lineWidth = 8 * (1 - q) + 1;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 60 + q * (f.big ? 340 : 160), 0, 6.283); ctx.stroke(); ctx.restore();
+  });
+  if (fxList.length) dirty = true;
+}
+
+/* ---------- loop, resize, input ---------- */
+function resize() {
+  var r = cv.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  var oldW = VW;
+  VW = r.width; VH = r.height; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); dirty = true;
+  if (G && oldW && Math.abs(VW - oldW) > 40) { focusPlayable(false); snapCam(); }
+}
+function loop(now) {
+  if (camT) {
+    cam.x += (camT.x - cam.x) * 0.18; cam.y += (camT.y - cam.y) * 0.18; cam.z += (camT.z - cam.z) * 0.18;
+    if (Math.abs(camT.x - cam.x) < 0.5 && Math.abs(camT.y - cam.y) < 0.5 && Math.abs(camT.z - cam.z) < 0.002) { cam = { x: camT.x, y: camT.y, z: camT.z }; camT = null; }
+    dirty = true;
+  }
+  if (dirty) draw(now);
+  requestAnimationFrame(loop);
+}
+var ptrs = {}, drag = null, pinch = null;
+function local(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+cv.addEventListener("pointerdown", function (e) {
+  cv.setPointerCapture(e.pointerId); var p = local(e); ptrs[e.pointerId] = p; camT = null;
+  var ids = Object.keys(ptrs);
+  if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) }; drag = null; }
+  else drag = { x: p.x, y: p.y, cx: cam.x, cy: cam.y, moved: false };
+});
+cv.addEventListener("pointermove", function (e) {
+  var p = local(e);
+  if (ptrs[e.pointerId]) ptrs[e.pointerId] = p;
+  if (pinch && Object.keys(ptrs).length === 2) {
+    var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    cam.z = Math.max(0.12, Math.min(3, pinch.z * d / pinch.d)); cam.x = pinch.w.x - (mx - VW / 2) / cam.z; cam.y = pinch.w.y - (my - VH / 2) / cam.z; dirty = true; return;
+  }
+  if (drag) {
+    var dx = p.x - drag.x, dy = p.y - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 6) { drag.moved = true; cv.classList.add("grabbing"); }
+    if (drag.moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; dirty = true; }
+    return;
+  }
+  if (!G) return;
+  var h = pickBoard(p.x, p.y), tip = $("mvTip");
+  if (h) {
+    var r = E.rec(G.s, h.l, h.p), end = E.endPly(G.s.tl[h.l]) === h.p, d = ui.travelT.filter(function (x) { return x.l === h.l && x.p === h.p; })[0], vw = viewer();
+    tip.textContent = d ? (d.branch ? L("🔵 Travel back to the start of this turn: a new timeline splits off.", "🔵 Quay về đầu lượt này: một dòng thời gian mới tách ra.") : L("🟢 Join this present table.", "🟢 Tham gia bàn hiện tại này."))
+      : lName(h.l) + " · " + L("Turn ", "Lượt ") + turnOf(h.p) + " · " + pName(E.who(G.s, h.p)) + L(" to move", " đi") + (end ? "" : L(" · the past", " · quá khứ")) + " · 🔎 " + pName(vw) + " " + r.s.P[vw].ev.length + ", " + pName(1 - vw) + " " + r.s.P[1 - vw].ev.length;
+    tip.style.left = Math.min(VW - 280, p.x + 14) + "px"; tip.style.top = (p.y + 16) + "px"; tip.hidden = false;
+  } else tip.hidden = true;
+  cv.style.cursor = h ? "pointer" : "grab";
+});
+cv.addEventListener("pointerup", function (e) {
+  var p = local(e); delete ptrs[e.pointerId];
+  if (pinch) { if (Object.keys(ptrs).length < 2) pinch = null; drag = null; return; }
+  if (drag && !drag.moved && G) {
+    var h = pickBoard(p.x, p.y);
+    if (h && ui.travelFrom !== null) {
+      var d = ui.travelT.filter(function (x) { return x.l === h.l && x.p === h.p; })[0];
+      if (d) doTravel(d); else flash(L("It can't travel there. Pick a 🟢 or 🔵 table.", "Không du hành tới đó được. Chọn bàn 🟢 hoặc 🔵."));
+    } else if (h) { focus = h; render(); }
+  }
+  drag = null; cv.classList.remove("grabbing");
+});
+cv.addEventListener("pointercancel", function (e) { delete ptrs[e.pointerId]; drag = null; pinch = null; });
+cv.addEventListener("pointerleave", function () { $("mvTip").hidden = true; });
+cv.addEventListener("wheel", function (e) {
+  e.preventDefault(); camT = null;
+  var p = local(e), w = toWorld(p.x, p.y), f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016));
+  cam.z = Math.max(0.12, Math.min(3, cam.z * f)); cam.x = w.x - (p.x - VW / 2) / cam.z; cam.y = w.y - (p.y - VH / 2) / cam.z; dirty = true;
+}, { passive: false });
+document.addEventListener("keydown", function (e) {
+  if (!G || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === "z" && (e.ctrlKey || e.metaKey)) { undo(); e.preventDefault(); }
+  else if (e.key === "Escape") { clearUi(); render(); }
+});
+
+$("mvSubmit").addEventListener("click", submit);
+$("mvUndo").addEventListener("click", undo);
+$("mvPresent").addEventListener("click", function () { focusPlayable(false); });
+$("mvFit").addEventListener("click", function () { if (G) fitAll(); });
+$("mvZoomIn").addEventListener("click", function () { camT = { x: cam.x, y: cam.y, z: Math.min(3, cam.z * 1.35) }; });
+$("mvZoomOut").addEventListener("click", function () { camT = { x: cam.x, y: cam.y, z: Math.max(0.12, cam.z / 1.35) }; });
+$("mvNew").addEventListener("click", newGame);
+$("mvAgain").addEventListener("click", newGame);
+$("mvFull").addEventListener("click", function () { if (document.fullscreenElement) document.exitFullscreen(); else if (stage.requestFullscreen) stage.requestFullscreen().catch(function () {}); });
+document.addEventListener("fullscreenchange", function () { setTimeout(function () { resize(); focusPlayable(false); }, 60); });
+$("mvMode").addEventListener("change", function () { $("mvLevelWrap").hidden = $("mvMode").value !== "bot"; });
+document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillDeckSelects(); if (G) render(); });
+
+function fillDeckSelects() {
+  ["mvDeck", "mvOpp"].forEach(function (id) {
+    var s = $(id), v = s.value, h = id === "mvOpp" ? '<option value="random">' + L("🎲 Random", "🎲 Ngẫu nhiên") + "</option>" : "";
+    Object.keys(DECKS).forEach(function (k) { h += '<option value="' + k + '">' + esc(deckName(k)) + "</option>"; });
+    s.innerHTML = h; if (v) s.value = v;
+  });
+}
+fillDeckSelects(); $("mvDeck").value = "conan"; $("mvOpp").value = "random";
+if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener("resize", resize);
+resize();
+newGame();
+requestAnimationFrame(loop);
+window.MV = { E: E, game: function () { return G; } };
+})();

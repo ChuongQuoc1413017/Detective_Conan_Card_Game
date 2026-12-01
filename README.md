@@ -189,6 +189,16 @@ Search game terms next to their Japanese names. Refresh, MR cards and multi-char
 
 Every case is a friendly one, with no violence. Progress is saved in the browser. Finishing a section unlocks its printable certificate (**Junior Detective**, **Body Language Reader**, **Safety Star**, **Young Polymath**, **Creative Thinker**) and a matching badge on the Play page. A link such as `detective.html#safe` (or `#detect`, `#body`, `#poly`, `#create`) opens a section directly. The lessons live in `assets/school.js`.
 
+### 🌌 Detective of the Multiverse
+
+`multiverse.html` is a bonus variant of the card game with multiverse time travel, laid out like time-travel chess: a map where every square is a whole card table, arranged by turn (left to right) and by timeline (rows).
+
+- Play your Main phase on each glowing table at the **present line**, then end the turn there; the next table appears to the right with your opponent's Auto phase done. Press **Submit** once the present has passed to your opponent.
+- **🌌 Travel:** an active character can go to another table where it is your turn. On another timeline's present table it simply joins in. On a **past** table, a **new timeline** splits off from the start of that turn with the character added, and you replay it. Leaving ends your turn on the table it left.
+- Each player may have only one more active timeline than the other; extra ones rest (dimmed). **Case Solved on any table wins.**
+- Uses the core rules (play from hand, Next Hint, Deduce, Actions and Contacts, Assist, Case Solved, Swift, Assault, Cut-ins) with the six starter decks. Card-specific abilities are not used; guards and Cut-ins are chosen automatically; level-1 events draw 2 and level-5 events remove an opposing character with 6000 AP or less.
+- Play the bot (Easy or Normal) or a friend on one device. The decks come from `practice.js` through `node tools/multiverse-decks.js`, which writes `assets/multiverse-decks.js`. The game is in `assets/multiverse.js`; `node tests/multiverse.js` checks it.
+
 ### 🏠 Home Page
 
 Shows your daily streak, badges and wins, and a **card of the day**: a different character or event each day with its picture, translated text and a link to open it in the deck builder. The card list loads only after the page itself, so the home page stays quick.
@@ -219,7 +229,8 @@ The project uses plain HTML, CSS and JavaScript, with no build step or framework
 ```text
 .
 ├── index.html, board.html, turn.html, actions.html, demo.html,
-│   deck.html, practice.html, quiz.html, words.html, about.html, detective.html
+│   deck.html, practice.html, quiz.html, words.html, about.html, detective.html,
+│   multiverse.html
 ├── assets/
 │   ├── style.css      Shared light brown brick theme
 │   ├── site.js        Language switch, guides, helpers, glossary and quiz

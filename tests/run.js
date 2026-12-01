@@ -10,7 +10,8 @@ const TESTS = [
   ["Bot levels", "levels.js", [full ? "7200" : "720"]],
   ["Puzzles", "puzzles.js", []],
   ["MR card rules", "mr.js", [full ? "3000" : "600"]],
-  ["Daily case, two players, guided game", "features.js", [full ? "30" : "6"]]
+  ["Daily case, two players, guided game", "features.js", [full ? "30" : "6"]],
+  ["Detective of the Multiverse", "multiverse.js", [full ? "200" : "30"]]
 ];
 
 let failed = [];

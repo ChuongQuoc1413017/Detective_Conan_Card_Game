@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detective of the Multiverse · Conan TCG</title>
+<link rel="icon" href="logo.jpeg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#8f5a36">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/multiverse.css">
+</head>
+<body data-title="Detective of the Multiverse · Conan TCG" data-title-vi="Thám tử Đa vũ trụ · Conan TCG">
+<nav class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="logo.jpeg" alt="Detective Conan Card Game"></a><a href="index.html" data-vi="🏠 Trang chủ">🏠 Home</a><a href="board.html" data-vi="🧩 Bàn &amp; lá bài">🧩 Table & cards</a><a href="turn.html" data-vi="⏰ Lượt chơi">⏰ A turn</a><a href="actions.html" data-vi="⚡ Hành động">⚡ Moves</a><a href="demo.html" data-vi="🎬 Ván mẫu">🎬 Demo</a><a href="practice.html" data-vi="🎮 Chơi thử">🎮 Play</a><a href="deck.html" data-vi="🃏 Bộ bài">🃏 Deck</a><a href="quiz.html" data-vi="⭐ Đố vui">⭐ Quiz</a><a href="words.html" data-vi="📖 Từ điển">📖 Words</a><a href="detective.html" data-vi="🔍 Trường thám tử">🔍 Detective school</a><a href="multiverse.html" aria-current="page" data-vi="🌌 Đa vũ trụ">🌌 Multiverse</a>
+<div class="langsw" data-langsw role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="vi" aria-pressed="false">VI</button></div>
+</div></nav>
+<main class="wrap mv-wide">
+<div class="pagehead"><h1 data-vi="Thám tử Đa vũ trụ 🌌">Detective of the Multiverse 🌌</h1><p data-vi="Trò chơi bài Conan, nhưng có du hành thời gian. Mỗi ô trong bản đồ là <b>cả một bàn chơi</b>. Gửi nhân vật <b>quay về lượt trước</b> để mở một <b>dòng thời gian mới</b>, hoặc sang bàn ở dòng thời gian khác. Phá án ở <b>bất kỳ</b> dòng thời gian nào là thắng!">The Conan card game, with time travel. Every square on the map is <b>a whole card table</b>. Send a character <b>back to an earlier turn</b> to start a <b>new timeline</b>, or across to a table in another timeline. Solve your case in <b>any</b> timeline to win!</p></div>
+<p class="note bonusnote" data-vi="⭐ <b>Một biến thể thêm.</b> Học luật thường trước ở <a href=&quot;board.html&quot;>Làm quen bàn chơi</a> và <a href=&quot;practice.html&quot;>Chơi thử</a>. Ở đây dùng luật cốt lõi và sáu bộ khởi đầu; năng lực riêng của từng lá chưa được dùng.">⭐ <b>A bonus variant.</b> Learn the normal rules first in <a href="board.html">Meet the table</a> and <a href="practice.html">Play</a>. This uses the core rules and the six starter decks; each card's own special ability is not used here.</p>
+
+<div class="mv-setup" id="mvSetup">
+  <div class="field"><label for="mvMode" data-vi="Chế độ">Mode</label><select id="mvMode"><option value="bot" data-vi="🤖 Đấu với bot">🤖 Play the bot</option><option value="duo" data-vi="👥 Hai người, một máy">👥 Two players, one device</option></select></div>
+  <div class="field"><label for="mvDeck" data-vi="Bộ bài của bạn (Người chơi 1)">Your deck (Player 1)</label><select id="mvDeck"></select></div>
+  <div class="field"><label for="mvOpp" data-vi="Bộ bài đối thủ">Opponent's deck</label><select id="mvOpp"></select></div>
+  <div class="field"><label for="mvFirst" data-vi="Ai đi trước">Who goes first</label><select id="mvFirst"><option value="random" data-vi="🎲 Ngẫu nhiên">🎲 Random</option><option value="me" data-vi="Người chơi 1 / Bạn">Player 1 / You</option><option value="them" data-vi="Đối thủ">Opponent</option></select></div>
+  <div class="field" id="mvLevelWrap"><label for="mvLevel" data-vi="Bot">Bot</label><select id="mvLevel"><option value="easy" data-vi="😊 Dễ">😊 Easy</option><option value="normal" selected data-vi="🧠 Thường">🧠 Normal</option></select></div>
+  <button type="button" class="btn" id="mvNew" data-vi="🔄 Ván mới">🔄 New game</button>
+</div>
+
+<div class="mv-stage" id="mvStage">
+  <canvas id="mvCanvas" aria-label="Map of card tables across time and timelines. Drag to move around, scroll or pinch to zoom, tap a table to open it below."></canvas>
+  <div class="mv-top">
+    <div class="mv-turn" id="mvTurn" aria-live="polite"></div>
+    <div class="mv-tools">
+      <button type="button" id="mvZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+      <button type="button" id="mvZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+      <button type="button" id="mvPresent" data-vi="🎯 Hiện tại">🎯 Present</button>
+      <button type="button" id="mvFit" data-vi="🔭 Xem hết">🔭 See all</button>
+      <button type="button" id="mvFull" title="Full screen" aria-label="Full screen">⛶</button>
+    </div>
+  </div>
+  <div class="mv-tip" id="mvTip" hidden></div>
+  <div class="mv-flash" id="mvFlash" role="alert" hidden></div>
+  <div class="mv-bottom">
+    <p class="mv-status" id="mvStatus" aria-live="polite"></p>
+    <div class="mv-actions">
+      <button type="button" class="mv-btn ghost" id="mvUndo" data-vi="↶ Hoàn tác">↶ Undo</button>
+      <button type="button" class="mv-btn go" id="mvSubmit" data-vi="✔ Nộp lượt">✔ Submit</button>
+    </div>
+  </div>
+  <div class="mv-over" id="mvOver" hidden><div class="mv-card-over"><h3></h3><p></p><button type="button" class="mv-btn go" id="mvAgain" data-vi="🔄 Chơi lại">🔄 Play again</button></div></div>
+</div>
+<p class="mv-hint" data-vi="🖱️ Kéo để di chuyển · Cuộn hoặc chụm hai ngón để phóng to · Chạm một bàn để mở nó bên dưới · Ctrl+Z hoàn tác">🖱️ Drag to look around · Scroll or pinch to zoom · Tap a table to open it below · Ctrl+Z undoes</p>
+
+<section class="mv-tablewrap" aria-label="Selected table"><div id="mvTable" class="mv-table"></div></section>
+
+<div class="mv-cols">
+  <div class="panel">
+    <h2 data-vi="📜 Nhật ký vụ án">📜 Case log</h2>
+    <ol class="mv-log" id="mvLog"></ol>
+  </div>
+  <div class="panel">
+    <h2 data-vi="🔣 Ký hiệu">🔣 Symbols</h2>
+    <ul class="tight mv-legend">
+      <li data-vi="🔎 3/7 · chứng cứ bạn có / chứng cứ vụ án cần">🔎 3/7 · evidence you hold / evidence your case needs</li>
+      <li data-vi="📂 FILE · ✋ bài trên tay · 🂠 bộ bài">📂 FILE · ✋ cards in hand · 🂠 deck</li>
+      <li data-vi="🤝 cộng sự sẵn sàng · 📁 cộng sự ở FILE (Hỗ trợ) · 😴 cộng sự ngủ">🤝 partner ready · 📁 partner in FILE (Assist) · 😴 partner asleep</li>
+      <li data-vi="🔒 giai đoạn vụ án · 🔓 giai đoạn giải đáp (được Phá án)">🔒 case phase · 🔓 solution phase (Case Solved allowed)</li>
+      <li data-vi="💤 nhân vật ngủ · ✨ vừa vào sân · ⚡ Nhanh nhẹn · 💥 Đột kích · ✂️ Cut-in · 🌌 người du hành thời gian">💤 asleep · ✨ just entered · ⚡ Swift · 💥 Assault · ✂️ Cut-in · 🌌 time traveller</li>
+      <li data-vi="Viền vàng: lượt người đi trước · viền hồng: lượt người đi sau">Gold frame: first player's table · pink frame: second player's table</li>
+    </ul>
+  </div>
+</div>
+
+<h2 class="mv-h" data-vi="🧭 Cách chơi">🧭 How to play</h2>
+<div class="mv-rules">
+  <div class="panel"><h3 data-vi="1. Mỗi ô là một bàn chơi">1. Every square is a table</h3><p data-vi="Bản đồ cho thấy mọi bàn chơi theo <b>thời gian</b> (sang phải là tương lai) và theo <b>dòng thời gian</b> (mỗi hàng). Mỗi lượt có hai bàn: một cho người đi trước, một cho người đi sau. Chạm một bàn để mở nó bên dưới bản đồ.">The map shows every table by <b>time</b> (right is the future) and by <b>timeline</b> (each row). Each turn has two tables: one for the first player, one for the second. Tap a table to open it under the map.</p></div>
+  <div class="panel"><h3 data-vi="2. Chơi một lượt trên một bàn">2. Play a turn on a table</h3><p data-vi="Trên bàn <b>đang sáng</b> của bạn, chơi giai đoạn Chính như thường: đánh bài từ tay (một lần mỗi lượt, cấp ≤ số lá FILE), Gợi ý kế tiếp, Suy luận, Hành động, Hỗ trợ và Phá án. Rồi bấm <b>Kết thúc lượt ở bàn này</b>: bàn tiếp theo hiện ra bên phải, giai đoạn Tự động của đối thủ đã xong.">On your <b>glowing</b> table, play your Main phase as usual: play from hand (once per turn, level ≤ FILE), Next Hint, Deduce, Actions, Assist and Case Solved. Then press <b>End turn on this table</b>: the next table appears to the right, with your opponent's Auto phase already done.</p></div>
+  <div class="panel"><h3 data-vi="3. Du hành thời gian 🌌">3. Time travel 🌌</h3><p data-vi="Một nhân vật đang hoạt động (đã ở sân từ lượt trước, hoặc có Nhanh nhẹn/Đột kích) có thể <b>Du hành</b> tới bàn khác nơi đến lượt bạn. 🟢 Tới bàn hiện tại ở dòng thời gian khác: nó tham gia ở đó. 🔵 Tới bàn <b>quá khứ</b>: một <b>dòng thời gian mới</b> bắt đầu từ đầu lượt đó, có thêm nhân vật này, và bạn chơi lại lượt đó. Rời đi sẽ kết thúc lượt của bạn ở bàn cũ.">An active character (in Scene since an earlier turn, or with Swift or Assault) can <b>Travel</b> to another table where it is your turn. 🟢 To a present table in another timeline: it joins in there. 🔵 To a <b>past</b> table: a <b>new timeline</b> starts from the beginning of that turn, with this character added, and you replay that turn. Leaving ends your turn on the table it left.</p></div>
+  <div class="panel"><h3 data-vi="4. Vạch hiện tại">4. The present line</h3><p data-vi="Dải sáng dọc là <b>hiện tại</b>: bàn cuối sớm nhất trong các dòng thời gian đang hoạt động. Bạn phải kết thúc lượt trên <b>mọi bàn ở vạch hiện tại</b> (“CHƠI Ở ĐÂY”). Khi hiện tại chuyển sang đối thủ, bấm <b>Nộp lượt</b>. Bạn cũng có thể chơi thêm các bàn sáng khác trước khi nộp.">The glowing vertical band is the <b>present</b>: the earliest last table among the active timelines. You must end your turn on <b>every table at the present</b> (“PLAY HERE”). When the present passes to your opponent, press <b>Submit</b>. You may also play other glowing tables before you submit.</p></div>
+  <div class="panel"><h3 data-vi="5. Dòng thời gian tạm nghỉ">5. Resting timelines</h3><p data-vi="Mỗi người chỉ có thể có nhiều hơn đối thủ <b>một</b> dòng thời gian hoạt động. Dòng thêm bị mờ (“tạm nghỉ”): vẫn chơi được, nhưng không giữ vạch hiện tại lại. Người đi trước tạo L+1, L+2… bên dưới; người đi sau tạo L−1, L−2… bên trên.">Each player may have only <b>one</b> more active timeline than the other. Extra ones are dimmed (“resting”): still playable, but they don't hold the present back. The first player makes L+1, L+2… below; the second player makes L−1, L−2… above.</p></div>
+  <div class="panel"><h3 data-vi="6. Cách thắng">6. How to win</h3><p data-vi="Hỗ trợ khi có 7 lá ở FILE (tính cả cộng sự) để chuyển sang giai đoạn giải đáp. Khi đủ chứng cứ và cộng sự sẵn sàng, bấm <b>Phá án!</b> Phá án trên <b>bất kỳ bàn nào</b> trong đa vũ trụ là thắng cả ván. Bạn cũng thắng nếu bộ bài đối thủ hết khi Khu loại bỏ của họ trống.">Assist with 7 cards in FILE (partner included) to reach the solution phase. With enough evidence and your partner ready, press <b>Case Solved!</b> Solving on <b>any table</b> in the multiverse wins the whole game. You also win if your opponent's deck runs out while their Remove area is empty.</p></div>
+</div>
+<details class="more mv-more"><summary data-vi="🔍 Phần đã đơn giản hóa">🔍 What is simplified</summary><div class="panel">
+<ul class="tight">
+  <li data-vi="Năng lực riêng của từng nhân vật chưa được dùng. Giữ lại: Nhanh nhẹn ⚡, Đột kích 💥 và Cut-in ✂️.">Characters' own abilities are not used. Kept: Swift ⚡, Assault 💥 and Cut-in ✂️.</li>
+  <li data-vi="Đỡ đòn và Cut-in được chọn tự động cho cả hai bên: người phòng thủ đỡ bằng nhân vật yếu nhất vẫn thắng được, và mỗi bên dùng Cut-in nhỏ nhất đủ để lật kết quả. Kết quả được ghi trong nhật ký.">Guards and Cut-ins are chosen automatically for both sides: the defender guards with its weakest character that can still win, and each side plays the smallest Cut-in that turns the result. You can read what happened in the log.</li>
+  <li data-vi="Sự kiện cấp thấp: rút 2 lá. Sự kiện cấp 5: loại 1 nhân vật đối thủ có AP ≤ 6000 (AP cao nhất). Không có Đánh lạc hướng, Tia linh cảm hay Điều tra.">Low-level events: draw 2 cards. Level-5 events: remove the opposing character with the highest AP of 6000 or less. There is no Misdirect, Flash of insight or Investigate.</li>
+  <li data-vi="Mỗi dòng thời gian có bộ bài, bài trên tay và chứng cứ riêng. Khi tách dòng mới, mọi thứ được sao chép từ đầu lượt đó.">Each timeline has its own deck, hand and evidence. A new timeline copies everything from the start of that turn.</li>
+</ul>
+<p data-vi="Lấy cảm hứng từ thể loại cờ đa vũ trụ du hành thời gian. Luật biến thể và mã ở đây là bản riêng của trang này.">Inspired by the time-travel multiverse chess genre. The variant rules and code here are this site's own.</p>
+</div></details>
+
+<div class="pager"><a class="btn ghost" href="detective.html" data-vi="◀ 🔍 Trường thám tử">◀ 🔍 Detective school</a><a class="btn next" href="practice.html" data-vi="🎮 Chơi bản thường ▶">🎮 Play the normal game ▶</a></div>
+</main>
+<footer>
+  <p>This is an unofficial study aid based on the Detective Conan Trading Card Game <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.6. It is not made or endorsed by the rights holders. Individual card text can override the general rules here, and the official manual and rulings take priority.</p>
+  <p><span data-vi="Tạo bởi Quoc Chuong Nguyen. <a href=&quot;about.html&quot;>Liên hệ</a>">Made by Quoc Chuong Nguyen. <a href="about.html">Get in touch</a></span></p>
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/multiverse-decks.js"></script>
+<script src="assets/multiverse.js"></script>
+</body>
+</html>
