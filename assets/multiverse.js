@@ -12,6 +12,16 @@ var E = (function () {
   function rnd(n) { return Math.floor(Math.random() * n); }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  /* Copies a table for the next change. Cards outside Scene never change, so tables share them;
+     Scene characters change state (asleep, just entered), so each table gets its own copies. */
+  function copyBoard(b) {
+    return { P: b.P.map(function (P) {
+      var q = {}; for (var k in P) q[k] = P[k];
+      q.deck = P.deck.slice(); q.hand = P.hand.slice(); q.file = P.file.slice(); q.ev = P.ev.slice(); q.rem = P.rem.slice();
+      q.scene = P.scene.map(function (c) { var r = {}; for (var k2 in c) r[k2] = c[k2]; return r; });
+      return q;
+    }), log: b.log.slice(), won: b.won, lost: b.lost };
+  }
 
   function mkDeck(def) {
     var d = [];
@@ -36,10 +46,12 @@ var E = (function () {
     var b = { P: [mkP(decks[keyA], keyA, decks[keyA].caze.lv[first === 0 ? 0 : 1]), mkP(decks[keyB], keyB, decks[keyB].caze.lv[first === 1 ? 0 : 1])], log: [], won: null, lost: null };
     for (var i = 0; i < 5; i++) { draw(b, 0); draw(b, 1); }
     autoPhase(b, first, true);
-    return { first: first, minL: 0, maxL: 0, over: null, tl: { 0: { start: 0, boards: [{ s0: copy(b), s: b }], parent: null } } };
+    return { first: first, minL: 0, maxL: 0, over: null, tl: { 0: { start: 0, boards: [{ s0: b, s: b }], parent: null } } };
   }
 
-  /* ---- multiverse bookkeeping (the same shape as 5D chess) ---- */
+  /* ---- multiverse bookkeeping (the same shape as 5D chess) ----
+     Each table record is {s0, s}: s0 is the table at the start of its Main phase, s is how it looks now.
+     A table is never changed in place (every change makes a copy), so a fresh record can use one object for both. */
   function endPly(t) { return t.start + t.boards.length - 1; }
   function rec(st, l, p) { var t = st.tl[l]; if (!t) return null; var k = p - t.start; return k >= 0 && k < t.boards.length ? t.boards[k] : null; }
   /* a player's extra timelines only count while the other player has made nearly as many (one ahead at most) */
@@ -208,7 +220,7 @@ var E = (function () {
     var t = st.tl[l]; if (!t || st.over) return { st: st, err: "over" };
     var p = endPly(t), pi = who(st, p), r = t.boards[t.boards.length - 1];
     if (dry) return { st: st, err: A[name](r.s, pi, a || {}, true) };
-    var b = copy(r.s), err = A[name](b, pi, a || {}, false);
+    var b = copyBoard(r.s), err = A[name](b, pi, a || {}, false);
     if (err) return { st: st, err: err };
     var n = cloneSt(st); n.tl[l].boards[n.tl[l].boards.length - 1] = { s0: r.s0, s: b };
     checkOver(n, l, p, b);
@@ -219,9 +231,9 @@ var E = (function () {
     var t = st.tl[l], p = endPly(t), pi = who(st, p), r = t.boards[t.boards.length - 1];
     if (st.over) return { st: st, err: "over" };
     if (r.s.P[pi].hint) return { st: st, err: "hinting" };
-    var b = copy(r.s); b.log = [];
+    var b = copyBoard(r.s); b.log = [];
     autoPhase(b, 1 - pi, false);
-    var n = cloneSt(st); n.tl[l].boards.push({ s0: copy(b), s: b });
+    var n = cloneSt(st); n.tl[l].boards.push({ s0: b, s: b });
     checkOver(n, l, p + 1, b);
     return { st: n, err: "" };
   }
@@ -244,21 +256,21 @@ var E = (function () {
   function travel(st, l, ci, l2, p2) {
     var ok = travelTargets(st, l, ci).filter(function (d) { return d.l === l2 && d.p === p2; })[0];
     if (!ok) return { st: st, err: "notravel" };
-    var t = st.tl[l], pi = who(st, endPly(t)), last = t.boards[t.boards.length - 1], src = copy(last.s);
+    var t = st.tl[l], pi = who(st, endPly(t)), last = t.boards[t.boards.length - 1], src = copyBoard(last.s);
     var c = src.P[pi].scene.splice(ci, 1)[0];
     var arrive = copy(c); arrive.st = "active"; arrive.fr = false; arrive.tr = 1;
     say(src, "P" + pi + ":leave:" + c.n);
     var n = cloneSt(st), newL = null;
     n.tl[l].boards[n.tl[l].boards.length - 1] = { s0: last.s0, s: src };
     if (!ok.branch) {
-      var t2 = n.tl[l2], r2 = t2.boards[t2.boards.length - 1], b2 = copy(r2.s);
+      var t2 = n.tl[l2], r2 = t2.boards[t2.boards.length - 1], b2 = copyBoard(r2.s);
       b2.P[pi].scene.push(arrive); say(b2, "P" + pi + ":arrive:" + c.n);
       t2.boards[t2.boards.length - 1] = { s0: r2.s0, s: b2 };
     } else {
-      var base = copy(rec(st, l2, p2).s0); base.log = [];
+      var base = copyBoard(rec(st, l2, p2).s0); base.log = [];
       base.P[pi].scene.push(arrive); say(base, "P" + pi + ":arrive:" + c.n);
       newL = pi === n.first ? ++n.maxL : --n.minL;
-      n.tl[newL] = { start: p2, boards: [{ s0: copy(base), s: base }], parent: { l: l2, p: p2 } };
+      n.tl[newL] = { start: p2, boards: [{ s0: base, s: base }], parent: { l: l2, p: p2 } };
     }
     /* leaving ends your turn on the table it left */
     var r = endTurn(n, l);
@@ -355,7 +367,7 @@ var ERR = {
   freshact: ["It just entered: no Actions or travel this turn (no Swift or Assault).", "Vừa vào sân: không thể Hành động hay du hành lượt này (không có Nhanh nhẹn hay Đột kích)."],
   noev: ["Their case has no evidence to take.", "Vụ án của họ không có chứng cứ để lấy."], tgtactive: ["Only sleeping characters can be attacked.", "Chỉ tấn công được nhân vật đang ngủ."],
   notsol: ["Your case is still in its case phase: Assist with 7 FILE cards first.", "Vụ án vẫn ở giai đoạn vụ án: hãy Hỗ trợ khi có 7 lá FILE trước."],
-  fewev: ["Not enough evidence yet.", "Chưa đủ chứng cứ."], notravel: ["There is no table it can travel to.", "Không có bàn nào để du hành tới."], over: ["The game is over.", "Ván đã kết thúc."]
+  fewev: ["Not enough evidence yet.", "Chưa đủ chứng cứ."], notarget: ["Nothing to attack: they have no sleeping characters and no evidence.", "Không có gì để tấn công: họ không có nhân vật đang ngủ và không có chứng cứ."], notravel: ["There is no table it can travel to.", "Không có bàn nào để du hành tới."], over: ["The game is over.", "Ván đã kết thúc."]
 };
 function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
 
@@ -409,8 +421,8 @@ function commit(st, line, mv) {
   /* stay on a table that is still yours, otherwise move to the next one you must play */
   var pi = owner(), t = focus && G.s.tl[focus.l];
   if (!t || E.endPly(t) !== focus.p || E.who(G.s, focus.p) !== pi) {
-    var nx = E.required(G.s, pi)[0] || E.playable(G.s, pi).filter(function (b) { return E.isActive(G.s, b.l); })[0];
-    if (nx && E.who(G.s, E.present(G.s)) === pi) { focus = { l: nx.l, p: nx.p }; focusBoard(nx.l, nx.p); }
+    var nx = nextTable();
+    if (nx) { focus = nx; focusBoard(nx.l, nx.p); }
     else if (t) focus = { l: focus.l, p: E.endPly(t) };
   }
   render();
@@ -442,6 +454,11 @@ function doTravel(dest) {
 function undo() {
   if (!G || !G.undo.length || G.busy || !isHumanTurn()) return;
   var u = G.undo.pop(); G.s = u.s; G.moves = u.moves; G.log[G.log.length - 1].lines = u.lines; focus = u.focus; G.branched = u.branched; clearUi(); render();
+}
+/* the table the player whose turn it is should play next: one at the present first, then any other of theirs */
+function nextTable() {
+  var pi = owner(), nx = E.required(G.s, pi)[0] || E.playable(G.s, pi).filter(function (b) { return E.isActive(G.s, b.l); })[0];
+  return nx && E.who(G.s, E.present(G.s)) === pi ? { l: nx.l, p: nx.p } : null;
 }
 function canSubmit() { return !G.s.over && G.moves.length > 0 && E.who(G.s, E.present(G.s)) !== owner(); }
 function submit() {
@@ -540,7 +557,8 @@ function renderPanel() {
   h += '<div class="mv-phead"><span class="mv-where" style="--tc:' + SIDE_COL[mover] + '">' + lName(focus.l) + " · " + L("Turn ", "Lượt ") + turnOf(focus.p) + " · " + esc(pName(mover)) + L(" to move", " đi") + "</span>" +
     (mine ? '<span class="mv-yours">' + L("Your table: play your Main phase here, then end the turn.", "Bàn của bạn: chơi giai đoạn Chính ở đây, rồi kết thúc lượt.") + "</span>"
       : !isEnd ? '<span class="mv-past">' + L("🕰️ The past: you can look, not touch. A character can travel back to the start of this turn to split off a new timeline.", "🕰️ Quá khứ: chỉ xem, không chạm. Một nhân vật có thể quay về đầu lượt này để tách ra dòng thời gian mới.") + "</span>"
-      : '<span class="mv-past">' + L("Waiting for ", "Đang chờ ") + esc(pName(mover)) + "</span>") + "</div>";
+      : '<span class="mv-past">' + L("Waiting for ", "Đang chờ ") + esc(pName(mover)) + "</span>") +
+    (!mine && isHumanTurn() && !G.busy && nextTable() ? btn("▶ " + L("Go to a table you can play", "Tới bàn bạn chơi được"), "goto", "", "go mv-goto") : "") + "</div>";
   /* the other player */
   h += statsHtml(op, 1 - vw);
   h += '<div class="mv-row">' + (op.scene.length ? op.scene.map(function (c, j) {
@@ -555,8 +573,9 @@ function renderPanel() {
     if (mine && ui.switchFor !== null) ex = btn("🔁 " + L("Switch out", "Đổi ra"), "sw:" + i, "", "warn");
     else if (mine) {
       var aErr = c.st !== "active" ? "asleep" : !E.canAct(c) ? "freshact" : me.hint ? "hinting" : "";
+      var noTgt = !op.ev.length && !op.scene.some(function (x) { return x.st !== "active"; });
       ex = btn("🔎 " + L("Deduce", "Suy luận") + " +" + Math.max(0, c.lp), "ded:" + i, dryErr("deduce", { c: i })) +
-        btn("⚔ " + L("Action", "Hành động"), "atkfrom:" + i, aErr) +
+        btn("⚔ " + L("Action", "Hành động"), "atkfrom:" + i, aErr || (noTgt ? "notarget" : "")) +
         btn("🌌 " + L("Travel", "Du hành"), "trv:" + i, aErr || (E.travelTargets(G.s, focus.l, i).length ? "" : "notravel"), "go");
     }
     return cardHtml(c, ex, me.key);
@@ -584,6 +603,7 @@ $("mvTable").addEventListener("click", function (e) {
   var bt = e.target.closest("button[data-a]"); if (!bt || bt.disabled || !G) return;
   var a = bt.getAttribute("data-a"), k = a.split(":")[0], v = a.split(":")[1];
   if (k === "cancel") { clearUi(); render(); return; }
+  if (k === "goto") { var nt = nextTable(); if (nt) { focus = nt; focusBoard(nt.l, nt.p); render(); } return; }
   if (k === "play") {
     var P = E.rec(G.s, focus.l, focus.p).s.P[owner()];
     if (P.hand[+v].t === "c" && P.scene.length >= 5) { clearUi(); ui.switchFor = +v; render(); return; }
@@ -915,7 +935,7 @@ $("mvZoomIn").addEventListener("click", function () { camT = { x: cam.x, y: cam.
 $("mvZoomOut").addEventListener("click", function () { camT = { x: cam.x, y: cam.y, z: Math.max(0.12, cam.z / 1.35) }; });
 $("mvNew").addEventListener("click", newGame);
 $("mvAgain").addEventListener("click", newGame);
-$("mvFull").addEventListener("click", function () { if (document.fullscreenElement) document.exitFullscreen(); else if (stage.requestFullscreen) stage.requestFullscreen().catch(function () {}); });
+$("mvFull").addEventListener("click", function () { if (document.fullscreenElement) document.exitFullscreen(); else { var fs = $("mvPlay"); if (fs.requestFullscreen) fs.requestFullscreen().catch(function () {}); } });
 document.addEventListener("fullscreenchange", function () { setTimeout(function () { resize(); focusPlayable(false); }, 60); });
 $("mvMode").addEventListener("change", function () { $("mvLevelWrap").hidden = $("mvMode").value !== "bot"; });
 document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillDeckSelects(); if (G) render(); });
@@ -932,5 +952,6 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.a
 resize();
 newGame();
 requestAnimationFrame(loop);
-window.MV = { E: E, game: function () { return G; } };
+/* for checking from the browser console: MV.game() is the live game, MV.redraw() draws once and returns the time it took in ms */
+window.MV = { E: E, game: function () { return G; }, redraw: function () { var t0 = performance.now(); draw(); return performance.now() - t0; } };
 })();
