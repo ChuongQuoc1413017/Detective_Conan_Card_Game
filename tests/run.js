@@ -6,6 +6,7 @@ const full = process.argv.includes("--full");
 const TESTS = [
   ["Ability coverage", "coverage.js", []],
   ["Card ability checks", "cards.js", []],
+  ["Rare card rules (scripted abilities)", "scripts.js", []],
   ["Random own-deck games", "games.js", [full ? "10000" : "2000"]],
   ["Bot levels", "levels.js", [full ? "7200" : "720"]],
   ["Puzzles", "puzzles.js", []],

@@ -6,8 +6,9 @@
 const fs=require("fs"),vm=require("vm"),path=require("path"),root=path.resolve(__dirname,"..");
 const ctx={console};ctx.window=ctx;vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(root+"/assets/cards-data.js","utf8"),ctx);
-let src=fs.readFileSync(root+"/assets/card-effects.js","utf8").replace("var api={parse:parse,nfkc:nfkc};","var api={parse:parse,nfkc:nfkc,__:{line:line,steps:steps,effect:effect,condition:condition,costs:costs,prepare:prepare,stash:stash,tagInfo:tagInfo,WHEN:WHEN,allyTrigger:allyTrigger,staticAbility:staticAbility,cutLine:cutLine,hiraLine:hiraLine}};");
+let src=fs.readFileSync(root+"/assets/card-effects.js","utf8").replace("var api={parse:parse,nfkc:nfkc,","var api={parse:parse,nfkc:nfkc,__:{line:line,steps:steps,effect:effect,condition:condition,costs:costs,prepare:prepare,stash:stash,tagInfo:tagInfo,WHEN:WHEN,allyTrigger:allyTrigger,staticAbility:staticAbility,cutLine:cutLine,hiraLine:hiraLine},");
 vm.runInContext(src,ctx);
+vm.runInContext(fs.readFileSync(root+"/assets/card-scripts.js","utf8"),ctx);
 const F=ctx.ConanFx,I=F.__;
 const only=process.argv[3];const seen=new Map();for(const c of ctx.CONAN_CARDS.cards)if(!seen.has(c.card_id)&&(!only||c.card_num===only))seen.set(c.card_id,c);
 const norm=s=>s.replace(/\[[^\]]*\]/g,"[]").replace(/\d+/g,"#").replace(/「Q#」/g,"「Q」");

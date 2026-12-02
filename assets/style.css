@@ -230,6 +230,10 @@ nav::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;ba
 .turnbar{font-family:var(--font-display);font-weight:700;background:var(--surface);border:2px solid var(--brown-line);border-radius:6px;padding:6px 12px;box-shadow:0 3px 0 var(--brown-line)}
 .prompt{background:var(--surface);border:2px solid var(--accent);border-radius:8px;padding:14px;display:grid;gap:8px;justify-items:start}
 .prompt p{margin:0;color:var(--muted);font-size:.92rem}
+.prompt .psearch{width:100%;box-sizing:border-box;padding:8px 10px;font:inherit;border:1px solid var(--line);background:var(--bg);color:inherit}
+.prompt .pbtns button[hidden]{display:none}
+/* option labels can run to several lines: softer corners keep the text inside the border */
+#pgame .prompt .pbtns .btn{border-radius:14px}
 .plog{margin:0;padding:0;list-style:none;display:grid;gap:2px;font-size:.88rem;color:var(--muted);max-height:11em;overflow-y:auto}
 .plog li:first-child{color:var(--fg);font-weight:500}
 .why{font-size:.85rem;color:var(--muted)}

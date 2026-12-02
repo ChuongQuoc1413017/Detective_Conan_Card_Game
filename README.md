@@ -100,7 +100,7 @@ Below the game, a **🔍 Did you know?** box shows a random fact each time you o
 Novice, Sleuth, Master Sleuth and Detective vs Sleuth never look at your hand or either deck, and your chosen level is remembered in your browser. Detective vs Sleuth stays fair the same way: before each imagined game it reshuffles everything it cannot see (your hand together with your deck, and its own deck).
 
 - Choose one of six starter decks or your own deck from the Deck page, and pick the bot's deck or leave it random.
-- **Own decks:** `assets/card-effects.js` reads each card's Japanese text. An ability runs only when every part of it is understood; otherwise it does nothing and the card is marked ⚠️. About 81% of printed abilities are covered, including Disguise, cards set on characters, face-up evidence, Investigate and many Case abilities. **MR cards** follow their rules from the Official Rule Manual (page 26): an MR that leaves the Scene during the opponent's turn moves to the Partner area, a new MR entering removes any MR already in your Scene or Partner area, and abilities marked as working in the Partner area can be used from there (it cannot deduce or take Actions there).
+- **Own decks:** `assets/card-effects.js` reads each card's Japanese text. An ability runs only when every part of it is understood; otherwise it does nothing and the card is marked ⚠️. Every printed ability in the current card list is covered, including Disguise, cards set on characters, face-up evidence, Investigate, Case abilities, Partner-area staging, naming a card, and abilities that replace or cancel other effects. Lines whose wording or rules are too rare to read word by word are listed in `assets/card-scripts.js`: each is found by a piece of its text and either rewritten into wording the reader knows or run by a small script in `practice.js` (`SCRIPT`, with `SCOST` for costs and `SCOND` for conditions). **MR cards** follow their rules from the Official Rule Manual (page 26): an MR that leaves the Scene during the opponent's turn moves to the Partner area, a new MR entering removes any MR already in your Scene or Partner area, and abilities marked as working in the Partner area can be used from there (it cannot deduce or take Actions there).
 - Unavailable moves are greyed out, with the reason shown.
 - **On phones**, the move buttons, any question (such as the opening hand or a guard) and the latest tip sit in a bar fixed to the bottom of the screen, with both players' evidence counts. Your hand is a row you swipe sideways, and tapping a card picture opens the whole card in a pop-up.
 - Press **💡 Hint** during your turn to see what the Master Sleuth bot would do in your place, and why.
@@ -241,6 +241,7 @@ The project uses plain HTML, CSS and JavaScript, with no build step or framework
 │   ├── cards-i18n.js  English and Vietnamese card text
 │   ├── cards-translate.js  Applies the translations
 │   ├── card-effects.js  Reads card text into game effects
+│   ├── card-scripts.js  Card lines read with help: rewritten wording or a script in practice.js
 │   ├── fx.js          Animations, sounds and foil shine (optional)
 │   ├── facts.js       "Did you know?" facts and tips for the Play page
 │   ├── school.js      Detective School lessons and activities
@@ -266,7 +267,7 @@ The project uses plain HTML, CSS and JavaScript, with no build step or framework
 
 ### Running the tests
 
-The tests need [Node.js](https://nodejs.org/) 18 or newer and nothing else. Run them after changing `practice.js`, `assets/card-effects.js` or the card data:
+The tests need [Node.js](https://nodejs.org/) 18 or newer and nothing else. Run them after changing `practice.js`, `assets/card-effects.js`, `assets/card-scripts.js` or the card data:
 
 ```bash
 node tests/run.js
@@ -276,6 +277,7 @@ This takes about 3 minutes, most of it for the look-ahead bot; add `--full` for 
 
 | Test | File | What it checks |
 |---|---|---|
+| Rare card rules | `tests/scripts.js` | Sets up small boards for the rarer rules added through `assets/card-scripts.js` (cancelling Cut-ins and effects, staying on the Scene instead of leaving, effects lasting into the opponent's turn, Declares from hand, alternative Declare costs, hand levels, Partner-area staging, Case rules) and checks what the real cards do. Also checks that every choice a player can be shown reads in English and Vietnamese, and a few bot choices for these cards. |
 | Ability coverage | `tests/coverage.js` | How many printed abilities the game can run. Fails if the number drops below `tests/baseline.json`. |
 | Card ability checks | `tests/cards.js` | Scripted checks of single effects, then every supported ability run once on its own without errors or lost cards. |
 | Random own-deck games | `tests/games.js` | Bot games with random legal decks finish without errors. |
@@ -284,7 +286,7 @@ This takes about 3 minutes, most of it for the look-ahead bot; add `--full` for 
 | MR card rules | `tests/mr.js` | The three MR rules, Partner-area abilities, and many games with MR-heavy decks. |
 | Daily case, two players, guided game | `tests/features.js` | Daily boards are the same for a date, differ between dates and can be won; two-player games finish with the mover always at the bottom; the guided game and the record are saved. |
 
-After adding support for more abilities, run `node tests/coverage.js --save` to raise the baseline, and `node tests/coverage.js --top 30` to see the most common unsupported lines. `node tools/why-unsupported.js` goes further: for each unsupported line it names the exact part (a trigger, condition, cost or effect sentence) the card reader does not understand yet, and `node tools/why-unsupported.js 0 B04018` explains a single card.
+When new cards arrive, unsupported lines either get a general rule in the card reader or an entry in `assets/card-scripts.js` (the fields are described above `SCRIPTS` in `assets/card-effects.js`). After adding support for more abilities, run `node tests/coverage.js --save` to raise the baseline, and `node tests/coverage.js --top 30` to see the most common unsupported lines. `node tools/why-unsupported.js` goes further: for each unsupported line it names the exact part (a trigger, condition, cost or effect sentence) the card reader does not understand yet, and `node tools/why-unsupported.js 0 B04018` explains a single card.
 
 ### Automatic checks and publishing
 

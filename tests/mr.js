@@ -53,8 +53,8 @@ const mrNums = [...new Set(D.filter(c => /^MR/.test(c.rarity) && c.type === "キ
   check("an MR in the Partner area offers its Partner-area Declare ability", decl.includes(mr));
   await T.aiDeclares(p);
   check("the bot uses it, and it works", yellow.mod >= 1000, JSON.stringify({ mod: yellow.mod, log: G.log.slice(0, 3) }));
-  // B05045's only supported Declare ability works in Scene only, so it is not offered from the Partner area
-  G = board(0); [p, o] = G.p; const mr2 = T.mkChar(card("B05045")); mr2.mrPA = true; p.pa.push(mr2); put(o, plain(5));
+  // B05027's Declare ability works in Scene only, so it is not offered from the Partner area
+  G = board(0); [p, o] = G.p; const mr2 = T.mkChar(card("B05027")); mr2.mrPA = true; p.pa.push(mr2); put(o, plain(5));
   check("Scene-only abilities are not offered from the Partner area", !T.declarers(p).includes(mr2));
   const inScene = put(p, card("B05045"));
   check("...but the same ability is offered in Scene", T.declarers(p).includes(inScene));
