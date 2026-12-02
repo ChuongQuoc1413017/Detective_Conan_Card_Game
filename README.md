@@ -132,6 +132,7 @@ Build a 40-card deck from the full card list.
 - Choose a box (booster, starter deck or promo), then search inside it by name, card number, trait or ability word. Filter by type, color and level.
 - The page checks the building rules: 1 Partner, 1 Case, exactly 40 Character or Event cards, and at most 3 copies of the same card ID (a few cards allow more). It also warns about cards that do not match the Case color.
 - The deck is saved in your browser, and can be copied out or imported as a text list.
+- **🤖 Bot's deck:** a second save slot for a deck the bot will play. Switch between **🙋 My deck** and **🤖 Bot's deck** at the top of the deck panel, or copy your deck into the bot's slot. On the Play page, pick “Bot's deck” under *More options → Opponent's deck*; the main menu shows which deck the bot plays, and your choice is remembered. `deck.html#slot=bot` opens the bot's slot.
 - **Deck numbers:** cards per level, character and event counts, average AP and LP, Cut-in and Flash counts, the color split, and the chance of drawing at least one level 1–3, Cut-in, Swift or Event card in your opening hand or by turn 3.
 - **🎴 Sample opening hand** deals 5 random cards from your deck.
 - **🔗 Share link** copies a link such as `deck.html#deck=D01001,D01016,D01002*3,…`. Opening it loads that deck; no server or account is involved.
@@ -311,7 +312,12 @@ This is a learning aid, not an official rules engine or a replacement for the ph
 - **Paraphrased card text:** check the physical card for exact wording.
 - **Unofficial translations:** the English and Vietnamese wording is not official.
 
-The primer references **Takara Tomy's Official Rule Manual, Version 2.6**. Rules and rulings may change. If anything differs, follow the latest official documents and the card text.
+The primer references **Takara Tomy's Official Rule Manual, Version 2.7**. Rules and rulings may change. If anything differs, follow the latest official documents and the card text.
+
+Ver.2.7 changed two things from Ver.2.6, and both are in the site:
+
+- **Refresh (page 20):** an effect that removes cards from the top of your deck removes what is there; if the deck runs out you refresh, and the rest is not removed. A cost, or "you may remove N cards … if you do", can't be used with fewer than N cards in the deck. See the Words page and `tests/rules27.js`.
+- **Icons (page 24):** the new icon 【事件○のみ】 works only while your case has just that color. The practice game also now reads the "or" form of the case icon (【事件白or赤】) as "either color".
 
 ## 📚 Official Resources
 

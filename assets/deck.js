@@ -1,7 +1,11 @@
 /* Deck builder. Card data comes only from the saved copy in cards-data.js. */
 (function(){
 "use strict";
-var KEY="conanDeck", DECK_SIZE=40, PAGE=48;
+/* Two save slots: your deck, and a deck for the bot to play on the Play page. deck.html#slot=bot opens the bot's. */
+var SLOTS={me:"conanDeck",bot:"conanBotDeck"}, SLOT="me", DECK_SIZE=40, PAGE=48;
+try{if(localStorage.getItem("conanDeckSlot")==="bot")SLOT="bot"}catch(e){}
+if(/[#&]slot=bot/.test(location.hash))SLOT="bot";else if(/[#&]slot=me/.test(location.hash))SLOT="me";
+var KEY=SLOTS[SLOT];
 var COLORS=[["青","blue","Blue","Xanh dương"],["緑","green","Green","Xanh lá"],["白","white","White","Trắng"],["赤","red","Red","Đỏ"],["黄","yellow","Yellow","Vàng"],["黒","black","Black","Đen"]];
 var TYPES={"キャラ":["Character","Nhân vật"],"イベント":["Event","Sự kiện"],"パートナー":["Partner","Cộng sự"],"事件":["Case","Vụ án"]};
 var $=function(s){return document.querySelector(s)};
@@ -11,7 +15,11 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){retur
 
 var cards=[],byNum={},boxes=[], savedOn="",shown=PAGE;
 var deck={partner:null,caze:null,list:{}};
-try{var sv=JSON.parse(localStorage.getItem(KEY));if(sv&&typeof sv.list==="object")deck={partner:sv.partner||null,caze:sv.caze||null,list:sv.list||{}}}catch(e){}
+function loadSlot(){
+  deck={partner:null,caze:null,list:{}};
+  try{var sv=JSON.parse(localStorage.getItem(KEY));if(sv&&typeof sv.list==="object")deck={partner:sv.partner||null,caze:sv.caze||null,list:sv.list||{}}}catch(e){}
+}
+loadSlot();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(deck))}catch(e){}}
 
 /* lower case, without Vietnamese accents (Japanese marks are kept) and long-vowel spellings */
@@ -262,7 +270,7 @@ function renderDeck(){
   h+=todo.length?'<ul class="tight todo">'+todo.map(function(t){return '<li>'+esc(t)+'</li>'}).join("")+'</ul>':'<p class="note ready">'+T("✅ Your deck follows the building rules.","✅ Bộ bài đúng luật xây dựng.")+'</p>';
   if(p&&k&&n===DECK_SIZE){
     var full=main.reduce(function(s,c){return s+(c.manual?0:deck.list[c.num])},0);
-    h+='<p><a class="btn" href="practice.html">'+T("🎮 Play this deck","🎮 Chơi bộ bài này")+'</a></p><p class="why">'+T(full+" of 40 cards are fully automated against the bot.",full+"/40 lá được tự động hóa đầy đủ khi đấu bot.")+'</p>';
+    h+='<p><a class="btn" href="practice.html" id="playdeck">'+(SLOT==="bot"?T("🎮 Play against this deck","🎮 Đấu với bộ bài này"):T("🎮 Play this deck","🎮 Chơi bộ bài này"))+'</a></p><p class="why">'+T(full+" of 40 cards are fully automated against the bot.",full+"/40 lá được tự động hóa đầy đủ khi đấu bot.")+'</p>';
   }
   if(k){
     var off=main.reduce(function(s,c){return s+(c.colors.some(function(x){return k.colors.indexOf(x)>-1})?0:deck.list[c.num])},0);
@@ -282,7 +290,8 @@ function renderDeck(){
   }
   h+=deckStats();
   $("#deck").innerHTML=h;
-  $("#jump").textContent=T("My deck","Bộ bài")+" "+n+"/"+DECK_SIZE+" ▼";
+  $("#jump").textContent=(SLOT==="bot"?"🤖 "+T("Bot's deck","Bộ bài của bot"):T("My deck","Bộ bài"))+" "+n+"/"+DECK_SIZE+" ▼";
+  slotUI();
 }
 function renderAll(){renderResults();renderDeck()}
 
@@ -378,6 +387,25 @@ function openShared(){
   if((total()||deck.partner||deck.caze)&&!confirm(T("Open the shared deck? It replaces the deck you have now.","Mở bộ bài được chia sẻ? Bộ bài hiện tại sẽ bị thay thế.")))return;
   importText(text);
 }
+function slotUI(){
+  document.querySelectorAll("#slotsw [data-slot]").forEach(function(b){var on=b.dataset.slot===SLOT;b.setAttribute("aria-pressed",String(on));b.classList.toggle("ghost",!on)});
+  $("#slotnote").textContent=SLOT==="bot"?T("🤖 You are building the bot's deck. On the Play page, pick “Bot's deck” as the opponent's deck.","🤖 Bạn đang xếp bộ bài cho bot. Ở trang Chơi thử, chọn “Bộ bài của bot” làm bộ bài đối thủ."):T("🙋 You are building your own deck.","🙋 Bạn đang xếp bộ bài của mình.");
+  $("#copyme").hidden=SLOT!=="bot";
+}
+function setSlot(s){
+  if(!SLOTS[s]||s===SLOT)return;
+  SLOT=s;KEY=SLOTS[s];try{localStorage.setItem("conanDeckSlot",s)}catch(e){}
+  loadSlot();say("");renderAll();
+}
+document.querySelectorAll("#slotsw [data-slot]").forEach(function(b){b.addEventListener("click",function(){setSlot(b.dataset.slot)})});
+$("#copyme").addEventListener("click",function(){
+  var mine=null;try{mine=JSON.parse(localStorage.getItem(SLOTS.me))}catch(e){}
+  if(!mine||!mine.list||(!Object.keys(mine.list).length&&!mine.partner&&!mine.caze)){say(T("Your own deck is empty.","Bộ bài của bạn đang trống."));return}
+  if((total()||deck.partner||deck.caze)&&!confirm(T("Replace the bot's deck with a copy of your deck?","Thay bộ bài của bot bằng bản sao bộ bài của bạn?")))return;
+  deck={partner:mine.partner||null,caze:mine.caze||null,list:JSON.parse(JSON.stringify(mine.list||{}))};save();renderAll();say(T("Copied your deck to the bot's deck.","Đã sao chép bộ bài của bạn sang bộ bài của bot."));
+});
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#playdeck");if(a&&SLOT==="bot")try{localStorage.setItem("conanOpp","botdeck")}catch(x){}});
+window.addEventListener("hashchange",function(){if(/[#&]slot=bot/.test(location.hash))setSlot("bot");else if(/[#&]slot=me/.test(location.hash))setSlot("me")});
 $("#clear").addEventListener("click",function(){
   if(!confirm(T("Remove every card from this deck?","Xóa toàn bộ lá trong bộ bài này?")))return;
   deck={partner:null,caze:null,list:{}};save();renderAll();say(T("Deck cleared.","Đã xóa bộ bài."));

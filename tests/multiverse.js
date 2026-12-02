@@ -64,6 +64,20 @@ assert.strictEqual(last(r.st, 0).P[1].ev.length, 1); assert.strictEqual(last(r.s
 withChar(st, 0, 1, { ap: 9000 });
 assert.strictEqual(E.act(st, 0, "attack", { c: 0, t: 0 }, true).err, "tgtactive");
 
+/* refresh happens the moment the deck runs out (manual p.20), not on the next draw */
+st = E.newGame(D, "amuro", "akai", 0);
+{
+  const b0 = last(st, 0), P = b0.P[0];
+  P.rem = P.deck.splice(0, P.deck.length - 1);          /* one card left in the deck, the rest in the Remove area */
+  const remBefore = P.rem.length, oppEv = b0.P[1].ev.length;
+  r = E.act(st, 0, "deduce", { c: "pt" });              /* the partner takes that last card as evidence */
+  const b1 = last(r.st, 0);
+  assert.strictEqual(b1.P[0].ev.length, 1);
+  assert.strictEqual(b1.P[0].deck.length, remBefore, "the Remove area became the deck at once");
+  assert.strictEqual(b1.P[0].rem.length, 0);
+  assert.strictEqual(b1.P[1].ev.length, oppEv + 1, "and the opponent gained 1 evidence");
+}
+
 /* whole bot-vs-bot games */
 const N = +process.argv[2] || 20, keys = Object.keys(D);
 let finished = 0, branches = 0, worst = 0, maxTl = 0, wins = [0, 0];

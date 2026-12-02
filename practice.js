@@ -2,6 +2,7 @@
 (function(){
 var root=document.getElementById("pgame"); if(!root) return;
 var OVER={over:true}, G=null, UID=0, OPP="random", lastAsk=null, OPP_HAND_REVEALED=false;
+try{var savedOpp=localStorage.getItem("conanOpp");if(savedOpp)OPP=savedOpp}catch(e){}
 var BOTS={easy:{name:"Novice",tag:"Easy",desc:"Plays at random and often misses chances. Good for your first games."},
   normal:{name:"Sleuth",tag:"Normal",desc:"Plays its strongest cards and mostly gathers evidence."},
   hard:{name:"Master Sleuth",tag:"Hard",desc:"Attacks your evidence, picks off sleeping characters and guards with care."},
@@ -487,6 +488,9 @@ function trName(c){if(c.custom)return c.trTxt||"";var T={police:"Police",thief:"
 
 /* ---------- game end, deck handling ---------- */
 function endGame(w,why){G.over={w:w,why:why};G.act=null;G.ask=null;if(w===0||w===1)say(w===1?"win":"lose");if(fxOn())endFx(w,why);render();throw OVER}
+/* Removes up to n cards from the top of the deck into the Remove area and returns how many. The caller refreshes if the deck
+   ran out, so the removed cards are in the Remove area when it is shuffled (manual Ver.2.7, page 20). */
+function millTop(p,n){var k=0;while(k<n&&p.deck.length){var c=p.deck.pop();delete c.up;p.rem.push(c);hit(c,"remove");k++}return k}
 function takeTop(p){var c=p.deck.pop();if(c)delete c.up;if(!p.deck.length)refresh(p);return c}
 function refresh(p){
   if(!p.rem.length){endGame(1-p.i,nm(p.i)+(p.i?" had":" had")+" to refresh with an empty Remove area.")}
@@ -799,9 +803,10 @@ function buildCard(raw,count){
   return c;
 }
 /* the deck saved on the Deck page: {deck} or {error} */
-function customDeck(){
+/* The Deck page has two save slots: "conanDeck" (your deck) and "conanBotDeck" (a deck for the bot to play). */
+function customDeck(bot){
   var data=window.CONAN_CARDS,saved=null;
-  try{saved=JSON.parse(localStorage.getItem("conanDeck"))}catch(e){}
+  try{saved=JSON.parse(localStorage.getItem(bot?"conanBotDeck":"conanDeck"))}catch(e){}
   if(!data||!window.ConanFx||!saved||!saved.list)return {error:""};
   var by={};data.cards.forEach(function(c){by[c.card_num]=c});
   var p=by[saved.partner],k=by[saved.caze];
@@ -812,14 +817,23 @@ function customDeck(){
   var kfx=ConanFx.parse(k),cc=colorsOf(k);
   var img=function(c){return /^https:\/\//.test(c.image_url||"")?clean(c.image_url).replace(/"/g,""):""};
   var full=cards.reduce(function(s,c){return s+(c.missing?0:c.x)},0);
-  return {full:full,deck:{key:"custom",custom:true,name:TT("My deck","Bộ bài của tôi"),color:CSSCOL[cc[0]]||"blue",set:"remote",cardNo:img(k),partnerNo:img(p),
-    blurb:TT("The deck you saved on the Deck page.","Bộ bài bạn đã lưu ở trang Bộ bài."),
+  return {full:full,deck:{key:bot?"botdeck":"custom",custom:true,name:bot?TT("Bot's deck","Bộ bài của bot"):TT("My deck","Bộ bài của tôi"),color:CSSCOL[cc[0]]||"blue",set:"remote",cardNo:img(k),partnerNo:img(p),
+    blurb:bot?TT("The deck you built for the bot on the Deck page.","Bộ bài bạn xếp cho bot ở trang Bộ bài."):TT("The deck you saved on the Deck page.","Bộ bài bạn đã lưu ở trang Bộ bài."),
     partner:{n:showName(p),lp:+p.lp||1,col:colorsOf(p)},caseColors:cc,
     caseTags:[k.category1,k.category_more,k.title].filter(Boolean).join(",").split(",").map(jn),
     caze:{n:showName(k),lv:[+k.case_first||7,+k.case_second||6],alt:kfx.abs.some(function(a){return a.trig==="destroy"})?1:0,txt:showText(k,kfx.missing.length)},
     fx:kfx.abs,cards:cards}};
 }
-function loadCustom(){var r=customDeck();if(r.deck)DECKS.custom=r.deck;else delete DECKS.custom;return r}
+var BOTDECK={error:""};
+function loadCustom(){
+  var r=customDeck();if(r.deck)DECKS.custom=r.deck;else delete DECKS.custom;
+  BOTDECK=customDeck(true);if(BOTDECK.deck)DECKS.botdeck=BOTDECK.deck;else delete DECKS.botdeck;
+  return r;
+}
+/* decks a player can pick for themselves (the bot's deck is only for the opponent), and the starter decks alone */
+function playerKeys(){return Object.keys(DECKS).filter(function(k){return k!=="botdeck"})}
+function starterKeys(){return Object.keys(DECKS).filter(function(k){return k!=="custom"&&k!=="botdeck"})}
+function setOpp(v){OPP=v;try{localStorage.setItem("conanOpp",v)}catch(e){}}
 
 /* ---------- reading the state ---------- */
 var inStatic=false;
@@ -924,6 +938,8 @@ function holds(k,p,src,ctx){
   if(k.c==="file")return k.op==="以上"?cap(p)>=k.n:cap(p)<=k.n;
   if(k.c==="partner")return (p.def.partner.col||[]).some(function(x){return k.colors.indexOf(x)>-1});
   if(k.c==="caseColor")return k.colors.split("").every(function(x){return (p.def.caseColors||[]).indexOf(x)>-1});
+  if(k.c==="caseColorAny")return k.colors.split("").some(function(x){return (p.def.caseColors||[]).indexOf(x)>-1});
+  if(k.c==="caseOnly"){var cc=p.def.caseColors||[];return cc.length>0&&cc.every(function(x){return k.colors.indexOf(x)>-1})}
   if(k.c==="count"){
     if(!k.distinct)return countChars(k.f,p,src)>=k.min;
     var seen={};allChars(function(c,o){return match(c,o,k.f,p,src)}).forEach(function(x){seen[x.c.n]=1});return Object.keys(seen).length>=k.min;
@@ -1068,11 +1084,13 @@ async function allyTriggers(p,actor,when,extra){
   }
 }
 async function runSteps(p,src,list,ctx){
+  ctx=ctx||{};
   var last=false,any=false;
   for(var i=0;i<list.length;i++){
     var op=list[i];
     if(op.ifDid&&!last)continue;
     if(op.cond&&!holds(op.cond,p,src,ctx)){last=false;continue}
+    ctx.nextIfDid=!!(list[i+1]&&list[i+1].ifDid);
     last=await runOp(p,src,op,ctx);
     settleMR();
     if(G.setGone&&G.setGone.length)await flushSetGone();
@@ -1165,9 +1183,14 @@ async function runOp(p,src,op,ctx){
     await evGained(gets);
     log(nm(gets.i)+TT(" gain"+(gets.i?"s ":" ")+op.n+" evidence."," nhận "+op.n+" chứng cứ."));return true;
   case "mill":
+    /* Manual Ver.2.7, Refresh: "may remove N. If you do, ..." can't be done without N cards in the deck. Otherwise remove
+       what is there; if the deck runs out, refresh, and the rest of N is not removed. */
+    if(op.opt&&ctx.nextIfDid&&who.deck.length<op.n)return false;
     if(op.opt&&!await yesNo(p,src,TT("Remove "+op.n+" card(s) from the top of "+(op.opp?"the opponent's":"your")+" deck?","Loại bỏ "+op.n+" lá trên cùng bộ bài"+(op.opp?" đối thủ":"")+"?"),!!op.opp))return false;
-    for(i=0;i<op.n;i++){var mc=takeTop(who);who.rem.push(mc);hit(mc,"remove")}
-    log(nm(who.i)+TT(" move"+(who.i?"s ":" ")+op.n+" card(s) from the deck to the Remove area."," chuyển "+op.n+" lá từ bộ bài vào Khu loại bỏ."));return true;
+    var milled=millTop(who,op.n);
+    log(nm(who.i)+TT(" move"+(who.i?"s ":" ")+milled+" card(s) from the deck to the Remove area."," chuyển "+milled+" lá từ bộ bài vào Khu loại bỏ."));
+    if(!who.deck.length)refresh(who);
+    return milled>0;
   case "self":
     if(p.scene.indexOf(src)<0)return false;
     if(op.list[0].v==="battle")return await applyVerbs(p,src,{c:src,o:p},op.list),true;
@@ -1451,7 +1474,7 @@ function costMatches(p,c,k){return handMatch(p,c,k.f)}
 function costPayable(p,c,k){
   if(k.c==="sleep")return c.state==="active";
   if(k.c==="discard")return p.hand.length>=k.n;
-  if(k.c==="mill")return p.deck.length>k.n;
+  if(k.c==="mill")return p.deck.length>=k.n; /* Ver.2.7: a cost can be paid only with at least N cards in the deck */
   if(k.c==="sleepOther")return p.scene.some(function(x){return (x!==c||k.self)&&x.state==="active"&&(x===c||match(x,p,k.f,p,c))});
   if(k.c==="flip")return p.ev.filter(function(x){return !x.up}).length>=k.n;
   if(k.c==="fileRemove")return p.file.length>=k.n;
@@ -1499,7 +1522,7 @@ async function useCustomDecl(p,c){
     k=a.cost[i];
     if(k.c==="sleep")c.state="sleep";
     else if(k.c==="discard")await discardN(p,c,k.n);
-    else if(k.c==="mill"){for(var m=0;m<k.n;m++){var mc2=takeTop(p);p.rem.push(mc2);hit(mc2,"remove")}}
+    else if(k.c==="mill"){millTop(p,k.n);if(!p.deck.length)refresh(p)}
     else if(k.c==="sleepOther"&&tired){tired.state="sleep";hit(tired,"sleep")}
     else if(k.c==="unsetAny"&&k.n>1){for(var un=0;un<k.n;un++)await runOp(p,c,{op:"unset",who:"any",n:1},{})}
     else if(k.c==="remBottom"){for(var rb=0;rb<k.n;rb++){var rc=await chooseCard(p,c,p.rem.filter(function(x){return match(x,p,Object.assign({},k.f,{zone:"rem"}),p,c)}),TT("Cost: put a card from your Remove area on the bottom of your deck","Chi phí: đặt 1 lá từ Khu loại bỏ xuống đáy bộ bài"));if(!rc)break;p.rem.splice(p.rem.indexOf(rc),1);p.deck.unshift(rc);hit(rc,"bottom")}}
@@ -2602,7 +2625,7 @@ function puzzlesDone(){try{return JSON.parse(localStorage.getItem("conanPuzzles"
 var TEST=null;
 async function deckTest(per){
   per=per||50;
-  var ks=Object.keys(DECKS).filter(function(k){return k!=="custom"});
+  var ks=starterKeys();
   TEST={running:true,done:0,total:ks.length*per*2,res:{},errors:0};
   render();
   for(var i=0;i<ks.length;i++){
@@ -2937,11 +2960,22 @@ var TUTOR_PICK=false;
 function tutorPickHTML(){
   if(!TUTOR_PICK)return "";
   return '<div class="tutorpick"><p class="why">'+TT("Pick who you want to play. The coach helps the same way with every deck, and the bot plays its easiest level.","Chọn nhân vật bạn muốn chơi. Huấn luyện viên giúp như nhau với mọi bộ bài, và bot chơi ở mức dễ nhất.")+'</p><div class="tpgrid">'+
-    Object.keys(DECKS).filter(function(k){return k!=="custom"}).map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
+    starterKeys().map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
       return '<button type="button" class="tpbtn dk-'+d.color+'" data-a="tutor" data-v="'+k+'">'+pic+'<b>'+d.name+'</b></button>'}).join("")+'</div></div>';
 }
 /* ---------- the Play menu: guided game first, then two simple steps, then everything else ---------- */
 var MORE_OPEN=false;
+/* one line on the main menu saying which deck the bot will play, with a button to change it */
+function oppLine(){
+  var d=OPP!=="random"&&DECKS[OPP];
+  return '<p class="why oppline" style="margin:0 0 12px">🃏 '+TT("The bot plays: ","Bot chơi: ")+'<b>'+(d?(d.custom?d.name:nmz(d.name)):TT("a random starter deck","một bộ khởi đầu ngẫu nhiên"))+'</b> '+
+    '<button type="button" class="btn ghost chgopp" data-a="moreopen">'+TT("Change","Đổi")+'</button></p>';
+}
+function botDeckNote(){
+  var link=' <a href="deck.html#slot=bot">'+TT("Build the bot's deck","Xếp bộ bài cho bot")+'</a>';
+  if(BOTDECK.deck)return '<div class="note" style="margin:0 0 12px">🤖 '+TT("The bot's deck is ready: "+BOTDECK.full+" of its 40 cards are fully automated. Pick “Bot's deck” above to play against it.","Bộ bài của bot đã sẵn sàng: "+BOTDECK.full+"/40 lá được tự động hóa đầy đủ. Chọn “Bộ bài của bot” ở trên để đấu với nó.")+link+'</div>';
+  return '<div class="note" style="margin:0 0 12px">🤖 '+(BOTDECK.error?TT("The bot's deck is not finished. ","Bộ bài của bot chưa xong. ")+BOTDECK.error:TT("You can also build a deck just for the bot on the Deck page.","Bạn cũng có thể xếp một bộ bài riêng cho bot ở trang Bộ bài."))+link+'</div>';
+}
 function menuHTML(){
   var mine=loadCustom(),r=recGet(),newbie=!r.tutor&&!tot(r.w)&&!tot(r.l);
   var hot=OPPKIND==="hot",h='<div class="panel pmenu">';
@@ -2953,10 +2987,10 @@ function menuHTML(){
   h+='<h3 class="pstep"><span>1</span>'+TT("Who do you play against?","Bạn đấu với ai?")+'</h3>'+
     '<div class="pbtns" style="margin-bottom:8px"><button class="btn '+(hot?'ghost':'')+'" data-a="oppkind" data-v="bot" aria-pressed="'+!hot+'">🤖 '+TT("A bot","Bot")+'</button><button class="btn '+(hot?'':'ghost')+'" data-a="oppkind" data-v="hot" aria-pressed="'+hot+'">👥 '+TT("A friend on this device","Bạn bè trên cùng thiết bị")+'</button></div>';
   if(hot)h+='<p class="why" style="margin:0 0 10px">'+TT("Two players take turns on this device. Player 1 picks a deck below; Player 2 gets the deck chosen under “Opponent's deck” in More options. The screen hides each hand when the device changes hands. In the log, “You” means the player whose turn it is.","Hai người thay phiên trên cùng thiết bị. Người chơi 1 chọn bộ bài bên dưới; Người chơi 2 dùng bộ bài chọn ở mục “Bộ bài đối thủ” trong Tùy chọn khác. Màn hình che bài khi đổi người. Trong nhật ký, “Bạn” là người đang tới lượt.")+'</p>';
-  else h+='<div class="pbtns botpick" style="margin-bottom:4px"><span class="mono" style="align-self:center">Bot level</span>'+Object.keys(BOTS).map(function(k){var b=BOTS[k];return '<button class="btn '+(BOT===k?'':'ghost')+'" data-a="botlv" data-v="'+k+'" aria-pressed="'+(BOT===k)+'"><span>'+b.name+'</span> · <small>'+b.tag+'</small></button>'}).join('')+'</div><p class="why" style="margin:0 0 10px">'+BOTS[BOT].desc+'</p>';
+  else h+='<div class="pbtns botpick" style="margin-bottom:4px"><span class="mono" style="align-self:center">Bot level</span>'+Object.keys(BOTS).map(function(k){var b=BOTS[k];return '<button class="btn '+(BOT===k?'':'ghost')+'" data-a="botlv" data-v="'+k+'" aria-pressed="'+(BOT===k)+'"><span>'+b.name+'</span> · <small>'+b.tag+'</small></button>'}).join('')+'</div><p class="why" style="margin:0 0 10px">'+BOTS[BOT].desc+'</p>'+oppLine();
   /* step 2 */
   h+='<h3 class="pstep"><span>2</span>'+TT("Pick a character and press Play","Chọn nhân vật và bấm Chơi")+'</h3><p class="why" style="margin:0 0 10px">'+TT("Each deck is built around one character, shown on its partner card. Tap the picture or the Play button. A coin toss decides who goes first.","Mỗi bộ bài xoay quanh một nhân vật, in trên lá cộng sự. Chạm vào hình hoặc nút Chơi. Tung đồng xu để chọn ai đi trước.")+'</p>'+dqHTML()+'<div class="cols">'+
-    Object.keys(DECKS).map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
+    playerKeys().map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
       return '<div class="panel ctype dk dk-'+d.color+'"><h3 class="dkh">'+d.name+'</h3><div class="dkrow">'+
         (pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'" title="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'">'+pic+'</button>':'')+
         '<div class="dkbody"><p class="dkwho">'+TT("Partner","Cộng sự")+': <b>'+d.partner.n+'</b></p><p>'+d.blurb+'</p><p class="why">Case: '+d.caze.n+'.</p></div></div>'+
@@ -2965,7 +2999,7 @@ function menuHTML(){
   var note=mine.deck?TT("Your saved deck is ready: "+mine.full+" of its 40 cards are fully automated. The others still work as characters, but some of their text does nothing.","Bộ bài đã lưu sẵn sàng: "+mine.full+"/40 lá được tự động hóa đầy đủ. Các lá còn lại vẫn dùng được làm nhân vật, nhưng một phần chữ không có tác dụng."):(mine.error||TT("To play your own cards, build a deck first.","Muốn chơi bài của riêng bạn, hãy xếp bộ bài trước."));
   h+='<details class="more moreopts"'+(MORE_OPEN||TEST?' open':'')+'><summary>⚙️ '+TT("More options: opponent's deck, your own deck","Tùy chọn khác: bộ bài đối thủ, bộ bài riêng")+'</summary><div class="inside">'+
     '<div class="pbtns" style="margin-bottom:12px"><span class="mono" style="align-self:center">'+TT("Opponent's deck","Bộ bài đối thủ")+'</span>'+['random'].concat(Object.keys(DECKS)).map(function(k){return '<button class="btn '+(OPP===k?'':'ghost')+'" data-a="opp" data-v="'+k+'">'+(k==='random'?'':'<span class="dot dk-'+DECKS[k].color+'"></span>')+(k==='random'?'Random':DECKS[k].name)+'</button>'}).join('')+'</div>'+
-    '<div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+'</div></details>';
+    '<div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+botDeckNote()+'</div></details>';
   /* more ways to play */
   h+='<h3 class="pstep"><span>★</span>'+TT("More ways to play","Thêm cách chơi")+'</h3>'+dailyHTML()+
     (newbie?'':'<div class="pbtns" style="margin:0 0 10px"><button class="btn ghost" data-a="tutorpick" aria-expanded="'+TUTOR_PICK+'">🎒 '+TT("Guided game with a coach","Ván có huấn luyện viên")+'</button></div>'+tutorPickHTML())+
@@ -3135,7 +3169,7 @@ root.addEventListener("click",function(e){
   if(a==="dqans"&&DQ&&DQ.i<DQS.length){var w=DQS[DQ.i].a[+v][1];Object.keys(w).forEach(function(k){DQ.sc[k]=(DQ.sc[k]||0)+w[k]});DQ.i++;render();var dq=root.querySelector(".dkq");if(dq&&dq.scrollIntoView)try{dq.scrollIntoView({block:"nearest"})}catch(e){}return}
   if(a==="oppkind"){OPPKIND=v==="hot"?"hot":"bot";render();return}
   if(a==="daily"){if(G&&!G.over)return;if(TEST&&TEST.running)return;stopReplay();startDaily();return}
-  if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();var tk=(v&&DECKS[v]&&v!=="custom")?v:"conan";TUTOR_PICK=false;startGame(tk,tk==="org"?"conan":"org",false,null,{tutor:true});return}
+  if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();var tk=(v&&starterKeys().indexOf(v)>-1)?v:"conan";TUTOR_PICK=false;startGame(tk,tk==="org"?"conan":"org",false,null,{tutor:true});return}
   if(a==="tutorpick"){TUTOR_PICK=!TUTOR_PICK;render();return}
   if(a==="replay"&&G&&G.frames){G.rv=0;render();try{root.scrollIntoView({block:"start",behavior:"smooth"})}catch(x){}return}
   if(a==="rvclose"&&G){stopReplay();G.rv=null;render();return}
@@ -3145,9 +3179,10 @@ root.addEventListener("click",function(e){
   if(a==="puzzle"){if(G&&!G.over)return;startPuzzle(+v);return}
   if(a==="decktest"){if(TEST&&TEST.running)return;loadCustom();if(DECKS.custom)deckTest();return}
   if(a==="finishReveal"){OPP_HAND_REVEALED=false;render();return}
-  if(a==="opp"){OPP=v;render();return}
+  if(a==="opp"){setOpp(v);MORE_OPEN=true;render();return}
+  if(a==="moreopen"){MORE_OPEN=true;render();var mo=document.querySelector("details.moreopts");if(mo&&mo.scrollIntoView)mo.scrollIntoView({behavior:"smooth",block:"center"});return}
   if(a==="botlv"&&BOTS[v]){BOT=v;try{localStorage.setItem("conanBot",v)}catch(x){}render();return}
-  if(a==="start"){if(TEST&&TEST.running)return;loadCustom();if(!DECKS[nv]){render();return}if(!DECKS[OPP])OPP="random";var ks=Object.keys(DECKS).filter(function(k){return k!=="custom"}),other=OPP==="random"?ks[rnd(ks.length)]:OPP;stopReplay();if(OPPKIND==="hot")startGame(nv,other,false,null,{hot:true});else startGame(nv,other,false);return}
+  if(a==="start"){if(TEST&&TEST.running)return;loadCustom();if(!DECKS[nv]){render();return}if(!DECKS[OPP])OPP="random";var ks=starterKeys(),other=OPP==="random"?ks[rnd(ks.length)]:OPP;stopReplay();if(OPPKIND==="hot")startGame(nv,other,false,null,{hot:true});else startGame(nv,other,false);return}
   if(a==="menu"){stopReplay();G=null;PREVZ={};render();return}
   if(a==="rem"&&G){G.remView=(G.remView===nv?null:nv);render();return}
   if(a==="remclose"&&G){G.remView=null;render();return}

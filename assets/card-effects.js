@@ -459,6 +459,10 @@ function tagInfo(tag,ab){
   else if((m=/^FILE(\d)$/.exec(tag)))ab.conds.push({c:"file",op:"以上",n:+m[1]});
   else if((m=/^パートナー([青緑白赤黄黒])(?:or([青緑白赤黄黒]))?$/.exec(tag)))ab.conds.push({c:"partner",colors:m[1]+(m[2]||"")});
   else if((m=/^絆(.+)$/.exec(tag)))ab.conds.push({c:"count",f:{side:"own",zone:"scene",kind:"c",alts:[{name:m[1]}]},min:1});
+  /* Ver.2.7 icon: your case has only these colors (and no other) */
+  else if((m=/^事件([青緑白赤黄黒](?:&[青緑白赤黄黒])*)のみ$/.exec(tag)))ab.conds.push({c:"caseOnly",colors:m[1].replace(/&/g,"")});
+  /* "or": your case has any one of these colors */
+  else if((m=/^事件([青緑白赤黄黒](?:or[青緑白赤黄黒])+)$/.exec(tag)))ab.conds.push({c:"caseColorAny",colors:m[1].replace(/or/g,"")});
   else if((m=/^事件([青緑白赤黄黒](?:&[青緑白赤黄黒])*)$/.exec(tag)))ab.conds.push({c:"caseColor",colors:m[1].replace(/&/g,"")});
   else if((m=/^事件(.+)$/.exec(tag)))ab.conds.push({c:"caseTrait",t:m[1]});
   else if((m=/^(\d)枚以上$/.exec(tag)))ab.conds.push({c:"under",n:+m[1]});

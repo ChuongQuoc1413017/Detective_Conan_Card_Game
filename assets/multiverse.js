@@ -88,15 +88,21 @@ var E = (function () {
   /* ---- one table ---- */
   function fileCount(P) { return P.file.length + (P.pt === "file" ? 1 : 0); }
   function say(b, t) { b.log.push(t); if (b.log.length > 30) b.log.shift(); }
+  /* Refresh (manual page 20): the moment a deck runs out, the Remove area is shuffled into a new deck and the other
+     player gains 1 evidence. An empty Remove area at that moment loses the game. */
+  function refresh(b, pi) {
+    var P = b.P[pi];
+    if (!P.rem.length) { if (b.lost === null || b.lost === undefined) b.lost = pi; return; }
+    P.deck = shuffle(P.rem.splice(0));
+    say(b, "P" + pi + ":refresh");
+    gainEv(b, 1 - pi, 1);
+  }
   function takeTop(b, pi) {
     var P = b.P[pi];
-    if (!P.deck.length) {
-      if (!P.rem.length) { b.lost = pi; return null; }
-      P.deck = shuffle(P.rem.splice(0));
-      say(b, "P" + pi + ":refresh");
-      var o = b.P[1 - pi]; if (o.deck.length) o.ev.push(o.deck.pop());
-    }
-    return P.deck.pop();
+    if (!P.deck.length) return null;
+    var c = P.deck.pop();
+    if (!P.deck.length) refresh(b, pi);
+    return c;
   }
   function draw(b, pi) { var c = takeTop(b, pi); if (c) b.P[pi].hand.push(c); }
   function gainEv(b, pi, n) { for (var i = 0; i < n; i++) { var c = takeTop(b, pi); if (!c) return; b.P[pi].ev.push(c); } }
@@ -314,7 +320,8 @@ var E = (function () {
       if (ti >= 0 && (!easy || Math.random() < 0.5)) { run("attack", { c: i, t: ti }); continue; }
       if (o.ev.length && (cur.lp <= 0 || oppClose) && (!easy || Math.random() < 0.5)) run("attack", { c: i, t: "case" });
     }
-    /* sometimes keep a character back to send through time */
+    /* Normal sometimes keeps a character back to send through time. Tested against bots that never travel and bots that
+       plan their trips: these random trips to a present table or the recent past did as well as or better than any of them. */
     var spare = -1;
     if (allowBranch && !easy && Math.random() < 0.3) me().scene.forEach(function (c, j) { if (spare < 0 && canAct(c) && E_hasTargets(st, l, j)) spare = j; });
     me().scene.forEach(function (c, j) { if (j !== spare && canDeduce(c) && c.lp > 0) run("deduce", { c: j }); });
