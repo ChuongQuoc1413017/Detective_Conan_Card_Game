@@ -28,7 +28,7 @@
   <button type="button" class="btn" id="clNew" data-vi="🔄 Ván mới">🔄 New game</button>
 </div>
 
-<div class="cl-stage">
+<div class="cl-stage" id="clStage">
   <div class="cl-topbar"><div class="cl-turn" id="clTurn" aria-live="polite"></div><p class="cl-status" id="clStatus" aria-live="polite"></p></div>
   <div class="cl-flash" id="clFlash" role="status" hidden></div>
   <div class="cl-table" id="clTable">
@@ -40,6 +40,7 @@
   </div>
   <div class="cl-over" id="clOver" hidden><div class="cl-overbox"><h3></h3><p></p><button type="button" class="cl-b go" id="clAgain" data-vi="🔄 Chơi lại">🔄 Play again</button></div></div>
 </div>
+<div class="cl-dock" id="clDock" hidden aria-label="Your moves"></div>
 <div class="cl-modal" id="clModal" hidden role="dialog" aria-modal="true"><div class="cl-mbox"></div></div>
 
 <div class="cl-cols">
