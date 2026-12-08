@@ -13,7 +13,8 @@ const TESTS = [
   ["MR card rules", "mr.js", [full ? "3000" : "600"]],
   ["Daily case, two players, guided game", "features.js", [full ? "30" : "6"]],
   ["Rule manual Ver.2.7 changes", "rules27.js", []],
-  ["Detective of the Multiverse", "multiverse.js", [full ? "200" : "30"]]
+  ["Detective of the Multiverse", "multiverse.js", [full ? "200" : "30"]],
+  ["Cluedo Edition", "cluedo.js", [full ? "1000" : "200"]]
 ];
 
 let failed = [];

@@ -62,6 +62,8 @@ python3 -m http.server 8765
 | Anytime | `deck.html` | Search cards and build your own deck. |
 | Anytime | `words.html` | Search the English and Japanese glossary (Vietnamese in VI mode). |
 | Anytime | `about.html` | Contact the author. |
+| Bonus | `multiverse.html` | Play the card game with time travel. |
+| Bonus | `cluedo.html` | Play a four-player Cluedo-style mystery against three bots. |
 
 Steps 1 to 6 show a **Step 2 of 6** bar at the top with a dot for each step; tap a dot to jump there, and steps you have already opened get a ✓ (remembered in your browser).
 
@@ -200,6 +202,21 @@ Every case is a friendly one, with no violence. Progress is saved in the browser
 - Uses the core rules (play from hand, Next Hint, Deduce, Actions and Contacts, Assist, Case Solved, Swift, Assault, Cut-ins) with the six starter decks. Card-specific abilities are not used; guards and Cut-ins are chosen automatically; level-1 events draw 2 and level-5 events remove an opposing character with 6000 AP or less.
 - Play the bot (Easy or Normal) or a friend on one device. The decks come from `practice.js` through `node tools/multiverse-decks.js`, which writes `assets/multiverse-decks.js`. The game is in `assets/multiverse.js`; `node tests/multiverse.js` checks it.
 
+### 🕵️ Cluedo Edition
+
+`cluedo.html` is a bonus four-player variant, inspired by how *Ravnica: Clue Edition* (Magic: The Gathering) mixes a card game with Cluedo. You sit **South** and play against three bots sitting **West**, **North** and **East**, around a 3×3 map of Beika Town with the **Police HQ** in the middle.
+
+- **The mystery:** the Crystal Moon jewel has vanished. There are 20 clue cards: 6 **Suspects** (the partners of the six starter decks, so every player is also a suspect), 6 **Tricks** and 8 **Places** (the rooms). One of each is hidden in the case file; the other 17 are dealt to the players.
+- **A turn:** the Auto phase (wake up, draw 1, put **1** card in FILE), then in any order: move one room (up, down, left or right), play one card from hand, Deduce, take Actions against any rival, Assist, Case Solved, suggest and accuse. Turns go clockwise: South → West → North → East.
+- **Rooms:** walking into a room uses its effect (draw, extra FILE, evidence, +1000 AP gadgets, wake a character or your partner, let new characters act, peek at a rival's clue card) and gives one **lead**.
+- **Suggestions:** once a turn, spend a lead to name a suspect and a trick for the room you are in. You question the others in private, in turn order: the first player holding one of the three cards secretly shows you one, and only you learn who could not answer. The named suspect is called to your room. As in *Ravnica: Clue Edition*, an Action that takes a rival's evidence gives another lead.
+- **Accusations** happen only at the Police HQ. A correct one wins at once. A wrong one does not knock you out: you can no longer suggest or accuse, but you keep playing cards and still show cards to others.
+- **Three ways to win:** a correct accusation, solving your own case in the card game, or being the last player with cards left.
+- **Longer games:** with the two-player numbers a four-player game ended in about 5 rounds, too soon for a mystery. So here 1 card goes to FILE each turn, Assist needs 10 FILE, each case needs 3 more evidence than printed, you suggest at most once a turn, and questioning is private. In bot-only test games this gives about 8 rounds (up to about 12), with the mystery and the card game each deciding about half the games against Normal bots. The numbers are `RULES` at the top of `assets/cluedo.js`.
+- **📓 Detective notebook:** records every card you hold, see or peek at, and every player who could not disprove your suggestions; tap an empty box to add your own ?, ✗ or ✔.
+- **Bots:** Easy bots only remember what they see and walk at random. Normal bots use everything they can work out from their own answers, head for rooms they have not ruled out, and walk to the HQ to accuse once they are sure.
+- Uses the same core rules and starter decks as Detective of the Multiverse (`assets/multiverse-decks.js`); card-specific abilities are not used. The game is in `assets/cluedo.js` and `assets/cluedo.css`; `node tests/cluedo.js` checks it.
+
 ### 🏠 Home Page
 
 Shows your daily streak, badges and wins, and a **card of the day**: a different character or event each day with its picture, translated text and a link to open it in the deck builder. The card list loads only after the page itself, so the home page stays quick.
@@ -231,7 +248,7 @@ The project uses plain HTML, CSS and JavaScript, with no build step or framework
 .
 ├── index.html, board.html, turn.html, actions.html, demo.html,
 │   deck.html, practice.html, quiz.html, words.html, about.html, detective.html,
-│   multiverse.html
+│   multiverse.html, cluedo.html
 ├── assets/
 │   ├── style.css      Shared light brown brick theme
 │   ├── site.js        Language switch, guides, helpers, glossary and quiz
@@ -284,6 +301,7 @@ This takes about 3 minutes, most of it for the look-ahead bot; add `--full` for 
 | Bot levels | `tests/levels.js` | Each bot level still beats the level below it with the starter decks (Detective vs Sleuth and Supreme Detective are checked against Master Sleuth with fewer games, as they are slower). |
 | Puzzles | `tests/puzzles.js` | Each puzzle can be solved, a wrong line fails, and the hint points the right way. |
 | MR card rules | `tests/mr.js` | The three MR rules, Partner-area abilities, and many games with MR-heavy decks. |
+| Cluedo Edition | `tests/cluedo.js` | Setup and the case file, moving on the board, suggestions and who must show a card, right and wrong accusations, and many four-bot games: they end, no card is lost, no bot believes something false, and no seat is favoured. |
 | Daily case, two players, guided game | `tests/features.js` | Daily boards are the same for a date, differ between dates and can be won; two-player games finish with the mover always at the bottom; the guided game and the record are saved. |
 
 When new cards arrive, unsupported lines either get a general rule in the card reader or an entry in `assets/card-scripts.js` (the fields are described above `SCRIPTS` in `assets/card-effects.js`). After adding support for more abilities, run `node tests/coverage.js --save` to raise the baseline, and `node tests/coverage.js --top 30` to see the most common unsupported lines. `node tools/why-unsupported.js` goes further: for each unsupported line it names the exact part (a trigger, condition, cost or effect sentence) the card reader does not understand yet, and `node tools/why-unsupported.js 0 B04018` explains a single card.

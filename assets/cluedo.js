@@ -1,0 +1,892 @@
+/* Detective Conan: Cluedo Edition. A four-player variant: the Conan card game played around a Beika Town board,
+   with a Cluedo-style mystery on top (inspired by how Ravnica: Clue Edition mixes a card game with Cluedo).
+   You (South) play against three bots (West, North, East). Win by naming the hidden Suspect, Trick and Place at the
+   Police HQ, by solving your own Case in the card game, or by being the last detective with cards left.
+   The engine (top) has no DOM code, so tests can load it in Node. The page UI (bottom) draws the table. */
+(function () {
+"use strict";
+
+/* ============================== ENGINE ============================== */
+var E = (function () {
+  var UID = 0;
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ---- the mystery: 6 suspects, 6 tricks, 8 places = 20 clue cards; one of each goes in the case file ---- */
+  var SUSPECTS = ["conan", "org", "heiji", "kid", "akai", "amuro"];
+  var SUS = {
+    conan: { e: "👓", n: ["Conan", "Conan"] }, org: { e: "🧪", n: ["Sherry", "Sherry"] },
+    heiji: { e: "🧢", n: ["Heiji Hattori", "Heiji Hattori"] }, kid: { e: "🎩", n: ["Kid the Phantom Thief", "Siêu đạo chích Kid"] },
+    akai: { e: "🧶", n: ["Shuichi Akai", "Shuichi Akai"] }, amuro: { e: "🏎️", n: ["Toru Amuro", "Toru Amuro"] }
+  };
+  var TRICKS = [
+    { e: "🎭", n: ["Disguise mask", "Mặt nạ cải trang"] }, { e: "🎙️", n: ["Voice changer", "Máy đổi giọng"] },
+    { e: "🕰️", n: ["Fake alibi clock", "Đồng hồ ngoại phạm giả"] }, { e: "🚪", n: ["Secret passage", "Lối đi bí mật"] },
+    { e: "🪢", n: ["Rope ladder", "Thang dây"] }, { e: "💨", n: ["Smoke bomb", "Bom khói"] }
+  ];
+  var ROOMS = [
+    { e: "📚", fx: "peek", n: ["Kudo Mansion", "Biệt thự Kudo"], d: ["Peek at a clue card of the rival you know least about.", "Xem lén một lá manh mối của đối thủ bạn biết ít nhất."] },
+    { e: "🏫", fx: "wake", n: ["Teitan High", "Trường Teitan"], d: ["Wake your strongest sleeping character.", "Đánh thức nhân vật đang ngủ mạnh nhất."] },
+    { e: "🎡", fx: "ride", n: ["Tropical Land", "Tropical Land"], d: ["Characters that just entered can act this turn.", "Nhân vật vừa vào sân được hành động ngay lượt này."] },
+    { e: "🗄️", fx: "file", n: ["Mouri Agency", "Văn phòng Mouri"], d: ["Put the top card of your deck into FILE.", "Đặt lá trên cùng bộ bài vào FILE."] },
+    { e: "🏛️", fx: "ev", n: ["Beika Museum", "Bảo tàng Beika"], d: ["Gain 1 evidence.", "Nhận 1 chứng cứ."] },
+    { e: "🔧", fx: "gadget", n: ["Agasa's House", "Nhà tiến sĩ Agasa"], d: ["Gadgets: your characters get +1000 AP this turn.", "Bảo bối: nhân vật của bạn +1000 AP trong lượt này."] },
+    { e: "☕", fx: "draw", n: ["Café Poirot", "Quán Poirot"], d: ["Draw 1 card.", "Rút 1 lá."] },
+    { e: "🏨", fx: "rest", n: ["Haido Hotel", "Khách sạn Haido"], d: ["Wake your partner, or draw 1 if it is awake.", "Đánh thức cộng sự, hoặc rút 1 lá nếu đã thức."] }
+  ];
+  /* Pacing for four players. With the two-player numbers (2 FILE a turn, Assist at 7) a game ended in about 5 rounds,
+     too soon to crack a mystery. Here 1 card goes to FILE each turn, Assist needs 10 FILE, each case needs 3 more
+     evidence, you suggest at most once a turn, and questioning is private (only the asker hears who answered).
+     In 4-bot test games this gives about 8 rounds, with the mystery and the card game each deciding about half.
+     solFile: FILE cards needed to Assist into the solution phase · evPlus: extra evidence each case needs ·
+     maxSug: suggestions a turn · filePer: cards to FILE in each Auto phase · peek: Kudo Mansion peeks (else draws) ·
+     roomLead: entering a room gives a lead · cons: Normal bots reason about who showed whom · secret: private questioning */
+  var RULES = { solFile: 10, evPlus: 3, maxSug: 1, filePer: 1, peek: true, roomLead: true, cons: true, secret: true };
+  var NC = 20;
+  function cat(id) { return id < 6 ? 0 : id < 12 ? 1 : 2; }
+  function clueInfo(id) { return id < 6 ? SUS[SUSPECTS[id]] : id < 12 ? TRICKS[id - 6] : ROOMS[id - 12]; }
+  function clueName(id, li) { var c = clueInfo(id); return c.e + " " + c.n[li]; }
+
+  /* ---- the board: 3×3 rooms of Beika Town, the Police HQ in the middle ---- */
+  var GRID = [0, 1, 2, 3, -1, 4, 5, 6, 7], HQ = 4;
+  var START = [7, 3, 1, 5]; /* South starts at Café Poirot, West at Mouri Agency, North at Teitan High, East at the Museum */
+  function placeAt(cell) { return GRID[cell] < 0 ? -1 : 12 + GRID[cell]; }
+  function adj(cell) {
+    var r = Math.floor(cell / 3), c = cell % 3, o = [];
+    if (r > 0) o.push(cell - 3); if (r < 2) o.push(cell + 3); if (c > 0) o.push(cell - 1); if (c < 2) o.push(cell + 1);
+    return o;
+  }
+  function dist(a, b) { return Math.abs(Math.floor(a / 3) - Math.floor(b / 3)) + Math.abs(a % 3 - b % 3); }
+
+  function mkDeck(def) {
+    var d = [];
+    def.cards.forEach(function (k) {
+      for (var i = 0; i < k.x; i++) {
+        var c = { u: ++UID, k: k.k, n: k.n, lv: k.lv, t: k.t || "c" };
+        if (c.t === "c") { c.ap = k.ap; c.lp = k.lp; if (k.sw) c.sw = 1; if (k.as) c.as = 1; if (k.ci) c.ci = k.ci; }
+        else c.ef = k.lv <= 2 ? "draw" : "snipe";
+        d.push(c);
+      }
+    });
+    return shuffle(d);
+  }
+  function mkP(def, key, lv, level) {
+    return { key: key, deck: mkDeck(def), hand: [], file: [], ev: [], rem: [], scene: [], pt: "active", plp: def.partner.lp,
+      ph: "case", lv: lv, level: level, uh: false, moved: false, leads: 0, buff: 0, ride: false, accused: false, out: false, sug: 0,
+      clues: [], shown: {} };
+  }
+
+  /* decks: the deck list; keys: four deck keys, seat 0 (South) to 3 (East); levels: null for a human, else "easy"/"normal" */
+  function newGame(decks, keys, first, levels) {
+    var st = { P: [], first: first, turn: first, round: 1, pos: START.slice(), cf: [], know: [], cons: [], over: null, log: [], seq: 0 };
+    keys.forEach(function (k, i) { st.P.push(mkP(decks[k], k, decks[k].caze.lv[i === first ? 0 : 1] + RULES.evPlus, levels[i])); });
+    var s = shuffle([0, 1, 2, 3, 4, 5]), t = shuffle([6, 7, 8, 9, 10, 11]), p = shuffle([12, 13, 14, 15, 16, 17, 18, 19]);
+    st.cf = [s.pop(), t.pop(), p.pop()];
+    var rest = shuffle(s.concat(t, p));
+    rest.forEach(function (c, i) { st.P[(first + i) % 4].clues.push(c); });
+    st.P.forEach(function (P) { P.clues.sort(function (a, b) { return a - b; }); });
+    for (var pi = 0; pi < 4; pi++) {
+      var K = [];
+      for (var c = 0; c < NC; c++) { var row = [0, 0, 0, 0, 0]; if (st.P[pi].clues.indexOf(c) > -1) { row = [-1, -1, -1, -1, -1]; row[pi] = 1; } else row[pi] = -1; K.push(row); }
+      st.know.push(K); st.cons.push([]);
+    }
+    for (var i = 0; i < 4; i++) deduce(st, i);
+    for (var j = 0; j < 5; j++) for (var q = 0; q < 4; q++) draw(st, q);
+    autoPhase(st, first, true);
+    say(st, "🕵️ The Crystal Moon jewel has vanished! Who took it, with which trick, and where?", "🕵️ Viên ngọc Trăng Pha Lê đã biến mất! Ai lấy, bằng mánh nào, và ở đâu?");
+    return st;
+  }
+
+  /* ---- what each player knows: K[card][holder], holder 0–3 is a player and 4 is the case file; 1 yes, −1 no, 0 unknown ---- */
+  function deduce(st, pi, useCons) {
+    if (useCons === undefined) useCons = st.P[pi].level === "hard" || (RULES.cons && st.P[pi].level === "normal");
+    var K = st.know[pi], sizes = st.P.map(function (P) { return P.clues.length; }), ch = true, guard = 0;
+    function set(c, h, v) { if (K[c][h] === 0) { K[c][h] = v; ch = true; } }
+    while (ch && guard++ < 50) {
+      ch = false;
+      for (var c = 0; c < NC; c++) {
+        var yes = -1, unk = [];
+        for (var h = 0; h < 5; h++) { if (K[c][h] === 1) yes = h; else if (K[c][h] === 0) unk.push(h); }
+        if (yes >= 0) unk.forEach(function (h) { set(c, h, -1); });
+        else if (unk.length === 1) set(c, unk[0], 1);
+      }
+      for (var j = 0; j < 4; j++) {
+        var y = 0, u = [];
+        for (var c2 = 0; c2 < NC; c2++) { if (K[c2][j] === 1) y++; else if (K[c2][j] === 0) u.push(c2); }
+        if (y === sizes[j]) u.forEach(function (x) { set(x, j, -1); });
+        else if (y + u.length === sizes[j]) u.forEach(function (x) { set(x, j, 1); });
+      }
+      [[0, 6], [6, 12], [12, 20]].forEach(function (r) {
+        var f = -1, u2 = [];
+        for (var x = r[0]; x < r[1]; x++) { if (K[x][4] === 1) f = x; else if (K[x][4] === 0) u2.push(x); }
+        if (f >= 0) u2.forEach(function (x) { set(x, 4, -1); });
+        else if (u2.length === 1) set(u2[0], 4, 1);
+      });
+      if (useCons) st.cons[pi].forEach(function (k) {
+        if (k.cards.some(function (x) { return K[x][k.p] === 1; })) return;
+        var u3 = k.cards.filter(function (x) { return K[x][k.p] === 0; });
+        if (u3.length === 1) set(u3[0], k.p, 1);
+      });
+    }
+  }
+  /* the three case-file cards this player is sure of, or null */
+  function solution(st, pi) {
+    var K = st.know[pi], r = [];
+    [[0, 6], [6, 12], [12, 20]].forEach(function (g) { for (var x = g[0]; x < g[1]; x++) if (K[x][4] === 1) r.push(x); });
+    return r.length === 3 ? r : null;
+  }
+  function fileStatus(st, pi, c) { return st.know[pi][c][4]; }
+
+  /* ---- card game, for four players (core rules as in Detective of the Multiverse) ---- */
+  function say(st, en, vi, to) { st.log.push({ n: ++st.seq, pi: st.turn, en: en, vi: vi, to: to === undefined ? -1 : to }); if (st.log.length > 400) st.log.shift(); }
+  function nm(st, pi) { return ["South", "West", "North", "East"][pi]; }
+  function nmv(st, pi) { return ["Nam", "Tây", "Bắc", "Đông"][pi]; }
+  function fileCount(P) { return P.file.length + (P.pt === "file" ? 1 : 0); }
+  function apOf(P, c) { return c.ap + (P.buff || 0); }
+  function refresh(st, pi) {
+    var P = st.P[pi];
+    if (!P.rem.length) {
+      if (!P.out) { P.out = true; say(st, "📭 " + nm(st, pi) + "'s deck ran out: they are out of the card game (they still show clue cards).", "📭 Bộ bài của " + nmv(st, pi) + " đã hết: họ rời phần chơi bài (vẫn đưa lá manh mối)."); }
+      return;
+    }
+    P.deck = shuffle(P.rem.splice(0));
+    say(st, "🔄 " + nm(st, pi) + " refreshes their deck.", "🔄 " + nmv(st, pi) + " làm mới bộ bài.");
+  }
+  function takeTop(st, pi) { var P = st.P[pi]; if (!P.deck.length) return null; var c = P.deck.pop(); if (!P.deck.length) refresh(st, pi); return c; }
+  function draw(st, pi) { var c = takeTop(st, pi); if (c) st.P[pi].hand.push(c); }
+  function gainEv(st, pi, n) { for (var i = 0; i < n; i++) { var c = takeTop(st, pi); if (!c) return; st.P[pi].ev.push(c); } }
+  function autoPhase(st, pi, firstTurn) {
+    var P = st.P[pi];
+    P.pt = "active";
+    P.scene.forEach(function (c) { c.st = "active"; c.fr = false; });
+    draw(st, pi);
+    for (var i = 0; i < (firstTurn ? 1 : RULES.filePer); i++) { var c = takeTop(st, pi); if (c) P.file.push(c); }
+    P.uh = false; P.moved = false; P.leads = 0; P.sug = 0; P.buff = 0; P.ride = false;
+  }
+  function canAct(P, c) { return c.st === "active" && (!c.fr || !!c.sw || !!c.as); }
+  function canDeduce(P, c) { return c.st === "active" && (!c.fr || !!c.sw); }
+  function maxCut(P) { var m = 0; P.hand.forEach(function (c) { if (c.ci && c.ci > m) m = c.ci; }); return m; }
+  function useCut(st, pi, need) {
+    var P = st.P[pi], best = -1;
+    P.hand.forEach(function (c, i) { if (c.ci && c.ci >= need && (best < 0 || c.ci < P.hand[best].ci)) best = i; });
+    if (best < 0) return 0;
+    var c = P.hand.splice(best, 1)[0]; P.rem.push(c);
+    say(st, "✂️ " + nm(st, pi) + " cuts in with " + c.n + " (+" + c.ci + " AP).", "✂️ " + nmv(st, pi) + " Cut-in bằng " + c.n + " (+" + c.ci + " AP).");
+    return c.ci;
+  }
+  function strip(c) { var r = copy(c); delete r.st; delete r.fr; return r; }
+  function removeChar(st, pi, c) { var P = st.P[pi], i = P.scene.indexOf(c); if (i > -1) { P.scene.splice(i, 1); P.rem.push(strip(c)); } }
+  function contact(st, pi, oi, atk, def) {
+    var P = st.P[pi], O = st.P[oi], a = apOf(P, atk), d = apOf(O, def);
+    if (a >= d) d += useCut(st, oi, a - d + 1);
+    if (a < d) a += useCut(st, pi, d - a);
+    var win = a >= d;
+    say(st, "⚔️ Contact: " + atk.n + " (" + a + ") vs " + def.n + " (" + d + ") · " + (win ? def.n + " is removed" : atk.n + " is stopped"),
+      "⚔️ Giao tranh: " + atk.n + " (" + a + ") đấu " + def.n + " (" + d + ") · " + (win ? def.n + " bị loại" : atk.n + " bị chặn"));
+    if (win) removeChar(st, oi, def);
+    return win;
+  }
+  function pickGuard(st, oi, atkAP) {
+    var o = st.P[oi], cut = maxCut(o), best = null;
+    o.scene.forEach(function (c) { if (c.st === "active" && apOf(o, c) + cut > atkAP && (!best || c.ap < best.ap)) best = c; });
+    return best;
+  }
+  function roomFx(st, pi, cell) {
+    var P = st.P[pi], R = ROOMS[GRID[cell]];
+    switch (R.fx) {
+      case "peek": {
+        if (!RULES.peek) { draw(st, pi); return; }
+        var bestJ = -1, bestU = [];
+        for (var j = 0; j < 4; j++) {
+          if (j === pi) continue;
+          var u = st.P[j].clues.filter(function (c) { return st.know[pi][c][j] !== 1; });
+          if (u.length > bestU.length) { bestJ = j; bestU = u; }
+        }
+        if (bestJ < 0) return;
+        var c = bestU[rnd(bestU.length)];
+        st.know[pi][c][bestJ] = 1; deduce(st, pi);
+        say(st, "📚 " + nm(st, pi) + " peeks at one of " + nm(st, bestJ) + "'s clue cards.", "📚 " + nmv(st, pi) + " xem lén một lá manh mối của " + nmv(st, bestJ) + ".");
+        say(st, "🔒 You peeked: " + nm(st, bestJ) + " holds " + clueName(c, 0) + ".", "🔒 Bạn xem lén: " + nmv(st, bestJ) + " giữ " + clueName(c, 1) + ".", pi);
+        return;
+      }
+      case "wake": {
+        var w = null; P.scene.forEach(function (c) { if (c.st !== "active" && (!w || c.ap > w.ap)) w = c; });
+        if (w) { w.st = "active"; say(st, "🏫 " + w.n + " wakes up.", "🏫 " + w.n + " thức dậy."); }
+        return;
+      }
+      case "ride": P.ride = true; P.scene.forEach(function (c) { c.fr = false; }); return;
+      case "file": { var f = takeTop(st, pi); if (f) P.file.push(f); return; }
+      case "ev": gainEv(st, pi, 1); return;
+      case "gadget": P.buff = 1000; return;
+      case "draw": draw(st, pi); return;
+      case "rest": if (P.pt === "sleep") P.pt = "active"; else draw(st, pi); return;
+    }
+  }
+
+  /* Each action checks itself and returns an error code (a reason the page can show), or "" when it is allowed. */
+  var A = {
+    move: function (st, pi, a, dry) {
+      var P = st.P[pi];
+      if (P.moved) return "moved";
+      if (adj(st.pos[pi]).indexOf(a.cell) < 0) return "far";
+      if (dry) return "";
+      P.moved = true; st.pos[pi] = a.cell;
+      if (a.cell === HQ) { say(st, "🚓 " + nm(st, pi) + " walks into the Police HQ.", "🚓 " + nmv(st, pi) + " vào Sở cảnh sát."); return ""; }
+      var R = ROOMS[GRID[a.cell]];
+      say(st, "🚶 " + nm(st, pi) + " goes to " + R.e + " " + R.n[0] + ".", "🚶 " + nmv(st, pi) + " đến " + R.e + " " + R.n[1] + ".");
+      if (!P.accused && RULES.roomLead) P.leads++;
+      roomFx(st, pi, a.cell);
+      return "";
+    },
+    play: function (st, pi, a, dry) {
+      var P = st.P[pi], c = P.hand[a.h]; if (!c) return "nocard";
+      if (P.uh) return "usedhand";
+      if (c.lv > fileCount(P)) return "level";
+      if (c.t === "c" && P.scene.length >= 5 && !(a.sw >= 0 && P.scene[a.sw])) return "full";
+      if (c.t === "e" && c.ef === "snipe" && !snipeTarget(st, pi)) return "nosnipe";
+      if (dry) return "";
+      P.hand.splice(a.h, 1); P.uh = true;
+      if (c.t === "c") {
+        if (P.scene.length >= 5) removeChar(st, pi, P.scene[a.sw]);
+        var ch = copy(c); ch.st = "active"; ch.fr = !P.ride; P.scene.push(ch);
+        say(st, "🃏 " + nm(st, pi) + " plays " + c.n + ".", "🃏 " + nmv(st, pi) + " đánh " + c.n + ".");
+      } else {
+        if (c.ef === "draw") { draw(st, pi); draw(st, pi); say(st, "📰 " + nm(st, pi) + " plays " + c.n + ": draws 2.", "📰 " + nmv(st, pi) + " dùng " + c.n + ": rút 2 lá."); }
+        else {
+          var t = snipeTarget(st, pi);
+          say(st, "💥 " + nm(st, pi) + " plays " + c.n + ": " + t.c.n + " (" + nm(st, t.o) + ") is removed.", "💥 " + nmv(st, pi) + " dùng " + c.n + ": " + t.c.n + " (" + nmv(st, t.o) + ") bị loại.");
+          removeChar(st, t.o, t.c);
+        }
+        P.rem.push(c);
+      }
+      return "";
+    },
+    deduce: function (st, pi, a, dry) {
+      var P = st.P[pi];
+      if (a.c === "pt") {
+        if (P.pt !== "active") return "ptbusy";
+        if (dry) return "";
+        P.pt = "sleep"; gainEv(st, pi, P.plp);
+        say(st, "🧠 " + nm(st, pi) + "'s partner deduces (+" + P.plp + " 🔎).", "🧠 Cộng sự của " + nmv(st, pi) + " suy luận (+" + P.plp + " 🔎).");
+        return "";
+      }
+      var c = P.scene[a.c]; if (!c) return "nocard";
+      if (c.st !== "active") return "asleep"; if (!canDeduce(P, c)) return "fresh";
+      if (dry) return "";
+      c.st = "sleep"; gainEv(st, pi, Math.max(0, c.lp));
+      say(st, "🧠 " + c.n + " deduces (+" + Math.max(0, c.lp) + " 🔎).", "🧠 " + c.n + " suy luận (+" + Math.max(0, c.lp) + " 🔎).");
+      return "";
+    },
+    attack: function (st, pi, a, dry) {
+      var P = st.P[pi], c = P.scene[a.c]; if (!c) return "nocard";
+      if (c.st !== "active") return "asleep"; if (!canAct(P, c)) return "freshact";
+      if (a.o === undefined) {
+        for (var k = 0; k < 4; k++) if (k !== pi && !st.P[k].out && (st.P[k].ev.length || st.P[k].scene.some(function (x) { return x.st !== "active"; }))) return "";
+        return "notarget";
+      }
+      var oi = a.o, O = st.P[oi]; if (oi === pi || !O || O.out) return "nocard";
+      var tgt = null;
+      if (a.t === "case") { if (!O.ev.length) return "noev"; }
+      else { tgt = O.scene[a.t]; if (!tgt) return "nocard"; if (tgt.st === "active") return "tgtactive"; }
+      if (dry) return "";
+      c.st = "sleep";
+      var g = pickGuard(st, oi, apOf(P, c));
+      say(st, "🎯 " + c.n + " (" + nm(st, pi) + ") goes after " + (tgt ? tgt.n : nm(st, oi) + "'s evidence") + (g ? " · " + g.n + " guards!" : "."),
+        "🎯 " + c.n + " (" + nmv(st, pi) + ") nhắm vào " + (tgt ? tgt.n : "chứng cứ của " + nmv(st, oi)) + (g ? " · " + g.n + " đỡ đòn!" : "."));
+      if (g) { g.st = "sleep"; contact(st, pi, oi, c, g); return ""; }
+      if (tgt) { contact(st, pi, oi, c, tgt); return ""; }
+      O.rem.push(O.ev.pop()); gainEv(st, pi, 1);
+      if (!P.accused) P.leads++;
+      say(st, "🔎 " + nm(st, pi) + " takes 1 evidence from " + nm(st, oi) + (P.accused ? "." : " and gets a lead for a suggestion."),
+        "🔎 " + nmv(st, pi) + " lấy 1 chứng cứ của " + nmv(st, oi) + (P.accused ? "." : " và có thêm một manh mối để đưa giả thuyết."));
+      return "";
+    },
+    assist: function (st, pi, a, dry) {
+      var P = st.P[pi];
+      if (P.pt !== "active") return "ptbusy";
+      if (dry) return "";
+      P.pt = "file";
+      say(st, "🤝 " + nm(st, pi) + "'s partner assists (goes to FILE).", "🤝 Cộng sự của " + nmv(st, pi) + " hỗ trợ (vào FILE).");
+      if (P.ph === "case" && fileCount(P) >= RULES.solFile) { P.ph = "solution"; say(st, "🔓 " + nm(st, pi) + "'s case reaches the solution phase!", "🔓 Vụ án của " + nmv(st, pi) + " sang giai đoạn giải đáp!"); }
+      return "";
+    },
+    solve: function (st, pi, a, dry) {
+      var P = st.P[pi];
+      if (P.ph !== "solution") return "notsol"; if (P.pt !== "active") return "ptbusy"; if (P.ev.length < P.lv) return "fewev";
+      if (dry) return "";
+      P.pt = "sleep"; st.over = { w: pi, why: "solved" };
+      say(st, "🏆 " + nm(st, pi) + " solves their case!", "🏆 " + nmv(st, pi) + " phá được vụ án của mình!");
+      return "";
+    },
+    accuse: function (st, pi, a, dry) {
+      var P = st.P[pi];
+      if (P.accused) return "accused";
+      if (st.pos[pi] !== HQ) return "nothq";
+      if (!(a.s >= 0 && a.s < 6 && a.t >= 6 && a.t < 12 && a.p >= 12 && a.p < 20)) return "pick";
+      if (dry) return "";
+      var txt = [clueName(a.s, 0) + " · " + clueName(a.t, 0) + " · " + clueName(a.p, 0), clueName(a.s, 1) + " · " + clueName(a.t, 1) + " · " + clueName(a.p, 1)];
+      say(st, "📣 " + nm(st, pi) + " accuses: " + txt[0] + "!", "📣 " + nmv(st, pi) + " buộc tội: " + txt[1] + "!");
+      if (a.s === st.cf[0] && a.t === st.cf[1] && a.p === st.cf[2]) {
+        st.over = { w: pi, why: "accuse" };
+        say(st, "🏆 Correct! " + nm(st, pi) + " cracked the mystery.", "🏆 Chính xác! " + nmv(st, pi) + " đã giải được bí ẩn.");
+      } else {
+        P.accused = true; P.leads = 0;
+        say(st, "❌ Wrong! " + nm(st, pi) + " can no longer suggest or accuse, but keeps playing.", "❌ Sai rồi! " + nmv(st, pi) + " không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn chơi tiếp.");
+      }
+      return "";
+    }
+  };
+  function snipeTarget(st, pi) {
+    /* ties go to a random rival, so no seat is picked on more often than another */
+    var best = null, ties = 0;
+    for (var o = 0; o < 4; o++) if (o !== pi) st.P[o].scene.forEach(function (x) {
+      if (x.ap > 6000) return;
+      if (!best || x.ap > best.c.ap) { best = { o: o, c: x }; ties = 1; }
+      else if (x.ap === best.c.ap && Math.random() < 1 / ++ties) best = { o: o, c: x };
+    });
+    return best;
+  }
+  function act(st, pi, name, a, dry) {
+    if (st.over) return "over";
+    if (pi !== st.turn) return "notturn";
+    var err = A[name](st, pi, a || {}, !!dry);
+    if (!dry && !err) checkOver(st);
+    return err;
+  }
+  function alive(st) { var r = []; for (var i = 0; i < 4; i++) if (!st.P[i].out) r.push(i); return r; }
+  function checkOver(st) {
+    if (st.over) return;
+    var a = alive(st);
+    if (a.length === 1) { st.over = { w: a[0], why: "last" }; say(st, "🏆 " + nm(st, a[0]) + " is the last detective with cards left!", "🏆 " + nmv(st, a[0]) + " là thám tử cuối cùng còn bài!"); }
+  }
+  function endTurn(st) {
+    if (st.over) return "over";
+    var P = st.P[st.turn]; P.buff = 0; P.ride = false; P.leads = 0;
+    var n = st.turn, wrapped = false;
+    for (var k = 0; k < 4; k++) { n = (n + 1) % 4; if (n === st.first) wrapped = true; if (!st.P[n].out) break; }
+    if (wrapped) st.round++;
+    st.turn = n;
+    autoPhase(st, n, false);
+    checkOver(st);
+    return "";
+  }
+
+  /* ---- suggestions: name a suspect and a trick for the place you stand in; the next players in turn order try to disprove it ---- */
+  function canSuggest(st, pi) {
+    var P = st.P[pi];
+    if (st.over) return "over"; if (pi !== st.turn) return "notturn"; if (P.accused) return "accused";
+    if (st.pos[pi] === HQ) return "athq"; if (P.leads < 1) return "nolead"; if (P.sug >= RULES.maxSug) return "sugdone";
+    return "";
+  }
+  /* returns {pi, cards, j (the player who must show, or −1), matches} after logging the players who could not disprove it */
+  function startSuggest(st, pi, s, t) {
+    var err = canSuggest(st, pi); if (err) return { err: err };
+    if (!(s >= 0 && s < 6 && t >= 6 && t < 12)) return { err: "pick" };
+    var P = st.P[pi], p = placeAt(st.pos[pi]), cards = [s, t, p];
+    P.leads--; P.sug++;
+    say(st, "🗣️ " + nm(st, pi) + " suggests: " + clueName(s, 0) + " with the " + clueName(t, 0) + " in " + clueName(p, 0) + ".",
+      "🗣️ " + nmv(st, pi) + " đưa giả thuyết: " + clueName(s, 1) + " dùng " + clueName(t, 1) + " ở " + clueName(p, 1) + ".");
+    if (RULES.secret) say(st, "🚪 The others are questioned in private: only " + nm(st, pi) + " hears the answers.", "🚪 Những người khác bị hỏi riêng: chỉ " + nmv(st, pi) + " nghe câu trả lời.");
+    /* as in Cluedo, the named suspect is called into the room */
+    for (var q = 0; q < 4; q++) if (q !== pi && st.P[q].key === SUSPECTS[s] && st.pos[q] !== st.pos[pi]) {
+      st.pos[q] = st.pos[pi];
+      say(st, "📢 " + nm(st, q) + " is called to " + clueName(p, 0) + ".", "📢 " + nmv(st, q) + " bị gọi đến " + clueName(p, 1) + ".");
+    }
+    for (var k = 1; k < 4; k++) {
+      var j = (pi + k) % 4, m = st.P[j].clues.filter(function (c) { return cards.indexOf(c) > -1; });
+      if (m.length) return { pi: pi, cards: cards, j: j, matches: m };
+      for (var x = 0; x < 4; x++) if (!RULES.secret || x === pi) cards.forEach(function (c) { if (st.know[x][c][j] === 0) st.know[x][c][j] = -1; });
+      say(st, "🙅 " + nm(st, j) + " can't disprove it.", "🙅 " + nmv(st, j) + " không bác bỏ được.", RULES.secret ? pi : -1);
+    }
+    for (var y = 0; y < 4; y++) deduce(st, y);
+    say(st, "😮 Nobody could disprove it!", "😮 Không ai bác bỏ được!", RULES.secret ? pi : -1);
+    return { pi: pi, cards: cards, j: -1, matches: [] };
+  }
+  function finishSuggest(st, sg, shown) {
+    if (sg.j < 0) return;
+    if (sg.matches.indexOf(shown) < 0) shown = sg.matches[0];
+    st.know[sg.pi][shown][sg.j] = 1;
+    st.P[sg.j].shown[sg.pi] = st.P[sg.j].shown[sg.pi] || [];
+    if (st.P[sg.j].shown[sg.pi].indexOf(shown) < 0) st.P[sg.j].shown[sg.pi].push(shown);
+    if (!RULES.secret) for (var x = 0; x < 4; x++) if (x !== sg.pi && x !== sg.j) st.cons[x].push({ p: sg.j, cards: sg.cards.slice() });
+    for (var y = 0; y < 4; y++) deduce(st, y);
+    if (!RULES.secret) say(st, "🤫 " + nm(st, sg.j) + " secretly shows " + nm(st, sg.pi) + " a card.", "🤫 " + nmv(st, sg.j) + " bí mật cho " + nmv(st, sg.pi) + " xem một lá.");
+    say(st, "🔒 " + nm(st, sg.j) + " showed you " + clueName(shown, 0) + ".", "🔒 " + nmv(st, sg.j) + " cho bạn xem " + clueName(shown, 1) + ".", sg.pi);
+    say(st, "🔒 You showed " + nm(st, sg.pi) + " " + clueName(shown, 0) + ".", "🔒 Bạn cho " + nmv(st, sg.pi) + " xem " + clueName(shown, 1) + ".", sg.j);
+  }
+  /* a bot picks which card to show: one it showed that player before, else a random one */
+  function botShow(st, j, sg) {
+    var prev = (st.P[j].shown[sg.pi] || []).filter(function (c) { return sg.matches.indexOf(c) > -1; });
+    return prev.length ? prev[0] : sg.matches[rnd(sg.matches.length)];
+  }
+
+  /* ============================== BOTS ============================== */
+  function cardScore(c) { return c.t === "e" ? (c.ef === "snipe" ? 5 : 3) : c.lp * 2.2 + c.ap / 2000 + (c.sw ? 1.2 : 0) + (c.as ? 0.6 : 0) + c.lv * 0.05; }
+  function ACT(st, pi, name, a) { return !act(st, pi, name, a); }
+
+  /* where to walk: to the HQ when the bot knows the answer, else to a room whose place it has not ruled out */
+  function botMove(st, pi) {
+    var P = st.P[pi], here = st.pos[pi], opts = adj(here);
+    if (P.moved) return;
+    var sol = !P.accused && solution(st, pi);
+    if (sol) {
+      if (here === HQ) return;
+      var to = opts.filter(function (c) { return dist(c, HQ) < dist(here, HQ); });
+      ACT(st, pi, "move", { cell: to[rnd(to.length)] }); return;
+    }
+    var rooms = opts.filter(function (c) { return c !== HQ; });
+    if (P.level === "easy") { ACT(st, pi, "move", { cell: rooms[rnd(rooms.length)] }); return; }
+    var sc = rooms.map(function (c) {
+      var s = fileStatus(st, pi, placeAt(c)) === 0 ? 3 : fileStatus(st, pi, placeAt(c)) === 1 ? 1.5 : 0;
+      var fx = ROOMS[GRID[c]].fx;
+      if (fx === "ev" || fx === "draw" || fx === "file") s += 0.6;
+      if (fx === "peek") s += 1;
+      if (fx === "rest" && P.pt === "sleep") s += 0.8;
+      if (fx === "gadget" && P.scene.some(function (x) { return canAct(P, x); })) s += 0.5;
+      return s + Math.random();
+    });
+    var bi = 0; sc.forEach(function (s, i) { if (s > sc[bi]) bi = i; });
+    ACT(st, pi, "move", { cell: rooms[bi] });
+  }
+  /* which suspect and trick to name */
+  function botPick(st, pi) {
+    var P = st.P[pi], K = st.know[pi];
+    function pickIn(lo, hi) {
+      var ids = []; for (var x = lo; x < hi; x++) ids.push(x);
+      if (P.level === "easy") return ids[rnd(ids.length)];
+      var unk = ids.filter(function (x) { return K[x][4] === 0; });
+      if (unk.length) return unk[rnd(unk.length)];
+      var own = ids.filter(function (x) { return P.clues.indexOf(x) > -1; });
+      if (own.length) return own[rnd(own.length)];
+      return ids.filter(function (x) { return K[x][4] === 1; })[0];
+    }
+    return { s: pickIn(0, 6), t: pickIn(6, 12) };
+  }
+  function botAccuse(st, pi) {
+    var sol = solution(st, pi);
+    if (sol && st.pos[pi] === HQ && !st.P[pi].accused) ACT(st, pi, "accuse", { s: sol[0], t: sol[1], p: sol[2] });
+  }
+  /* threat: how close an opponent is to winning the card game */
+  function threat(st, o) { var O = st.P[o]; return O.ev.length - O.lv + (O.ph === "solution" ? 2 : 0); }
+  function botCards(st, pi) {
+    var easy = st.P[pi].level === "easy";
+    function me() { return st.P[pi]; }
+    ACT(st, pi, "solve", {}); if (st.over) return;
+    (function bestPlay() {
+      var P = me(), hi = -1, sc = -1;
+      if (P.uh) return;
+      P.hand.forEach(function (c, i) {
+        if (c.lv > fileCount(P)) return;
+        if (c.t === "e" && c.ef === "snipe" && !snipeTarget(st, pi)) return;
+        var s = cardScore(c) + (easy ? Math.random() * 4 : 0); if (s > sc) { sc = s; hi = i; }
+      });
+      if (hi < 0) return;
+      var a = { h: hi };
+      if (P.hand[hi].t === "c" && P.scene.length >= 5) {
+        var w = 0; P.scene.forEach(function (c, i) { if (cardScore(c) < cardScore(P.scene[w])) w = i; });
+        if (cardScore(P.scene[w]) >= cardScore(P.hand[hi])) return;
+        a.sw = w;
+      }
+      ACT(st, pi, "play", a);
+    })();
+    if (st.over) return;
+    for (var i = 0; i < me().scene.length; i++) {
+      var cur = me().scene[i]; if (!canAct(me(), cur)) continue;
+      var myAP = apOf(me(), cur), pick = null, ties = 0;
+      for (var o = 0; o < 4; o++) {
+        if (o === pi || st.P[o].out) continue;
+        st.P[o].scene.forEach(function (x, j) {
+          if (x.st === "active" || x.ap > myAP) return;
+          if (!pick || x.ap > pick.ap) { pick = { o: o, t: j, ap: x.ap }; ties = 1; }
+          else if (x.ap === pick.ap && Math.random() < 1 / ++ties) pick = { o: o, t: j, ap: x.ap };
+        });
+      }
+      if (pick && (!easy || Math.random() < 0.5)) { ACT(st, pi, "attack", { c: i, o: pick.o, t: pick.t }); continue; }
+      /* go for the evidence of the rival closest to winning, if no guard there can stop this character */
+      var tgt = -1, best = -99;
+      for (var o2 = 0; o2 < 4; o2++) {
+        if (o2 === pi || st.P[o2].out || !st.P[o2].ev.length) continue;
+        if (!easy && pickGuard(st, o2, myAP)) continue;
+        var th = threat(st, o2) + Math.random() * 0.5; if (th > best) { best = th; tgt = o2; }
+      }
+      var wantLead = !me().accused && st.pos[pi] !== HQ;
+      if (tgt >= 0 && (cur.lp <= 0 || best >= -2 || (wantLead && Math.random() < 0.4)) && (!easy || Math.random() < 0.5)) ACT(st, pi, "attack", { c: i, o: tgt, t: "case" });
+      if (st.over) return;
+    }
+    me().scene.forEach(function (c, j) { if (canDeduce(me(), c) && c.lp > 0) ACT(st, pi, "deduce", { c: j }); });
+    ACT(st, pi, "solve", {}); if (st.over) return;
+    var P = me();
+    if (P.ph === "case" && P.pt === "active" && fileCount(P) + 1 >= RULES.solFile) ACT(st, pi, "assist", {});
+    else if (P.pt === "active" && !(P.ph === "solution" && P.ev.length + P.plp >= P.lv)) ACT(st, pi, "deduce", { c: "pt" });
+    ACT(st, pi, "solve", {});
+  }
+  /* A whole bot turn without pauses. chooser(j, sg) picks the card a human shows; bots choose for themselves. */
+  function botTurn(st, pi, chooser) {
+    var sol = solution(st, pi);
+    botMove(st, pi);
+    if (sol) { botAccuse(st, pi); if (st.over) return; }
+    botCards(st, pi); if (st.over) return;
+    while (!canSuggest(st, pi)) {
+      var pk = botPick(st, pi), sg = startSuggest(st, pi, pk.s, pk.t);
+      if (sg.j >= 0) finishSuggest(st, sg, st.P[sg.j].level || !chooser ? botShow(st, sg.j, sg) : chooser(sg.j, sg));
+    }
+    botAccuse(st, pi); if (st.over) return;
+    endTurn(st);
+  }
+
+  return {
+    RULES: RULES, SUSPECTS: SUSPECTS, SUS: SUS, TRICKS: TRICKS, ROOMS: ROOMS, GRID: GRID, HQ: HQ, NC: NC,
+    cat: cat, clueInfo: clueInfo, clueName: clueName, placeAt: placeAt, adj: adj,
+    newGame: newGame, act: act, endTurn: endTurn, canSuggest: canSuggest, startSuggest: startSuggest, finishSuggest: finishSuggest,
+    botShow: botShow, botMove: botMove, botPick: botPick, botAccuse: botAccuse, botCards: botCards, botTurn: botTurn,
+    solution: solution, deduce: deduce, fileCount: fileCount, canAct: canAct, canDeduce: canDeduce, apOf: apOf, snipeTarget: snipeTarget
+  };
+})();
+
+if (typeof module !== "undefined" && module.exports) { module.exports = E; return; }
+if (typeof document === "undefined" || !document.getElementById("clTable")) return;
+
+/* ============================== PAGE UI ============================== */
+var DECKS = window.MV_DECKS;
+var LANG = (function () { try { var s = localStorage.getItem("conanLang"); if (s === "vi" || s === "en") return s; } catch (e) {} return String(navigator.language || "en").toLowerCase().indexOf("vi") === 0 ? "vi" : "en"; })();
+function L(en, vi) { return LANG === "vi" ? vi : en; }
+function li() { return LANG === "vi" ? 1 : 0; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
+var $ = function (id) { return document.getElementById(id); };
+
+var DECK_VI = { conan: "Conan", org: "Tổ chức Áo Đen", heiji: "Heiji Hattori", kid: "Siêu đạo chích Kid", akai: "Akai", amuro: "Amuro" };
+var CARD_COL = { blue: "#3f7fe8", black: "#4a4458", green: "#2f9d5b", white: "#b9bccb", red: "#d6453d", yellow: "#d9a516" };
+var SEAT_COL = ["#f2c14e", "#3ecf8e", "#5aa9ff", "#ff6fb1"];
+var SEAT = [["South", "Nam"], ["West", "Tây"], ["North", "Bắc"], ["East", "Đông"]];
+var ERR = {
+  nocard: ["That card is not there.", "Không có lá đó."], usedhand: ["You already played a card from hand this turn.", "Bạn đã đánh một lá từ tay trong lượt này."],
+  level: ["Its level is higher than your FILE count.", "Cấp của lá cao hơn số lá FILE."], full: ["Scene is full: pick a character to switch out.", "Hiện trường đã đầy: chọn một nhân vật để đổi."],
+  nosnipe: ["No rival character has 6000 AP or less.", "Không có nhân vật đối thủ nào có AP ≤ 6000."],
+  ptbusy: ["Your partner is not active.", "Cộng sự của bạn không ở trạng thái hoạt động."], asleep: ["That character is asleep.", "Nhân vật đó đang ngủ."],
+  fresh: ["It just entered: it can't deduce this turn (no Swift).", "Vừa vào sân: không thể suy luận lượt này (không có Nhanh nhẹn)."],
+  freshact: ["It just entered: no Actions this turn (no Swift or Assault).", "Vừa vào sân: không thể Hành động lượt này (không có Nhanh nhẹn hay Đột kích)."],
+  noev: ["Their case has no evidence to take.", "Vụ án của họ không có chứng cứ để lấy."], tgtactive: ["Only sleeping characters can be attacked.", "Chỉ tấn công được nhân vật đang ngủ."],
+  notarget: ["Nothing to go after: no rival has evidence or a sleeping character.", "Không có mục tiêu: không đối thủ nào có chứng cứ hay nhân vật đang ngủ."],
+  notsol: ["Your case is still in its case phase: Assist with " + E.RULES.solFile + " FILE cards first.", "Vụ án vẫn ở giai đoạn vụ án: hãy Hỗ trợ khi có " + E.RULES.solFile + " lá FILE trước."],
+  fewev: ["Not enough evidence yet.", "Chưa đủ chứng cứ."], over: ["The game is over.", "Ván đã kết thúc."], notturn: ["It is not your turn.", "Chưa đến lượt bạn."],
+  moved: ["You already moved this turn.", "Bạn đã di chuyển trong lượt này."], far: ["You can only move to a room next to yours.", "Chỉ đi được tới phòng kề bên."],
+  accused: ["You made a wrong accusation, so you can't suggest or accuse any more.", "Bạn đã buộc tội sai nên không được đưa giả thuyết hay buộc tội nữa."],
+  nothq: ["Accusations are made at the 🚓 Police HQ in the middle of the board.", "Chỉ buộc tội được ở 🚓 Sở cảnh sát giữa bàn."],
+  athq: ["You can't suggest at the Police HQ: it is not a place in the mystery.", "Không đưa giả thuyết ở Sở cảnh sát: nơi này không nằm trong bí ẩn."],
+  nolead: ["No lead yet: move into a room, or take a rival's evidence with an Action.", "Chưa có manh mối: hãy vào một phòng, hoặc lấy chứng cứ của đối thủ bằng Hành động."],
+  pick: ["Pick one of each.", "Hãy chọn mỗi loại một lá."],
+  sugdone: ["You already made a suggestion this turn.", "Bạn đã đưa giả thuyết trong lượt này rồi."]
+};
+function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
+
+var G = null, ui = { attackFrom: null, switchFor: null }, notes = {};
+var HUMAN = 0;
+function seatName(pi) { return SEAT[pi][li()]; }
+function pLabel(pi) { return pi === HUMAN ? L("You", "Bạn") : "🤖 " + seatName(pi); }
+function deckName(k) { return LANG === "vi" ? DECK_VI[k] || DECKS[k].name : DECKS[k].name; }
+function cname(id) { return E.clueName(id, li()); }
+
+/* ---------- setup ---------- */
+function fillSelects() {
+  var sel = $("clDeck"), cur = sel.value || "conan";
+  sel.innerHTML = Object.keys(DECKS).map(function (k) { return '<option value="' + k + '">' + E.SUS[k].e + " " + esc(deckName(k)) + "</option>"; }).join("");
+  sel.value = cur;
+}
+function newGame() {
+  var mine = $("clDeck").value, rest = Object.keys(DECKS).filter(function (k) { return k !== mine; });
+  for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
+  var f = $("clFirst").value, first = f === "me" ? 0 : Math.floor(Math.random() * 4), lv = $("clLevel").value;
+  var st = E.newGame(DECKS, [mine, rest[0], rest[1], rest[2]], first, [null, lv, lv, lv]);
+  G = { s: st, busy: false, pending: null, seen: 0 };
+  notes = {}; ui = { attackFrom: null, switchFor: null };
+  closeModal(); $("clOver").hidden = true;
+  render();
+  nextTurn();
+}
+function nextTurn() {
+  render();
+  if (G.s.over) return finish();
+  if (G.s.turn !== HUMAN) { G.busy = true; render(); setTimeout(runBot, 700); }
+  else { G.busy = false; render(); flash(L("Your turn! 🚶 Pick a glowing room to move to.", "Đến lượt bạn! 🚶 Chọn một phòng đang sáng để đi tới."), true); }
+}
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+async function runBot() {
+  var st = G.s, pi = st.turn, me = G;
+  function alive() { return G === me && !st.over; }
+  var sol = E.solution(st, pi);
+  E.botMove(st, pi); render(); await sleep(650); if (G !== me) return;
+  if (sol) { E.botAccuse(st, pi); render(); if (st.over) return finish(); }
+  E.botCards(st, pi); render(); await sleep(650); if (!alive()) return st.over && G === me ? finish() : void 0;
+  while (!E.canSuggest(st, pi)) {
+    var pk = E.botPick(st, pi), sg = E.startSuggest(st, pi, pk.s, pk.t); render(); await sleep(700); if (G !== me) return;
+    if (sg.j === HUMAN) {
+      var card = sg.matches.length === 1 ? sg.matches[0] : await askShow(sg);
+      if (G !== me) return;
+      E.finishSuggest(st, sg, card);
+      flash(L("You showed ", "Bạn đã cho ") + seatName(pi) + L(": ", " xem: ") + cname(card), true);
+    } else if (sg.j >= 0) E.finishSuggest(st, sg, E.botShow(st, sg.j, sg));
+    render(); await sleep(600); if (G !== me) return;
+  }
+  E.botAccuse(st, pi); render();
+  if (st.over) return finish();
+  await sleep(350); if (G !== me) return;
+  E.endTurn(st);
+  nextTurn();
+}
+
+/* ---------- human actions ---------- */
+function doAct(name, a) {
+  if (!G || G.busy || G.s.turn !== HUMAN) return;
+  var err = E.act(G.s, HUMAN, name, a);
+  if (err) { flash(errText(err)); return; }
+  ui = { attackFrom: null, switchFor: null };
+  render();
+  if (G.s.over) finish();
+}
+function doEnd() {
+  if (!G || G.busy || G.s.turn !== HUMAN || G.s.over) return;
+  ui = { attackFrom: null, switchFor: null };
+  E.endTurn(G.s); nextTurn();
+}
+
+/* ---------- modals: suggest, accuse, show a card ---------- */
+function openModal(html) { var m = $("clModal"); m.querySelector(".cl-mbox").innerHTML = html; m.hidden = false; var f = m.querySelector("button"); if (f) f.focus(); }
+function closeModal() { $("clModal").hidden = true; }
+function noteMark(id) {
+  var K = G.s.know[HUMAN][id];
+  if (K[4] === 1) return '<span class="cl-nm file" title="' + esc(L("In the case file!", "Nằm trong hồ sơ vụ án!")) + '">⭐</span>';
+  for (var h = 0; h < 4; h++) if (K[h] === 1) return '<span class="cl-nm held" title="' + esc(L("Held by ", "Do ") + pLabel(h) + L("", " giữ")) + '">✔</span>';
+  return "";
+}
+function pickGrid(name, lo, hi, cur) {
+  var h = '<div class="cl-pick" role="radiogroup">';
+  for (var x = lo; x < hi; x++) h += '<label class="cl-opt' + (x === cur ? " on" : "") + '"><input type="radio" name="' + name + '" value="' + x + '"' + (x === cur ? " checked" : "") + "><span>" + esc(cname(x)) + "</span>" + noteMark(x) + "</label>";
+  return h + "</div>";
+}
+function openSuggest() {
+  var err = E.canSuggest(G.s, HUMAN); if (err) { flash(errText(err)); return; }
+  var p = E.placeAt(G.s.pos[HUMAN]);
+  openModal('<h3>🗣️ ' + L("Make a suggestion", "Đưa ra giả thuyết") + "</h3><p>" + L("The place is the room you are in: ", "Địa điểm là phòng bạn đang đứng: ") + "<b>" + esc(cname(p)) + "</b>. " +
+    L("Rivals, in turn order, must show you one of the cards if they have it.", "Các đối thủ, theo thứ tự lượt, phải cho bạn xem một lá nếu họ có.") + "</p>" +
+    "<h4>" + L("Who?", "Ai?") + "</h4>" + pickGrid("s", 0, 6) + "<h4>" + L("Which trick?", "Mánh gì?") + "</h4>" + pickGrid("t", 6, 12) +
+    '<p class="cl-mnote">✔ ' + L("you know who holds it", "bạn biết ai giữ") + " · ⭐ " + L("in the case file", "trong hồ sơ vụ án") + '</p>' +
+    '<div class="cl-mbar"><button type="button" class="cl-b ghost" data-m="close">' + L("Cancel", "Hủy") + '</button><button type="button" class="cl-b go" data-m="suggest">🗣️ ' + L("Suggest", "Đưa giả thuyết") + "</button></div>");
+}
+function openAccuse() {
+  var e = E.act(G.s, HUMAN, "accuse", { s: 0, t: 6, p: 12 }, true); if (e) { flash(errText(e)); return; }
+  openModal('<h3>📣 ' + L("Make an accusation", "Buộc tội") + "</h3><p>" + L("Name the Suspect, the Trick and the Place. If all three are right, you win! If not, you can't suggest or accuse again (you keep playing the card game).", "Hãy gọi tên Nghi phạm, Mánh khóe và Địa điểm. Đúng cả ba là bạn thắng! Sai thì bạn không được đưa giả thuyết hay buộc tội nữa (vẫn chơi bài tiếp).") + "</p>" +
+    "<h4>" + L("Who?", "Ai?") + "</h4>" + pickGrid("s", 0, 6) + "<h4>" + L("Which trick?", "Mánh gì?") + "</h4>" + pickGrid("t", 6, 12) + "<h4>" + L("Where?", "Ở đâu?") + "</h4>" + pickGrid("p", 12, 20) +
+    '<div class="cl-mbar"><button type="button" class="cl-b ghost" data-m="close">' + L("Cancel", "Hủy") + '</button><button type="button" class="cl-b warn" data-m="accuse">📣 ' + L("Accuse!", "Buộc tội!") + "</button></div>");
+}
+var showResolve = null;
+function askShow(sg) {
+  return new Promise(function (res) {
+    showResolve = res;
+    openModal('<h3>🤫 ' + L("Show a card", "Cho xem một lá") + "</h3><p>" + esc(seatName(sg.pi)) + L(" suggested ", " đưa giả thuyết ") + sg.cards.map(function (c) { return "<b>" + esc(cname(c)) + "</b>"; }).join(" · ") +
+      ". " + L("You hold more than one of them. Which one will you show? (Only they will see it.)", "Bạn giữ nhiều hơn một lá trong số đó. Bạn sẽ cho xem lá nào? (Chỉ họ thấy.)") + '</p><div class="cl-mbar">' +
+      sg.matches.map(function (c) { return '<button type="button" class="cl-b go" data-m="show" data-c="' + c + '">' + esc(cname(c)) + "</button>"; }).join("") + "</div>");
+  });
+}
+$("clModal").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-m]");
+  if (e.target === $("clModal") && !showResolve) { closeModal(); return; }
+  if (!b) { var o = e.target.closest(".cl-opt"); if (o) { o.parentNode.querySelectorAll(".cl-opt").forEach(function (x) { x.classList.toggle("on", x === o); }); } return; }
+  var m = b.getAttribute("data-m"), box = $("clModal");
+  function val(n) { var r = box.querySelector('input[name="' + n + '"]:checked'); return r ? +r.value : -1; }
+  if (m === "close") closeModal();
+  else if (m === "show") { var r = showResolve; showResolve = null; closeModal(); if (r) r(+b.getAttribute("data-c")); }
+  else if (m === "suggest") {
+    var s = val("s"), t = val("t"); if (s < 0 || t < 0) { flash(errText("pick")); return; }
+    closeModal();
+    var sg = E.startSuggest(G.s, HUMAN, s, t);
+    if (sg.err) { flash(errText(sg.err)); return; }
+    if (sg.j >= 0) { var card = E.botShow(G.s, sg.j, sg); E.finishSuggest(G.s, sg, card); reveal(sg.j, card); }
+    else flash(L("Nobody could disprove it! The cards you don't hold may be in the case file…", "Không ai bác bỏ được! Những lá bạn không giữ có thể nằm trong hồ sơ vụ án…"), true);
+    render();
+  } else if (m === "accuse") {
+    var a = { s: val("s"), t: val("t"), p: val("p") }; if (a.s < 0 || a.t < 0 || a.p < 0) { flash(errText("pick")); return; }
+    closeModal(); doAct("accuse", a);
+    if (!G.s.over) openModal('<h3>❌ ' + L("Not quite!", "Chưa đúng!") + "</h3><p>" + L("At least one of those is wrong. You can't suggest or accuse any more, but you can still win by solving your own case in the card game.", "Ít nhất một lá sai. Bạn không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn có thể thắng bằng cách phá vụ án của mình trong phần chơi bài.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
+  }
+});
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("clModal").hidden && !showResolve) closeModal(); });
+function reveal(j, card) {
+  openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal"><div class="cl-clue big c' + E.cat(card) + '"><span class="cl-ce">' + E.clueInfo(card).e + "</span><b>" + esc(E.clueInfo(card).n[li()]) + "</b><small>" + catName(card) + "</small></div></div><p>" +
+    L("So it is <b>not</b> in the case file. Your notebook below is updated.", "Vậy lá này <b>không</b> nằm trong hồ sơ vụ án. Sổ tay bên dưới đã được cập nhật.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
+}
+function catName(id) { return [L("Suspect", "Nghi phạm"), L("Trick", "Mánh khóe"), L("Place", "Địa điểm")][E.cat(id)]; }
+
+/* ---------- drawing ---------- */
+function cardHtml(c, deckKey, extra, mini) {
+  var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st && c.st !== "active";
+  var kw = (c.sw ? '<i title="Swift">⚡</i>' : "") + (c.as ? '<i title="Assault">💥</i>' : "") + (c.ci ? '<i title="Cut-in">✂️+' + c.ci / 1000 + "k</i>" : "") + (c.fr ? '<i title="' + L("Just entered", "Vừa vào sân") + '">✨</i>' : "");
+  var stats = c.t === "e" ? (c.ef === "draw" ? L("Event · draw 2", "Sự kiện · rút 2") : L("Event · remove ≤6000 AP", "Sự kiện · loại ≤6000 AP")) : c.ap + " AP · " + c.lp + " LP";
+  return '<div class="cl-card' + (mini ? " mini" : "") + (sleep ? " zz" : "") + '" style="--cc:' + col + '"><span class="cl-lv">' + c.lv + "</span><b>" + esc(c.n) + '</b><span class="cl-cs">' + stats + "</span>" + (kw ? '<span class="cl-kw">' + kw + "</span>" : "") + (sleep ? '<span class="cl-zz">💤</span>' : "") + (extra || "") + "</div>";
+}
+function btn(label, data, err, cls) {
+  return '<button type="button" class="cl-b ' + (cls || "") + '" data-a="' + data + '"' + (err ? ' disabled title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
+}
+function myTurn() { return G && !G.s.over && !G.busy && G.s.turn === HUMAN; }
+function dry(name, a) { return myTurn() ? E.act(G.s, HUMAN, name, a, true) : "notturn"; }
+function statLine(pi) {
+  var P = G.s.P[pi], pt = P.pt === "active" ? "🤝" : P.pt === "file" ? "📁" : "😴";
+  return '<span title="' + L("evidence / needed", "chứng cứ / cần") + '">🔎 <b>' + P.ev.length + "/" + P.lv + "</b></span>" +
+    '<span title="' + (P.ph === "case" ? L("case phase", "giai đoạn vụ án") : L("solution phase: Case Solved allowed", "giai đoạn giải đáp: được Phá án")) + '">' + (P.ph === "case" ? "🔒" : "🔓") + "</span>" +
+    '<span title="' + L("partner", "cộng sự") + '">' + pt + "</span>" +
+    '<span title="FILE">📂 ' + E.fileCount(P) + "</span>" + '<span title="' + L("hand", "bài trên tay") + '">✋ ' + P.hand.length + "</span>" +
+    '<span title="' + L("deck", "bộ bài") + '">🂠 ' + P.deck.length + "</span>" + '<span title="' + L("clue cards", "lá manh mối") + '">🗂️ ' + P.clues.length + "</span>" +
+    (P.buff ? '<span title="' + L("Agasa's gadgets", "Bảo bối Agasa") + '">🔧+1k</span>' : "") +
+    (P.accused ? '<span class="cl-flag" title="' + L("wrong accusation", "đã buộc tội sai") + '">❌</span>' : "") + (P.out ? '<span class="cl-flag">📭 ' + L("out", "đã rời") + "</span>" : "");
+}
+function seatHead(pi) {
+  var P = G.s.P[pi], on = G.s.turn === pi && !G.s.over;
+  return '<div class="cl-shead"><span class="cl-pawn" style="--sc:' + SEAT_COL[pi] + '">' + E.SUS[P.key].e + '</span><div><b>' + esc(pLabel(pi)) + "</b> · " + esc(deckName(P.key)) +
+    (on ? ' <span class="cl-now">' + (pi === HUMAN ? L("your turn", "lượt bạn") : L("thinking…", "đang nghĩ…")) + "</span>" : "") + '<div class="cl-stats">' + statLine(pi) + "</div></div></div>";
+}
+function renderRival(pi) {
+  var P = G.s.P[pi], box = $(["", "clW", "clN", "clE"][pi]), choosing = ui.attackFrom !== null;
+  var h = seatHead(pi);
+  if (choosing && !P.out) {
+    var e = dry("attack", { c: ui.attackFrom, o: pi, t: "case" });
+    h += '<div class="cl-tgt">' + btn("🎯 " + L("Take evidence", "Lấy chứng cứ") + " (🔎" + P.ev.length + ")", "atk:" + pi + ":case", e, "warn") + "</div>";
+  }
+  h += '<div class="cl-scene">' + (P.scene.length ? P.scene.map(function (c, j) {
+    var extra = "";
+    if (choosing && c.st !== "active") extra = '<div class="cl-acts">' + btn("🎯 " + L("Attack", "Tấn công"), "atk:" + pi + ":" + j, dry("attack", { c: ui.attackFrom, o: pi, t: j }), "warn") + "</div>";
+    return cardHtml(c, P.key, extra, true);
+  }).join("") : '<p class="cl-none">' + L("No characters yet", "Chưa có nhân vật") + "</p>") + "</div>";
+  h += '<div class="cl-backs" aria-label="' + esc(L("Clue cards", "Lá manh mối")) + '">' + P.clues.map(function () { return '<span class="cl-back">🗂️</span>'; }).join("") + "</div>";
+  box.innerHTML = h;
+  box.classList.toggle("on", G.s.turn === pi && !G.s.over);
+  box.style.setProperty("--sc", SEAT_COL[pi]);
+}
+function renderBoard() {
+  var st = G.s, here = st.pos[HUMAN], can = myTurn() && !st.P[HUMAN].moved, h = "";
+  for (var cell = 0; cell < 9; cell++) {
+    var hq = cell === E.HQ, R = hq ? null : E.ROOMS[E.GRID[cell]], go = can && E.adj(here).indexOf(cell) > -1;
+    var pawns = "";
+    for (var pi = 0; pi < 4; pi++) if (st.pos[pi] === cell) pawns += '<span class="cl-pawn sm' + (st.turn === pi ? " turn" : "") + '" style="--sc:' + SEAT_COL[pi] + '" title="' + esc(pLabel(pi)) + '">' + E.SUS[st.P[pi].key].e + "</span>";
+    var mark = hq ? "" : noteMark(E.placeAt(cell));
+    h += '<div class="cl-room' + (hq ? " hq" : "") + (go ? " go" : "") + (cell === here ? " here" : "") + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
+      '<div class="cl-rt"><span class="cl-re">' + (hq ? "🚓" : R.e) + "</span><b>" + (hq ? L("Police HQ", "Sở cảnh sát") : esc(R.n[li()])) + "</b>" + mark + "</div>" +
+      '<p class="cl-rd">' + (hq ? L("📣 Accuse here · 📁 the case file", "📣 Buộc tội ở đây · 📁 hồ sơ vụ án") : esc(R.d[li()])) + "</p>" +
+      (hq ? '<div class="cl-env" title="' + esc(L("Case file: 1 suspect, 1 trick, 1 place", "Hồ sơ vụ án: 1 nghi phạm, 1 mánh, 1 địa điểm")) + '">✉️ ❓❓❓</div>' : "") +
+      '<div class="cl-pawns">' + pawns + "</div>" + (go ? '<span class="cl-gotag">🚶 ' + L("Move here", "Đi tới") + "</span>" : "") + "</div>";
+  }
+  $("clBoard").innerHTML = h;
+}
+function renderMe() {
+  var st = G.s, P = st.P[HUMAN], mine = myTurn(), h = seatHead(HUMAN);
+  /* partner, case */
+  h += '<div class="cl-row cl-ptrow"><div class="cl-pt"><b>🤝 ' + esc(DECKS[P.key].partner.n) + "</b> <span>" + (P.pt === "active" ? L("ready", "sẵn sàng") : P.pt === "file" ? L("in FILE (assisting)", "ở FILE (hỗ trợ)") : L("asleep", "đang ngủ")) + "</span>" +
+    (mine ? '<div class="cl-acts">' + btn("🧠 " + L("Deduce", "Suy luận") + " +" + P.plp, "ded:pt", dry("deduce", { c: "pt" })) + btn("🤝 " + L("Assist", "Hỗ trợ"), "assist", dry("assist", {})) + "</div>" : "") + "</div>" +
+    '<div class="cl-pt"><b>📜 ' + esc(DECKS[P.key].caze.n) + "</b> <span>" + L("needs ", "cần ") + P.lv + " 🔎 · " + (P.ph === "case" ? L("🔒 Assist at " + E.RULES.solFile + " FILE", "🔒 Hỗ trợ khi đủ " + E.RULES.solFile + " FILE") : L("🔓 solution phase", "🔓 giai đoạn giải đáp")) + "</span>" +
+    (mine ? '<div class="cl-acts">' + btn("🏆 " + L("Case Solved!", "Phá án!"), "solve", dry("solve", {}), "gold") + "</div>" : "") + "</div></div>";
+  if (ui.attackFrom !== null) h += '<div class="cl-choose">🎯 ' + L("Pick a target in a rival's area: their evidence, or a sleeping character.", "Chọn mục tiêu ở khu đối thủ: chứng cứ của họ, hoặc một nhân vật đang ngủ.") + ' <button type="button" class="cl-b ghost" data-a="cancel">' + L("Cancel", "Hủy") + "</button></div>";
+  if (ui.switchFor !== null) h += '<div class="cl-choose">🔁 ' + L("Scene is full: pick a character to switch out.", "Hiện trường đã đầy: chọn một nhân vật để đổi ra.") + ' <button type="button" class="cl-b ghost" data-a="cancel">' + L("Cancel", "Hủy") + "</button></div>";
+  h += '<div class="cl-lbl">🎬 ' + L("Your Scene", "Hiện trường của bạn") + '</div><div class="cl-row">' + (P.scene.length ? P.scene.map(function (c, i) {
+    var acts = "";
+    if (mine && ui.switchFor !== null) acts = btn("🔁 " + L("Switch out", "Đổi ra"), "sw:" + i, "", "warn");
+    else if (mine && ui.attackFrom === null) acts = btn("🧠 +" + c.lp, "ded:" + i, dry("deduce", { c: i })) + btn("⚔️ " + L("Action", "Hành động"), "atkfrom:" + i, dry("attack", { c: i }), "warn");
+    return cardHtml(c, P.key, acts ? '<div class="cl-acts">' + acts + "</div>" : "");
+  }).join("") : '<p class="cl-none">' + L("Play a character from your hand.", "Đánh một nhân vật từ tay.") + "</p>") + "</div>";
+  h += '<div class="cl-lbl">✋ ' + L("Your hand", "Bài trên tay") + " · " + L("play 1 card a turn, level ≤ FILE (", "đánh 1 lá mỗi lượt, cấp ≤ FILE (") + E.fileCount(P) + ')</div><div class="cl-row cl-hand">' + (P.hand.length ? P.hand.map(function (c, i) {
+    var full = c.t === "c" && P.scene.length >= 5, e = dry("play", full ? { h: i, sw: 0 } : { h: i });
+    return cardHtml(c, P.key, mine ? '<div class="cl-acts">' + btn("▶ " + L("Play", "Đánh"), "play:" + i, e, "go") + "</div>" : "");
+  }).join("") : '<p class="cl-none">' + L("Empty", "Trống") + "</p>") + "</div>";
+  h += '<div class="cl-lbl">🗂️ ' + L("Your clue cards (not in the case file)", "Lá manh mối của bạn (không nằm trong hồ sơ vụ án)") + '</div><div class="cl-row">' + P.clues.map(function (c) {
+    return '<div class="cl-clue c' + E.cat(c) + '"><span class="cl-ce">' + E.clueInfo(c).e + "</span><b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></div>";
+  }).join("") + "</div>";
+  var sgE = mine ? E.canSuggest(st, HUMAN) : "notturn", acE = dry("accuse", { s: 0, t: 6, p: 12 });
+  h += '<div class="cl-tbar">' + btn("🗣️ " + L("Suggest", "Đưa giả thuyết") + "", "suggest", sgE, "go") + btn("📣 " + L("Accuse", "Buộc tội"), "accuse", acE, "warn") + btn("⏭️ " + L("End turn", "Kết thúc lượt"), "end", mine ? "" : "notturn", "gold") + "</div>";
+  $("clS").innerHTML = h;
+  $("clS").classList.toggle("on", st.turn === HUMAN && !st.over);
+  $("clS").style.setProperty("--sc", SEAT_COL[HUMAN]);
+}
+function statusText() {
+  var st = G.s, P = st.P[HUMAN];
+  if (st.over) return "🏁 " + L("Game over.", "Ván đã kết thúc.");
+  if (st.turn !== HUMAN) return "⏳ " + seatName(st.turn) + L(" is playing…", " đang chơi…");
+  if (!P.moved) return "🚶 " + L("Your turn: move to a glowing room (or skip moving and play cards).", "Lượt bạn: đi tới một phòng đang sáng (hoặc ở yên và đánh bài).");
+  if (P.leads > 0 && !E.canSuggest(st, HUMAN)) return "🗣️ " + L("You have a lead: press Suggest to question your rivals.", "Bạn có manh mối: bấm Đưa giả thuyết để hỏi các đối thủ.");
+  if (st.pos[HUMAN] === E.HQ && !P.accused) return "📣 " + L("You're at the Police HQ: accuse when you're sure!", "Bạn đang ở Sở cảnh sát: buộc tội khi đã chắc chắn!");
+  return "🃏 " + L("Play cards, deduce, take Actions, then End turn.", "Đánh bài, suy luận, Hành động, rồi Kết thúc lượt.");
+}
+function renderNotes() {
+  var st = G.s, K = st.know[HUMAN], h = '<table class="cl-notes"><thead><tr><th>' + L("Clue", "Manh mối") + "</th>";
+  for (var pi = 0; pi < 4; pi++) h += '<th><span class="cl-pawn xs" style="--sc:' + SEAT_COL[pi] + '">' + E.SUS[st.P[pi].key].e + "</span><span class=\"cl-th\">" + esc(pi === HUMAN ? L("You", "Bạn") : seatName(pi)) + "</span></th>";
+  h += "<th>✉️</th></tr></thead><tbody>";
+  for (var c = 0; c < E.NC; c++) {
+    if (c === 0 || c === 6 || c === 12) h += '<tr class="cl-nsec"><td colspan="6">' + [L("🕵️ Suspects", "🕵️ Nghi phạm"), L("🎩 Tricks", "🎩 Mánh khóe"), L("📍 Places", "📍 Địa điểm")][E.cat(c)] + "</td></tr>";
+    var inFile = K[c][4] === 1, held = false;
+    for (var q = 0; q < 4; q++) if (K[c][q] === 1) held = true;
+    h += '<tr class="' + (inFile ? "file" : held ? "held" : "") + '"><td>' + esc(cname(c)) + "</td>";
+    for (var j = 0; j < 4; j++) {
+      var v = K[c][j], my = notes[c + ":" + j] || "";
+      h += '<td><button type="button" class="cl-nc" data-note="' + c + ":" + j + '"' + (v ? " disabled" : "") + ">" + (v === 1 ? "✔" : v === -1 ? "✗" : my) + "</button></td>";
+    }
+    h += "<td>" + (inFile ? "⭐" : K[c][4] === -1 ? "✗" : "") + "</td></tr>";
+  }
+  $("clNotes").innerHTML = h + "</tbody></table>";
+}
+function renderLog() {
+  var box = $("clLog"), rows = G.s.log.filter(function (x) { return x.to < 0 || x.to === HUMAN; });
+  box.innerHTML = rows.slice(-120).map(function (x) { return '<li style="--tc:' + SEAT_COL[x.pi] + '"' + (x.to === HUMAN ? ' class="priv"' : "") + ">" + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("");
+  if (rows.length !== G.seen) { box.scrollTop = box.scrollHeight; G.seen = rows.length; }
+}
+function render() {
+  if (!G) return;
+  [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); renderNotes(); renderLog();
+  $("clStatus").textContent = statusText();
+  var t = G.s.turn; $("clTurn").innerHTML = '<span class="cl-pawn xs" style="--sc:' + SEAT_COL[t] + '">' + E.SUS[G.s.P[t].key].e + "</span> " + esc(pLabel(t)) + " · " + L("Round ", "Vòng ") + G.s.round;
+}
+function finish() {
+  G.busy = false; render();
+  var o = G.s.over, cf = G.s.cf, box = $("clOver"), me = o.w === HUMAN;
+  var why = o.why === "accuse" ? L("by cracking the mystery", "nhờ giải được bí ẩn") : o.why === "solved" ? L("by solving their own case in the card game", "nhờ phá vụ án của mình trong phần chơi bài") : L("as the last detective with cards left", "vì là thám tử cuối cùng còn bài");
+  box.querySelector("h3").textContent = me ? L("🏆 You win!", "🏆 Bạn thắng!") : "🕵️ " + seatName(o.w) + L(" wins", " thắng");
+  box.querySelector("p").innerHTML = esc((me ? L("You won ", "Bạn thắng ") : seatName(o.w) + L(" won ", " thắng ")) + why + ".") + "<br>" + L("The case file held:", "Hồ sơ vụ án gồm:") +
+    '<span class="cl-reveal">' + cf.map(function (c) { return '<span class="cl-clue c' + E.cat(c) + '"><span class="cl-ce">' + E.clueInfo(c).e + "</span><b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></span>"; }).join("") + "</span>";
+  box.hidden = false;
+}
+var flashT = null;
+function flash(msg, good) { var f = $("clFlash"); f.textContent = msg; f.className = "cl-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3200); }
+
+/* ---------- events ---------- */
+$("clTable").addEventListener("click", function (e) {
+  var mv = e.target.closest("[data-move]");
+  if (mv) { doAct("move", { cell: +mv.getAttribute("data-move") }); return; }
+  var b = e.target.closest("button[data-a]"); if (!b || b.disabled || !G) return;
+  var a = b.getAttribute("data-a").split(":"), k = a[0];
+  if (k === "cancel") { ui = { attackFrom: null, switchFor: null }; render(); }
+  else if (k === "ded") doAct("deduce", { c: a[1] === "pt" ? "pt" : +a[1] });
+  else if (k === "assist") doAct("assist", {});
+  else if (k === "solve") doAct("solve", {});
+  else if (k === "atkfrom") { ui = { attackFrom: +a[1], switchFor: null }; render(); }
+  else if (k === "atk") doAct("attack", { c: ui.attackFrom, o: +a[1], t: a[2] === "case" ? "case" : +a[2] });
+  else if (k === "play") {
+    var P = G.s.P[HUMAN], c = P.hand[+a[1]];
+    if (c && c.t === "c" && P.scene.length >= 5) { ui = { attackFrom: null, switchFor: +a[1] }; render(); }
+    else doAct("play", { h: +a[1] });
+  }
+  else if (k === "sw") doAct("play", { h: ui.switchFor, sw: +a[1] });
+  else if (k === "suggest") openSuggest();
+  else if (k === "accuse") openAccuse();
+  else if (k === "end") doEnd();
+});
+$("clTable").addEventListener("keydown", function (e) {
+  var mv = e.target.closest && e.target.closest("[data-move]");
+  if (mv && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); doAct("move", { cell: +mv.getAttribute("data-move") }); }
+});
+$("clNotes").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-note]"); if (!b || b.disabled) return;
+  var k = b.getAttribute("data-note"), cyc = ["", "?", "✗", "✔"], cur = cyc.indexOf(notes[k] || "");
+  notes[k] = cyc[(cur + 1) % cyc.length]; renderNotes();
+});
+$("clNew").addEventListener("click", function () { G = null; newGame(); });
+$("clAgain").addEventListener("click", function () { G = null; newGame(); });
+document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillSelects(); if (G) render(); });
+fillSelects();
+newGame();
+})();
