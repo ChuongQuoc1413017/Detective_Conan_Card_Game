@@ -120,6 +120,9 @@
 .cl-opt{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);cursor:pointer;font-size:.88rem}
 .cl-opt input{accent-color:#3ee089}
 .cl-opt.on{background:rgba(62,224,137,.22);border-color:#3ee089}
+.cl-mh{font-weight:600;font-size:.78rem;color:#bcd8ce}
+.cl-merr{margin:10px 0 0!important;padding:8px 12px;border-radius:10px;background:rgba(255,59,79,.18);border:1px solid #ff7a9a;color:#ffe3e6;font-weight:700}
+.cl-pick.need{outline:2px dashed #ff7a9a;outline-offset:4px;border-radius:10px}
 .cl-mnote{font-size:.78rem!important;color:#bcd8ce;margin-top:8px}
 .cl-mbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 .cl-mbar .cl-b{font-size:.95rem;padding:8px 16px}

@@ -36,6 +36,15 @@ for (let k = 1; k < 4; k++) {
 }
 if (sg.j >= 0) { const shown = E.botShow(st, sg.j, sg); E.finishSuggest(st, sg, shown); assert.strictEqual(st.know[0][shown][sg.j], 1); }
 assert.strictEqual(E.canSuggest(st, 0), "nolead");
+/* a suggestion can name any place, not only the room you stand in */
+{
+  const s2 = E.newGame(D, ["conan", "org", "heiji", "kid"], 0, [null, "normal", "normal", "normal"]);
+  s2.P[0].leads = 1;
+  const g2 = E.startSuggest(s2, 0, 2, 8, 12);
+  assert(!g2.err); assert.deepStrictEqual(g2.cards, [2, 8, 12], "the chosen place is used");
+  s2.P[0].leads = 1; s2.P[0].sug = 0;
+  assert.strictEqual(E.startSuggest(s2, 0, 2, 8, 6).err, "pick", "a place must be a place card");
+}
 /* questioning is private: who could not answer, and who showed a card, is only in the asker's log */
 st.log.filter(l => /can't disprove|Nobody could|showed you|You showed/.test(l.en)).forEach(l => assert.notStrictEqual(l.to, -1, "answers are private"));
 /* West passed if someone after West answered: North and East must not have learned that from the questioning */

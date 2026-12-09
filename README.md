@@ -81,7 +81,7 @@ Both use the core rules and the six starter decks (`assets/multiverse-decks.js`,
 - **🌌 Detective of the Multiverse** (`multiverse.html`): every square on a map is a whole table. Send characters back to earlier turns to split new timelines; solve your case on any table to win. Bot (Easy/Normal) or two players.
 - **🕵️ Cluedo Edition** (`cluedo.html`): inspired by how *Ravnica: Clue Edition* mixes Magic with Cluedo. You (South) play three bots (West, North, East) around a 3×3 map of Beika Town. Pick your detective by their face and press **▶ Play**; each player's avatar shows their partner's face from the starter deck's partner card.
   - A hidden case file holds 1 Suspect (the six partners), 1 Trick and 1 Place; the other 17 clue cards are dealt out.
-  - Each turn, move one room (each has an effect) and, once a turn, make a private suggestion; the first player holding a named card shows you one. Taking a rival's evidence also gives a lead.
+  - Each turn, move one room (each has an effect, shared with the room opposite so no seat is favoured) and, once a turn, make a private suggestion naming a suspect, a trick and any place (your room is picked by default); the first player holding a named card shows you one. Taking a rival's evidence also gives a lead.
   - Accuse at the Police HQ. A wrong accusation doesn't knock you out; you just can't suggest or accuse again.
   - Win by a correct accusation, by solving your case, or by being the last with cards left. A 📓 notebook tracks what you've seen.
   - To give the mystery time, 1 card goes to FILE a turn, Assist needs 10 FILE and cases need 3 more evidence; games last about 8 rounds. Tune it with `RULES` in `assets/cluedo.js`.

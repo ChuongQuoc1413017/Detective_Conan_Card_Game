@@ -25,14 +25,17 @@ var E = (function () {
     { e: "🕰️", n: ["Fake alibi clock", "Đồng hồ ngoại phạm giả"] }, { e: "🚪", n: ["Secret passage", "Lối đi bí mật"] },
     { e: "🪢", n: ["Rope ladder", "Thang dây"] }, { e: "💨", n: ["Smoke bomb", "Bom khói"] }
   ];
+  /* Rooms opposite each other share an effect, so no seat starts closer to a better room:
+     Mouri Agency and Beika Museum (FILE), Teitan High and Café Poirot (evidence), Kudo Mansion and Haido Hotel (partner),
+     Agasa's House and Tropical Land (help in Contacts). */
   var ROOMS = [
-    { e: "📚", fx: "peek", s: ["👁️ peek a clue", "👁️ xem lén"], n: ["Kudo Mansion", "Biệt thự Kudo"], d: ["Peek at a clue card of the rival you know least about.", "Xem lén một lá manh mối của đối thủ bạn biết ít nhất."] },
-    { e: "🏫", fx: "wake", s: ["⏰ wake 1", "⏰ đánh thức 1"], n: ["Teitan High", "Trường Teitan"], d: ["Wake your strongest sleeping character.", "Đánh thức nhân vật đang ngủ mạnh nhất."] },
+    { e: "📚", fx: "rest", s: ["🤝 wake partner", "🤝 gọi cộng sự"], n: ["Kudo Mansion", "Biệt thự Kudo"], d: ["Rest in the library: wake your partner, or draw 1 if it is awake.", "Nghỉ trong thư viện: đánh thức cộng sự, hoặc rút 1 lá nếu đã thức."] },
+    { e: "🏫", fx: "ev", s: ["🔎 +1 evidence", "🔎 +1 chứng cứ"], n: ["Teitan High", "Trường Teitan"], d: ["Ask your classmates: gain 1 evidence.", "Hỏi các bạn cùng lớp: nhận 1 chứng cứ."] },
     { e: "🎡", fx: "ride", s: ["⚡ act at once", "⚡ hành động ngay"], n: ["Tropical Land", "Tropical Land"], d: ["Characters that just entered can act this turn.", "Nhân vật vừa vào sân được hành động ngay lượt này."] },
-    { e: "🗄️", fx: "file", s: ["📂 +1 FILE", "📂 +1 FILE"], n: ["Mouri Agency", "Văn phòng Mouri"], d: ["Put the top card of your deck into FILE.", "Đặt lá trên cùng bộ bài vào FILE."] },
-    { e: "🏛️", fx: "ev", s: ["🔎 +1 evidence", "🔎 +1 chứng cứ"], n: ["Beika Museum", "Bảo tàng Beika"], d: ["Gain 1 evidence.", "Nhận 1 chứng cứ."] },
+    { e: "🗄️", fx: "file", s: ["📂 +1 FILE", "📂 +1 FILE"], n: ["Mouri Agency", "Văn phòng Mouri"], d: ["Read the old case files: put the top card of your deck into FILE.", "Đọc hồ sơ cũ: đặt lá trên cùng bộ bài vào FILE."] },
+    { e: "🏛️", fx: "file", s: ["📂 +1 FILE", "📂 +1 FILE"], n: ["Beika Museum", "Bảo tàng Beika"], d: ["Study the exhibits: put the top card of your deck into FILE.", "Xem kỹ hiện vật: đặt lá trên cùng bộ bài vào FILE."] },
     { e: "🔧", fx: "gadget", s: ["🔧 +1000 AP", "🔧 +1000 AP"], n: ["Agasa's House", "Nhà tiến sĩ Agasa"], d: ["Gadgets: your characters get +1000 AP this turn.", "Bảo bối: nhân vật của bạn +1000 AP trong lượt này."] },
-    { e: "☕", fx: "draw", s: ["🃏 draw 1", "🃏 rút 1"], n: ["Café Poirot", "Quán Poirot"], d: ["Draw 1 card.", "Rút 1 lá."] },
+    { e: "☕", fx: "ev", s: ["🔎 +1 evidence", "🔎 +1 chứng cứ"], n: ["Café Poirot", "Quán Poirot"], d: ["Overhear the gossip: gain 1 evidence.", "Nghe lỏm chuyện: nhận 1 chứng cứ."] },
     { e: "🏨", fx: "rest", s: ["🤝 wake partner", "🤝 gọi cộng sự"], n: ["Haido Hotel", "Khách sạn Haido"], d: ["Wake your partner, or draw 1 if it is awake.", "Đánh thức cộng sự, hoặc rút 1 lá nếu đã thức."] }
   ];
   /* Pacing for four players. With the two-player numbers (2 FILE a turn, Assist at 7) a game ended in about 5 rounds,
@@ -41,8 +44,8 @@ var E = (function () {
      In 4-bot test games this gives about 8 rounds, with the mystery and the card game each deciding about half.
      solFile: FILE cards needed to Assist into the solution phase · evPlus: extra evidence each case needs ·
      maxSug: suggestions a turn · filePer: cards to FILE in each Auto phase · peek: Kudo Mansion peeks (else draws) ·
-     roomLead: entering a room gives a lead · cons: Normal bots reason about who showed whom · secret: private questioning */
-  var RULES = { solFile: 10, evPlus: 3, maxSug: 1, filePer: 1, peek: true, roomLead: true, cons: true, secret: true };
+     roomLead: entering a room gives a lead · anyPlace: a suggestion may name any place, not only the room you stand in · cons: Normal bots reason about who showed whom · secret: private questioning */
+  var RULES = { solFile: 10, evPlus: 3, maxSug: 1, filePer: 1, peek: true, roomLead: true, cons: true, secret: true, anyPlace: true };
   var NC = 20;
   function cat(id) { return id < 6 ? 0 : id < 12 ? 1 : 2; }
   function clueInfo(id) { return id < 6 ? SUS[SUSPECTS[id]] : id < 12 ? TRICKS[id - 6] : ROOMS[id - 12]; }
@@ -376,14 +379,16 @@ var E = (function () {
   function canSuggest(st, pi) {
     var P = st.P[pi];
     if (st.over) return "over"; if (pi !== st.turn) return "notturn"; if (P.accused) return "accused";
-    if (st.pos[pi] === HQ) return "athq"; if (P.leads < 1) return "nolead"; if (P.sug >= RULES.maxSug) return "sugdone";
+    if (st.pos[pi] === HQ && !RULES.anyPlace) return "athq"; if (P.leads < 1) return "nolead"; if (P.sug >= RULES.maxSug) return "sugdone";
     return "";
   }
   /* returns {pi, cards, j (the player who must show, or −1), matches} after logging the players who could not disprove it */
-  function startSuggest(st, pi, s, t) {
+  /* p: the place to name; without anyPlace (or when left out) it is the room you stand in */
+  function startSuggest(st, pi, s, t, p) {
     var err = canSuggest(st, pi); if (err) return { err: err };
-    if (!(s >= 0 && s < 6 && t >= 6 && t < 12)) return { err: "pick" };
-    var P = st.P[pi], p = placeAt(st.pos[pi]), cards = [s, t, p];
+    if (!RULES.anyPlace || p === undefined || p === null) p = placeAt(st.pos[pi]);
+    if (!(s >= 0 && s < 6 && t >= 6 && t < 12 && p >= 12 && p < 20)) return { err: "pick" };
+    var P = st.P[pi], cards = [s, t, p], here = st.pos[pi] === HQ ? ["🚓 Police HQ", "🚓 Sở cảnh sát"] : [clueName(placeAt(st.pos[pi]), 0), clueName(placeAt(st.pos[pi]), 1)];
     P.leads--; P.sug++;
     say(st, "🗣️ " + nm(st, pi) + " suggests: " + clueName(s, 0) + " with the " + clueName(t, 0) + " in " + clueName(p, 0) + ".",
       "🗣️ " + nmv(st, pi) + " đưa giả thuyết: " + clueName(s, 1) + " dùng " + clueName(t, 1) + " ở " + clueName(p, 1) + ".");
@@ -391,7 +396,7 @@ var E = (function () {
     /* as in Cluedo, the named suspect is called into the room */
     for (var q = 0; q < 4; q++) if (q !== pi && st.P[q].key === SUSPECTS[s] && st.pos[q] !== st.pos[pi]) {
       st.pos[q] = st.pos[pi];
-      say(st, "📢 " + nm(st, q) + " is called to " + clueName(p, 0) + ".", "📢 " + nmv(st, q) + " bị gọi đến " + clueName(p, 1) + ".");
+      say(st, "📢 " + nm(st, q) + " is called to " + here[0] + ".", "📢 " + nmv(st, q) + " bị gọi đến " + here[1] + ".");
     }
     for (var k = 1; k < 4; k++) {
       var j = (pi + k) % 4, m = st.P[j].clues.filter(function (c) { return cards.indexOf(c) > -1; });
@@ -461,7 +466,11 @@ var E = (function () {
       if (own.length) return own[rnd(own.length)];
       return ids.filter(function (x) { return K[x][4] === 1; })[0];
     }
-    return { s: pickIn(0, 6), t: pickIn(6, 12) };
+    /* the place: the room it stands in while that place is still open, else any place it has not ruled out */
+    var here = placeAt(st.pos[pi]), p;
+    if (!RULES.anyPlace || (here >= 0 && (P.level === "easy" ? Math.random() < 0.7 : K[here][4] === 0))) p = here;
+    if (p === undefined || p < 0) p = pickIn(12, 20);
+    return { s: pickIn(0, 6), t: pickIn(6, 12), p: p };
   }
   function botAccuse(st, pi) {
     var sol = solution(st, pi);
@@ -528,7 +537,7 @@ var E = (function () {
     if (sol) { botAccuse(st, pi); if (st.over) return; }
     botCards(st, pi); if (st.over) return;
     while (!canSuggest(st, pi)) {
-      var pk = botPick(st, pi), sg = startSuggest(st, pi, pk.s, pk.t);
+      var pk = botPick(st, pi), sg = startSuggest(st, pi, pk.s, pk.t, pk.p);
       if (sg.j >= 0) finishSuggest(st, sg, st.P[sg.j].level || !chooser ? botShow(st, sg.j, sg) : chooser(sg.j, sg));
     }
     botAccuse(st, pi); if (st.over) return;
@@ -575,7 +584,7 @@ var ERR = {
   nothq: ["Accusations are made at the 🚓 Police HQ in the middle of the board.", "Chỉ buộc tội được ở 🚓 Sở cảnh sát giữa bàn."],
   athq: ["You can't suggest at the Police HQ: it is not a place in the mystery.", "Không đưa giả thuyết ở Sở cảnh sát: nơi này không nằm trong bí ẩn."],
   nolead: ["No lead yet: move into a room, or take a rival's evidence with an Action.", "Chưa có manh mối: hãy vào một phòng, hoặc lấy chứng cứ của đối thủ bằng Hành động."],
-  pick: ["Pick one of each.", "Hãy chọn mỗi loại một lá."],
+  pick: ["Pick one of each: who, which trick and where.", "Hãy chọn mỗi loại một lá: ai, mánh gì và ở đâu."],
   sugdone: ["You already made a suggestion this turn.", "Bạn đã đưa giả thuyết trong lượt này rồi."]
 };
 function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
@@ -633,7 +642,7 @@ async function runBot() {
   if (sol) { E.botAccuse(st, pi); render(); if (st.over) return finish(); }
   E.botCards(st, pi); render(); await sleep(650); if (!alive()) return st.over && G === me ? finish() : void 0;
   while (!E.canSuggest(st, pi)) {
-    var pk = E.botPick(st, pi), sg = E.startSuggest(st, pi, pk.s, pk.t); render(); await sleep(700); if (G !== me) return;
+    var pk = E.botPick(st, pi), sg = E.startSuggest(st, pi, pk.s, pk.t, pk.p); render(); await sleep(700); if (G !== me) return;
     if (sg.j === HUMAN) {
       var card = sg.matches.length === 1 ? sg.matches[0] : await askShow(sg);
       if (G !== me) return;
@@ -673,6 +682,13 @@ function noteMark(id) {
   for (var h = 0; h < 4; h++) if (K[h] === 1) return '<span class="cl-nm held" title="' + esc(L("Held by ", "Do ") + pLabel(h) + L("", " giữ")) + '">✔</span>';
   return "";
 }
+/* a missing choice is said inside the dialog, where it can be seen */
+function modalErr() {
+  var box = $("clModal").querySelector(".cl-mbox"), e = box.querySelector(".cl-merr");
+  if (!e) { e = document.createElement("p"); e.className = "cl-merr"; e.setAttribute("role", "alert"); box.querySelector(".cl-mbar").before(e); }
+  e.textContent = "⚠️ " + errText("pick");
+  ["s", "t", "p"].forEach(function (n) { var g = box.querySelector('input[name="' + n + '"]'); if (g && !box.querySelector('input[name="' + n + '"]:checked')) g.closest(".cl-pick").classList.add("need"); });
+}
 function pickGrid(name, lo, hi, cur) {
   var h = '<div class="cl-pick" role="radiogroup">';
   for (var x = lo; x < hi; x++) h += '<label class="cl-opt' + (x === cur ? " on" : "") + '"><input type="radio" name="' + name + '" value="' + x + '"' + (x === cur ? " checked" : "") + "><span>" + esc(cname(x)) + "</span>" + noteMark(x) + "</label>";
@@ -680,10 +696,10 @@ function pickGrid(name, lo, hi, cur) {
 }
 function openSuggest() {
   var err = E.canSuggest(G.s, HUMAN); if (err) { flash(errText(err)); return; }
-  var p = E.placeAt(G.s.pos[HUMAN]);
-  openModal('<h3>🗣️ ' + L("Make a suggestion", "Đưa ra giả thuyết") + "</h3><p>" + L("The place is the room you are in: ", "Địa điểm là phòng bạn đang đứng: ") + "<b>" + esc(cname(p)) + "</b>. " +
-    L("Rivals, in turn order, must show you one of the cards if they have it.", "Các đối thủ, theo thứ tự lượt, phải cho bạn xem một lá nếu họ có.") + "</p>" +
+  var here = E.placeAt(G.s.pos[HUMAN]);
+  openModal('<h3>🗣️ ' + L("Make a suggestion", "Đưa ra giả thuyết") + "</h3><p>" + L("Name who took the jewel, with which trick, and where. Rivals, in turn order, must secretly show you one of the cards if they have it.", "Hãy nêu ai lấy viên ngọc, bằng mánh gì, và ở đâu. Các đối thủ, theo thứ tự lượt, phải bí mật cho bạn xem một lá nếu họ có.") + "</p>" +
     "<h4>" + L("Who?", "Ai?") + "</h4>" + pickGrid("s", 0, 6) + "<h4>" + L("Which trick?", "Mánh gì?") + "</h4>" + pickGrid("t", 6, 12) +
+    "<h4>" + L("Where?", "Ở đâu?") + (here >= 0 ? ' <small class="cl-mh">' + L("(your room is picked for you; you can change it)", "(phòng bạn đang đứng đã được chọn sẵn; bạn có thể đổi)") + "</small>" : "") + "</h4>" + pickGrid("p", 12, 20, here) +
     '<p class="cl-mnote">✔ ' + L("you know who holds it", "bạn biết ai giữ") + " · ⭐ " + L("in the case file", "trong hồ sơ vụ án") + '</p>' +
     '<div class="cl-mbar"><button type="button" class="cl-b ghost" data-m="close">' + L("Cancel", "Hủy") + '</button><button type="button" class="cl-b go" data-m="suggest">🗣️ ' + L("Suggest", "Đưa giả thuyết") + "</button></div>");
 }
@@ -707,21 +723,21 @@ $("clModal").addEventListener("click", function (e) {
   if (nb) { if (!nb.disabled) { toggleNote(nb.getAttribute("data-note")); renderSheet(); } return; }
   var b = e.target.closest("[data-m]");
   if (e.target === $("clModal") && !showResolve) { closeModal(); return; }
-  if (!b) { var o = e.target.closest(".cl-opt"); if (o) { o.parentNode.querySelectorAll(".cl-opt").forEach(function (x) { x.classList.toggle("on", x === o); }); } return; }
+  if (!b) { var o = e.target.closest(".cl-opt"); if (o) { o.parentNode.classList.remove("need"); o.parentNode.querySelectorAll(".cl-opt").forEach(function (x) { x.classList.toggle("on", x === o); }); } return; }
   var m = b.getAttribute("data-m"), box = $("clModal");
   function val(n) { var r = box.querySelector('input[name="' + n + '"]:checked'); return r ? +r.value : -1; }
   if (m === "close") closeModal();
   else if (m === "show") { var r = showResolve; showResolve = null; closeModal(); if (r) r(+b.getAttribute("data-c")); }
   else if (m === "suggest") {
-    var s = val("s"), t = val("t"); if (s < 0 || t < 0) { flash(errText("pick")); return; }
+    var s = val("s"), t = val("t"), pl = val("p"); if (s < 0 || t < 0 || pl < 0) { modalErr(); return; }
     closeModal();
-    var sg = E.startSuggest(G.s, HUMAN, s, t);
+    var sg = E.startSuggest(G.s, HUMAN, s, t, pl);
     if (sg.err) { flash(errText(sg.err)); return; }
     if (sg.j >= 0) { var card = E.botShow(G.s, sg.j, sg); E.finishSuggest(G.s, sg, card); reveal(sg.j, card); }
     else flash(L("Nobody could disprove it! The cards you don't hold may be in the case file…", "Không ai bác bỏ được! Những lá bạn không giữ có thể nằm trong hồ sơ vụ án…"), true);
     render();
   } else if (m === "accuse") {
-    var a = { s: val("s"), t: val("t"), p: val("p") }; if (a.s < 0 || a.t < 0 || a.p < 0) { flash(errText("pick")); return; }
+    var a = { s: val("s"), t: val("t"), p: val("p") }; if (a.s < 0 || a.t < 0 || a.p < 0) { modalErr(); return; }
     closeModal(); doAct("accuse", a);
     if (!G.s.over) openModal('<h3>❌ ' + L("Not quite!", "Chưa đúng!") + "</h3><p>" + L("At least one of those is wrong. You can't suggest or accuse any more, but you can still win by solving your own case in the card game.", "Ít nhất một lá sai. Bạn không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn có thể thắng bằng cách phá vụ án của mình trong phần chơi bài.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
   }
