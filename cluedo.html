@@ -25,10 +25,16 @@
   <div class="field"><label for="clDeck" data-vi="Bộ bài của bạn (bạn cũng là nghi phạm này)">Your deck (you are also this suspect)</label><select id="clDeck"></select></div>
   <div class="field"><label for="clLevel" data-vi="Bot">Bots</label><select id="clLevel"><option value="easy" data-vi="😊 Dễ">😊 Easy</option><option value="normal" selected data-vi="🧠 Thường">🧠 Normal</option></select></div>
   <div class="field"><label for="clFirst" data-vi="Ai đi trước">Who goes first</label><select id="clFirst"><option value="random" data-vi="🎲 Ngẫu nhiên">🎲 Random</option><option value="me" data-vi="Bạn">You</option></select></div>
-  <button type="button" class="btn" id="clNew" data-vi="🔄 Ván mới">🔄 New game</button>
+  <button type="button" class="btn" id="clNew"><span class="cl-on" data-vi="🔄 Ván mới">🔄 New game</span></button>
 </div>
 
-<div class="cl-stage" id="clStage">
+<div class="cl-stage idle" id="clStage">
+  <div class="cl-start" id="clStart">
+    <h2 data-vi="🕵️ Chọn thám tử của bạn">🕵️ Choose your detective</h2>
+    <p data-vi="Bạn chơi bộ bài của nhân vật này, và họ cũng là một nghi phạm. Ba bot lấy ba nhân vật khác. Sẵn sàng thì bấm <b>▶ Chơi</b>.">You play this character's deck, and they are also one of the suspects. The three bots take three of the others. Press <b>▶ Play</b> when you're ready.</p>
+    <div class="cl-picks" id="clPicks" role="radiogroup" aria-label="Your detective"></div>
+    <button type="button" class="cl-b go cl-play" id="clPlay"><span data-vi="▶ Chơi">▶ Play</span></button>
+  </div>
   <div class="cl-topbar"><div class="cl-turn" id="clTurn" aria-live="polite"></div><p class="cl-status" id="clStatus" aria-live="polite"></p></div>
   <div class="cl-flash" id="clFlash" role="status" hidden></div>
   <div class="cl-table" id="clTable">
