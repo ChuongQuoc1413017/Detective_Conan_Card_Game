@@ -26,14 +26,14 @@ var E = (function () {
     { e: "🪢", n: ["Rope ladder", "Thang dây"] }, { e: "💨", n: ["Smoke bomb", "Bom khói"] }
   ];
   var ROOMS = [
-    { e: "📚", fx: "peek", n: ["Kudo Mansion", "Biệt thự Kudo"], d: ["Peek at a clue card of the rival you know least about.", "Xem lén một lá manh mối của đối thủ bạn biết ít nhất."] },
-    { e: "🏫", fx: "wake", n: ["Teitan High", "Trường Teitan"], d: ["Wake your strongest sleeping character.", "Đánh thức nhân vật đang ngủ mạnh nhất."] },
-    { e: "🎡", fx: "ride", n: ["Tropical Land", "Tropical Land"], d: ["Characters that just entered can act this turn.", "Nhân vật vừa vào sân được hành động ngay lượt này."] },
-    { e: "🗄️", fx: "file", n: ["Mouri Agency", "Văn phòng Mouri"], d: ["Put the top card of your deck into FILE.", "Đặt lá trên cùng bộ bài vào FILE."] },
-    { e: "🏛️", fx: "ev", n: ["Beika Museum", "Bảo tàng Beika"], d: ["Gain 1 evidence.", "Nhận 1 chứng cứ."] },
-    { e: "🔧", fx: "gadget", n: ["Agasa's House", "Nhà tiến sĩ Agasa"], d: ["Gadgets: your characters get +1000 AP this turn.", "Bảo bối: nhân vật của bạn +1000 AP trong lượt này."] },
-    { e: "☕", fx: "draw", n: ["Café Poirot", "Quán Poirot"], d: ["Draw 1 card.", "Rút 1 lá."] },
-    { e: "🏨", fx: "rest", n: ["Haido Hotel", "Khách sạn Haido"], d: ["Wake your partner, or draw 1 if it is awake.", "Đánh thức cộng sự, hoặc rút 1 lá nếu đã thức."] }
+    { e: "📚", fx: "peek", s: ["👁️ peek a clue", "👁️ xem lén"], n: ["Kudo Mansion", "Biệt thự Kudo"], d: ["Peek at a clue card of the rival you know least about.", "Xem lén một lá manh mối của đối thủ bạn biết ít nhất."] },
+    { e: "🏫", fx: "wake", s: ["⏰ wake 1", "⏰ đánh thức 1"], n: ["Teitan High", "Trường Teitan"], d: ["Wake your strongest sleeping character.", "Đánh thức nhân vật đang ngủ mạnh nhất."] },
+    { e: "🎡", fx: "ride", s: ["⚡ act at once", "⚡ hành động ngay"], n: ["Tropical Land", "Tropical Land"], d: ["Characters that just entered can act this turn.", "Nhân vật vừa vào sân được hành động ngay lượt này."] },
+    { e: "🗄️", fx: "file", s: ["📂 +1 FILE", "📂 +1 FILE"], n: ["Mouri Agency", "Văn phòng Mouri"], d: ["Put the top card of your deck into FILE.", "Đặt lá trên cùng bộ bài vào FILE."] },
+    { e: "🏛️", fx: "ev", s: ["🔎 +1 evidence", "🔎 +1 chứng cứ"], n: ["Beika Museum", "Bảo tàng Beika"], d: ["Gain 1 evidence.", "Nhận 1 chứng cứ."] },
+    { e: "🔧", fx: "gadget", s: ["🔧 +1000 AP", "🔧 +1000 AP"], n: ["Agasa's House", "Nhà tiến sĩ Agasa"], d: ["Gadgets: your characters get +1000 AP this turn.", "Bảo bối: nhân vật của bạn +1000 AP trong lượt này."] },
+    { e: "☕", fx: "draw", s: ["🃏 draw 1", "🃏 rút 1"], n: ["Café Poirot", "Quán Poirot"], d: ["Draw 1 card.", "Rút 1 lá."] },
+    { e: "🏨", fx: "rest", s: ["🤝 wake partner", "🤝 gọi cộng sự"], n: ["Haido Hotel", "Khách sạn Haido"], d: ["Wake your partner, or draw 1 if it is awake.", "Đánh thức cộng sự, hoặc rút 1 lá nếu đã thức."] }
   ];
   /* Pacing for four players. With the two-player numbers (2 FILE a turn, Assist at 7) a game ended in about 5 rounds,
      too soon to crack a mystery. Here 1 card goes to FILE each turn, Assist needs 10 FILE, each case needs 3 more
@@ -586,6 +586,19 @@ function seatName(pi) { return SEAT[pi][li()]; }
 function pLabel(pi) { return pi === HUMAN ? L("You", "Bạn") : "🤖 " + seatName(pi); }
 function deckName(k) { return LANG === "vi" ? DECK_VI[k] || DECKS[k].name : DECKS[k].name; }
 function cname(id) { return E.clueName(id, li()); }
+/* Each partner's face, cut from its starter deck's partner card: card picture, face centre (fraction of the card's
+   width and height) and zoom (how many avatar widths the card is wide). */
+var FACE = {
+  conan: ["CT-D01/D01001", 0.42, 0.32, 1.6], heiji: ["CT-D02/D02001", 0.47, 0.305, 1.75], kid: ["CT-D03/D03001", 0.46, 0.32, 1.7],
+  akai: ["CT-D04/D04001", 0.52, 0.285, 1.85], amuro: ["CT-D05/D05001", 0.53, 0.305, 1.8], org: ["CT-D07/D07001", 0.59, 0.295, 1.75]
+};
+function face(key, cls, col, label) {
+  var f = FACE[key], nm = label || E.SUS[key].n[li()];
+  return '<span class="cl-pawn face ' + (cls || "") + '" role="img" aria-label="' + esc(nm) + '" title="' + esc(nm) + '" style="--sc:' + (col || "#c9b48e") +
+    ";background-image:url(Card_List/" + f[0] + ".webp);--fx:" + f[1] + ";--fy:" + f[2] + ";--z:" + f[3] + '"><i class="cl-sym" aria-hidden="true">' + E.SUS[key].e + "</i></span>";
+}
+/* the picture on a clue card: a face for suspects, an emoji for tricks and places */
+function clueIcon(c) { return E.cat(c) === 0 ? '<span class="cl-ce">' + face(E.SUSPECTS[c], "clue") + "</span>" : '<span class="cl-ce">' + E.clueInfo(c).e + "</span>"; }
 
 /* ---------- setup ---------- */
 function fillSelects() {
@@ -594,6 +607,7 @@ function fillSelects() {
   sel.value = cur;
 }
 function newGame() {
+  $("clStage").classList.remove("idle"); document.body.classList.add("cl-playing");
   var mine = $("clDeck").value, rest = Object.keys(DECKS).filter(function (k) { return k !== mine; });
   for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
   var f = $("clFirst").value, first = f === "me" ? 0 : Math.floor(Math.random() * 4), lv = $("clLevel").value;
@@ -608,7 +622,7 @@ function nextTurn() {
   render();
   if (G.s.over) return finish();
   if (G.s.turn !== HUMAN) { G.busy = true; render(); setTimeout(runBot, 700); }
-  else { G.busy = false; render(); flash(L("Your turn! 🚶 Pick a glowing room to move to.", "Đến lượt bạn! 🚶 Chọn một phòng đang sáng để đi tới."), true); }
+  else { G.busy = false; render(); if (!isPhone()) flash(L("Your turn! 🚶 Pick a glowing room to move to.", "Đến lượt bạn! 🚶 Chọn một phòng đang sáng để đi tới."), true); }
 }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 async function runBot() {
@@ -651,8 +665,8 @@ function doEnd() {
 }
 
 /* ---------- modals: suggest, accuse, show a card ---------- */
-function openModal(html) { var m = $("clModal"); m.querySelector(".cl-mbox").innerHTML = html; m.hidden = false; var f = m.querySelector("button"); if (f) f.focus(); }
-function closeModal() { $("clModal").hidden = true; }
+function openModal(html) { var m = $("clModal"); sheet = null; m.classList.remove("sheet"); m.querySelector(".cl-mbox").innerHTML = html; m.hidden = false; var f = m.querySelector("button"); if (f) f.focus(); }
+function closeModal() { $("clModal").hidden = true; sheet = null; $("clModal").classList.remove("sheet"); }
 function noteMark(id) {
   var K = G.s.know[HUMAN][id];
   if (K[4] === 1) return '<span class="cl-nm file" title="' + esc(L("In the case file!", "Nằm trong hồ sơ vụ án!")) + '">⭐</span>';
@@ -689,6 +703,8 @@ function askShow(sg) {
   });
 }
 $("clModal").addEventListener("click", function (e) {
+  var nb = e.target.closest("[data-note]");
+  if (nb) { if (!nb.disabled) { toggleNote(nb.getAttribute("data-note")); renderSheet(); } return; }
   var b = e.target.closest("[data-m]");
   if (e.target === $("clModal") && !showResolve) { closeModal(); return; }
   if (!b) { var o = e.target.closest(".cl-opt"); if (o) { o.parentNode.querySelectorAll(".cl-opt").forEach(function (x) { x.classList.toggle("on", x === o); }); } return; }
@@ -712,7 +728,7 @@ $("clModal").addEventListener("click", function (e) {
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("clModal").hidden && !showResolve) closeModal(); });
 function reveal(j, card) {
-  openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal"><div class="cl-clue big c' + E.cat(card) + '"><span class="cl-ce">' + E.clueInfo(card).e + "</span><b>" + esc(E.clueInfo(card).n[li()]) + "</b><small>" + catName(card) + "</small></div></div><p>" +
+  openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal"><div class="cl-clue big c' + E.cat(card) + '">' + clueIcon(card) + "<b>" + esc(E.clueInfo(card).n[li()]) + "</b><small>" + catName(card) + "</small></div></div><p>" +
     L("So it is <b>not</b> in the case file. Your notebook below is updated.", "Vậy lá này <b>không</b> nằm trong hồ sơ vụ án. Sổ tay bên dưới đã được cập nhật.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
 }
 function catName(id) { return [L("Suspect", "Nghi phạm"), L("Trick", "Mánh khóe"), L("Place", "Địa điểm")][E.cat(id)]; }
@@ -725,7 +741,8 @@ function cardHtml(c, deckKey, extra, mini) {
   return '<div class="cl-card' + (mini ? " mini" : "") + (sleep ? " zz" : "") + '" style="--cc:' + col + '"><span class="cl-lv">' + c.lv + "</span><b>" + esc(c.n) + '</b><span class="cl-cs">' + stats + "</span>" + (kw ? '<span class="cl-kw">' + kw + "</span>" : "") + (sleep ? '<span class="cl-zz">💤</span>' : "") + (extra || "") + "</div>";
 }
 function btn(label, data, err, cls) {
-  return '<button type="button" class="cl-b ' + (cls || "") + '" data-a="' + data + '"' + (err ? ' disabled title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
+  /* an unavailable button stays tappable and says why (phones have no hover tooltips) */
+  return '<button type="button" class="cl-b ' + (cls || "") + (err ? " off" : "") + '" data-a="' + data + '"' + (err ? ' aria-disabled="true" title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
 }
 function myTurn() { return G && !G.s.over && !G.busy && G.s.turn === HUMAN; }
 function dry(name, a) { return myTurn() ? E.act(G.s, HUMAN, name, a, true) : "notturn"; }
@@ -741,7 +758,7 @@ function statLine(pi) {
 }
 function seatHead(pi) {
   var P = G.s.P[pi], on = G.s.turn === pi && !G.s.over;
-  return '<div class="cl-shead"><span class="cl-pawn" style="--sc:' + SEAT_COL[pi] + '">' + E.SUS[P.key].e + '</span><div><b>' + esc(pLabel(pi)) + "</b> · " + esc(deckName(P.key)) +
+  return '<div class="cl-shead">' + face(P.key, "big", SEAT_COL[pi], pLabel(pi)) + '<div><b>' + esc(pLabel(pi)) + "</b><span class=\"cl-dk\"> · " + esc(deckName(P.key)) + "</span>" +
     (on ? ' <span class="cl-now">' + (pi === HUMAN ? L("your turn", "lượt bạn") : L("thinking…", "đang nghĩ…")) + "</span>" : "") + '<div class="cl-stats">' + statLine(pi) + "</div></div></div>";
 }
 function renderRival(pi) {
@@ -749,7 +766,7 @@ function renderRival(pi) {
   var h = seatHead(pi);
   if (choosing && !P.out) {
     var e = dry("attack", { c: ui.attackFrom, o: pi, t: "case" });
-    h += '<div class="cl-tgt">' + btn("🎯 " + L("Take evidence", "Lấy chứng cứ") + " (🔎" + P.ev.length + ")", "atk:" + pi + ":case", e, "warn") + "</div>";
+    h += '<div class="cl-tgt">' + btn("🎯 <span class=\"cl-lg\">" + L("Take evidence", "Lấy chứng cứ") + " (🔎" + P.ev.length + ")</span><span class=\"cl-sh\">" + L("Take", "Lấy") + " 🔎" + P.ev.length + "</span>", "atk:" + pi + ":case", e, "warn") + "</div>";
   }
   h += '<div class="cl-scene">' + (P.scene.length ? P.scene.map(function (c, j) {
     var extra = "";
@@ -766,11 +783,11 @@ function renderBoard() {
   for (var cell = 0; cell < 9; cell++) {
     var hq = cell === E.HQ, R = hq ? null : E.ROOMS[E.GRID[cell]], go = can && E.adj(here).indexOf(cell) > -1;
     var pawns = "";
-    for (var pi = 0; pi < 4; pi++) if (st.pos[pi] === cell) pawns += '<span class="cl-pawn sm' + (st.turn === pi ? " turn" : "") + '" style="--sc:' + SEAT_COL[pi] + '" title="' + esc(pLabel(pi)) + '">' + E.SUS[st.P[pi].key].e + "</span>";
+    for (var pi = 0; pi < 4; pi++) if (st.pos[pi] === cell) pawns += face(st.P[pi].key, "sm" + (st.turn === pi ? " turn" : ""), SEAT_COL[pi], pLabel(pi));
     var mark = hq ? "" : noteMark(E.placeAt(cell));
-    h += '<div class="cl-room' + (hq ? " hq" : "") + (go ? " go" : "") + (cell === here ? " here" : "") + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
+    h += '<div class="cl-room' + (hq ? " hq" : "") + (go ? " go" : "") + (cell === here ? " here" : "") + '" data-room="' + cell + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
       '<div class="cl-rt"><span class="cl-re">' + (hq ? "🚓" : R.e) + "</span><b>" + (hq ? L("Police HQ", "Sở cảnh sát") : esc(R.n[li()])) + "</b>" + mark + "</div>" +
-      '<p class="cl-rd">' + (hq ? L("📣 Accuse here · 📁 the case file", "📣 Buộc tội ở đây · 📁 hồ sơ vụ án") : esc(R.d[li()])) + "</p>" +
+      '<p class="cl-rd">' + (hq ? L("📣 Accuse here · 📁 the case file", "📣 Buộc tội ở đây · 📁 hồ sơ vụ án") : esc(R.d[li()])) + "</p>" + '<p class="cl-rs">' + (hq ? L("📣 accuse", "📣 buộc tội") : esc(R.s[li()])) + "</p>" +
       (hq ? '<div class="cl-env" title="' + esc(L("Case file: 1 suspect, 1 trick, 1 place", "Hồ sơ vụ án: 1 nghi phạm, 1 mánh, 1 địa điểm")) + '">✉️ ❓❓❓</div>' : "") +
       '<div class="cl-pawns">' + pawns + "</div>" + (go ? '<span class="cl-gotag">🚶 ' + L("Move here", "Đi tới") + "</span>" : "") + "</div>";
   }
@@ -796,7 +813,7 @@ function renderMe() {
     return cardHtml(c, P.key, mine ? '<div class="cl-acts">' + btn("▶ " + L("Play", "Đánh"), "play:" + i, e, "go") + "</div>" : "");
   }).join("") : '<p class="cl-none">' + L("Empty", "Trống") + "</p>") + "</div>";
   h += '<div class="cl-lbl">🗂️ ' + L("Your clue cards (not in the case file)", "Lá manh mối của bạn (không nằm trong hồ sơ vụ án)") + '</div><div class="cl-row">' + P.clues.map(function (c) {
-    return '<div class="cl-clue c' + E.cat(c) + '"><span class="cl-ce">' + E.clueInfo(c).e + "</span><b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></div>";
+    return '<div class="cl-clue c' + E.cat(c) + '">' + clueIcon(c) + "<b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></div>";
   }).join("") + "</div>";
   var sgE = mine ? E.canSuggest(st, HUMAN) : "notturn", acE = dry("accuse", { s: 0, t: 6, p: 12 });
   h += '<div class="cl-tbar">' + btn("🗣️ " + L("Suggest", "Đưa giả thuyết") + "", "suggest", sgE, "go") + btn("📣 " + L("Accuse", "Buộc tội"), "accuse", acE, "warn") + btn("⏭️ " + L("End turn", "Kết thúc lượt"), "end", mine ? "" : "notturn", "gold") + "</div>";
@@ -813,9 +830,9 @@ function statusText() {
   if (st.pos[HUMAN] === E.HQ && !P.accused) return "📣 " + L("You're at the Police HQ: accuse when you're sure!", "Bạn đang ở Sở cảnh sát: buộc tội khi đã chắc chắn!");
   return "🃏 " + L("Play cards, deduce, take Actions, then End turn.", "Đánh bài, suy luận, Hành động, rồi Kết thúc lượt.");
 }
-function renderNotes() {
+function notesHtml() {
   var st = G.s, K = st.know[HUMAN], h = '<table class="cl-notes"><thead><tr><th>' + L("Clue", "Manh mối") + "</th>";
-  for (var pi = 0; pi < 4; pi++) h += '<th><span class="cl-pawn xs" style="--sc:' + SEAT_COL[pi] + '">' + E.SUS[st.P[pi].key].e + "</span><span class=\"cl-th\">" + esc(pi === HUMAN ? L("You", "Bạn") : seatName(pi)) + "</span></th>";
+  for (var pi = 0; pi < 4; pi++) h += '<th>' + face(st.P[pi].key, "xs", SEAT_COL[pi], pLabel(pi)) + "<span class=\"cl-th\">" + esc(pi === HUMAN ? L("You", "Bạn") : seatName(pi)) + "</span></th>";
   h += "<th>✉️</th></tr></thead><tbody>";
   for (var c = 0; c < E.NC; c++) {
     if (c === 0 || c === 6 || c === 12) h += '<tr class="cl-nsec"><td colspan="6">' + [L("🕵️ Suspects", "🕵️ Nghi phạm"), L("🎩 Tricks", "🎩 Mánh khóe"), L("📍 Places", "📍 Địa điểm")][E.cat(c)] + "</td></tr>";
@@ -828,18 +845,48 @@ function renderNotes() {
     }
     h += "<td>" + (inFile ? "⭐" : K[c][4] === -1 ? "✗" : "") + "</td></tr>";
   }
-  $("clNotes").innerHTML = h + "</tbody></table>";
+  return h + "</tbody></table>";
 }
+function renderNotes() { $("clNotes").innerHTML = notesHtml(); }
+function logRows() { return G.s.log.filter(function (x) { return x.to < 0 || x.to === HUMAN; }); }
+function logLi(x) { return '<li style="--tc:' + SEAT_COL[x.pi] + '"' + (x.to === HUMAN ? ' class="priv"' : "") + ">" + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }
 function renderLog() {
-  var box = $("clLog"), rows = G.s.log.filter(function (x) { return x.to < 0 || x.to === HUMAN; });
-  box.innerHTML = rows.slice(-120).map(function (x) { return '<li style="--tc:' + SEAT_COL[x.pi] + '"' + (x.to === HUMAN ? ' class="priv"' : "") + ">" + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("");
+  var box = $("clLog"), rows = logRows();
+  box.innerHTML = rows.slice(-120).map(logLi).join("");
   if (rows.length !== G.seen) { box.scrollTop = box.scrollHeight; G.seen = rows.length; }
 }
 function render() {
   if (!G) return;
-  [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); renderNotes(); renderLog();
+  [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); renderNotes(); renderLog(); renderDock(); renderSheet();
   $("clStatus").textContent = statusText();
-  var t = G.s.turn; $("clTurn").innerHTML = '<span class="cl-pawn xs" style="--sc:' + SEAT_COL[t] + '">' + E.SUS[G.s.P[t].key].e + "</span> " + esc(pLabel(t)) + " · " + L("Round ", "Vòng ") + G.s.round;
+  var t = G.s.turn; $("clTurn").innerHTML = face(G.s.P[t].key, "xs", SEAT_COL[t], pLabel(t)) + " " + esc(pLabel(t)) + " · " + L("Round ", "Vòng ") + G.s.round;
+}
+/* ---------- phones: a dock fixed to the bottom of the screen, and the notebook and log as sheets ---------- */
+function isPhone() { return window.matchMedia("(max-width: 600px)").matches; }
+function renderDock() {
+  var st = G.s, P = st.P[HUMAN], mine = myTurn(), msg = statusText(), h = "";
+  if (ui.attackFrom !== null) msg = "🎯 " + L("Tap a target in a rival's seat above.", "Chạm một mục tiêu ở chỗ đối thủ phía trên.");
+  else if (ui.switchFor !== null) msg = "🔁 " + L("Scene is full: tap a character to switch out.", "Hiện trường đã đầy: chạm một nhân vật để đổi ra.");
+  h += '<div class="cl-dstat">' + face(st.P[st.turn].key, "xs", SEAT_COL[st.turn], pLabel(st.turn)) + '<span class="cl-dmsg">' + esc(msg) + '</span><span class="cl-dev" title="' + L("your evidence / needed", "chứng cứ của bạn / cần") + '">🔎 ' + P.ev.length + "/" + P.lv + "</span></div>";
+  var sgE = mine ? E.canSuggest(st, HUMAN) : "notturn", acE = dry("accuse", { s: 0, t: 6, p: 12 });
+  h += '<div class="cl-dbtns">';
+  if (ui.attackFrom !== null || ui.switchFor !== null) h += btn("✖ " + L("Cancel", "Hủy"), "cancel", "", "ghost wide");
+  else h += btn("🗣️<span>" + L("Suggest", "Giả thuyết") + "</span>", "suggest", sgE, "go") + btn("📣<span>" + L("Accuse", "Buộc tội") + "</span>", "accuse", acE, "warn");
+  h += btn("📓<span>" + L("Notes", "Sổ tay") + "</span>", "sheet:notes", "", "ghost") + btn("📜<span>" + L("Log", "Nhật ký") + "</span>", "sheet:log", "", "ghost") +
+    btn("⏭️<span>" + L("End turn", "Hết lượt") + "</span>", "end", mine ? "" : "notturn", "gold") + "</div>";
+  $("clDock").innerHTML = h;
+  $("clDock").hidden = false;
+}
+var sheet = null;
+function openSheet(kind) { sheet = kind; renderSheet(true); }
+function renderSheet(first) {
+  if (!sheet || !G) return;
+  if (!first && $("clModal").hidden) { sheet = null; return; }
+  var h = '<div class="cl-shtop"><h3>' + (sheet === "notes" ? "📓 " + L("Detective notebook", "Sổ tay thám tử") : "📜 " + L("Case log", "Nhật ký vụ án")) + '</h3><button type="button" class="cl-b ghost" data-m="close">✖</button></div>';
+  if (sheet === "notes") h += '<p class="cl-mnote">✔ ' + L("holds it", "giữ lá này") + " · ✗ " + L("doesn't", "không giữ") + " · ⭐ " + L("in the case file", "trong hồ sơ vụ án") + " · " + L("tap a box for your own note", "chạm ô để tự ghi chú") + '</p><div class="cl-nwrap">' + notesHtml() + "</div>";
+  else h += '<ol class="cl-log">' + logRows().slice(-60).reverse().map(logLi).join("") + "</ol>";
+  var box = $("clModal").querySelector(".cl-mbox"), top = first ? 0 : box.scrollTop;
+  box.innerHTML = h; $("clModal").hidden = false; $("clModal").classList.add("sheet"); box.scrollTop = top;
 }
 function finish() {
   G.busy = false; render();
@@ -847,46 +894,73 @@ function finish() {
   var why = o.why === "accuse" ? L("by cracking the mystery", "nhờ giải được bí ẩn") : o.why === "solved" ? L("by solving their own case in the card game", "nhờ phá vụ án của mình trong phần chơi bài") : L("as the last detective with cards left", "vì là thám tử cuối cùng còn bài");
   box.querySelector("h3").textContent = me ? L("🏆 You win!", "🏆 Bạn thắng!") : "🕵️ " + seatName(o.w) + L(" wins", " thắng");
   box.querySelector("p").innerHTML = esc((me ? L("You won ", "Bạn thắng ") : seatName(o.w) + L(" won ", " thắng ")) + why + ".") + "<br>" + L("The case file held:", "Hồ sơ vụ án gồm:") +
-    '<span class="cl-reveal">' + cf.map(function (c) { return '<span class="cl-clue c' + E.cat(c) + '"><span class="cl-ce">' + E.clueInfo(c).e + "</span><b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></span>"; }).join("") + "</span>";
+    '<span class="cl-reveal">' + cf.map(function (c) { return '<span class="cl-clue c' + E.cat(c) + '">' + clueIcon(c) + "<b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></span>"; }).join("") + "</span>";
   box.hidden = false;
 }
 var flashT = null;
 function flash(msg, good) { var f = $("clFlash"); f.textContent = msg; f.className = "cl-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3200); }
 
 /* ---------- events ---------- */
-$("clTable").addEventListener("click", function (e) {
+function onTableClick(e) {
   var mv = e.target.closest("[data-move]");
   if (mv) { doAct("move", { cell: +mv.getAttribute("data-move") }); return; }
-  var b = e.target.closest("button[data-a]"); if (!b || b.disabled || !G) return;
+  var b = e.target.closest("button[data-a]");
+  if (!b) {
+    /* tapping a room you can't walk to tells you what it does */
+    var rm = e.target.closest("[data-room]");
+    if (rm && G) { var cell = +rm.getAttribute("data-room"), R0 = cell === E.HQ ? null : E.ROOMS[E.GRID[cell]];
+      flash(R0 ? R0.e + " " + R0.n[li()] + ": " + R0.d[li()] : "🚓 " + L("Police HQ: the only place to accuse. It is not part of the mystery.", "Sở cảnh sát: nơi duy nhất được buộc tội. Không nằm trong bí ẩn."), true); }
+    return;
+  }
+  if (b.getAttribute("aria-disabled") === "true") { if (b.title && !(G && G.busy)) flash(b.title); return; }
+  if (!G) return;
   var a = b.getAttribute("data-a").split(":"), k = a[0];
   if (k === "cancel") { ui = { attackFrom: null, switchFor: null }; render(); }
   else if (k === "ded") doAct("deduce", { c: a[1] === "pt" ? "pt" : +a[1] });
   else if (k === "assist") doAct("assist", {});
   else if (k === "solve") doAct("solve", {});
-  else if (k === "atkfrom") { ui = { attackFrom: +a[1], switchFor: null }; render(); }
+  else if (k === "atkfrom") { ui = { attackFrom: +a[1], switchFor: null }; render(); if (isPhone()) $("clTable").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else if (k === "sheet") openSheet(a[1]);
   else if (k === "atk") doAct("attack", { c: ui.attackFrom, o: +a[1], t: a[2] === "case" ? "case" : +a[2] });
   else if (k === "play") {
     var P = G.s.P[HUMAN], c = P.hand[+a[1]];
-    if (c && c.t === "c" && P.scene.length >= 5) { ui = { attackFrom: null, switchFor: +a[1] }; render(); }
+    if (c && c.t === "c" && P.scene.length >= 5) { ui = { attackFrom: null, switchFor: +a[1] }; render(); if (isPhone()) $("clS").scrollIntoView({ behavior: "smooth", block: "start" }); }
     else doAct("play", { h: +a[1] });
   }
   else if (k === "sw") doAct("play", { h: ui.switchFor, sw: +a[1] });
   else if (k === "suggest") openSuggest();
   else if (k === "accuse") openAccuse();
   else if (k === "end") doEnd();
-});
+}
+$("clTable").addEventListener("click", onTableClick);
+$("clDock").addEventListener("click", onTableClick);
 $("clTable").addEventListener("keydown", function (e) {
   var mv = e.target.closest && e.target.closest("[data-move]");
   if (mv && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); doAct("move", { cell: +mv.getAttribute("data-move") }); }
 });
+function toggleNote(k) { var cyc = ["", "?", "✗", "✔"], cur = cyc.indexOf(notes[k] || ""); notes[k] = cyc[(cur + 1) % cyc.length]; renderNotes(); }
 $("clNotes").addEventListener("click", function (e) {
   var b = e.target.closest("[data-note]"); if (!b || b.disabled) return;
-  var k = b.getAttribute("data-note"), cyc = ["", "?", "✗", "✔"], cur = cyc.indexOf(notes[k] || "");
-  notes[k] = cyc[(cur + 1) % cyc.length]; renderNotes();
+  toggleNote(b.getAttribute("data-note"));
 });
-$("clNew").addEventListener("click", function () { G = null; newGame(); });
+function startPlay() { G = null; newGame(); if (isPhone()) $("clStage").scrollIntoView({ behavior: "smooth", block: "start" }); }
+$("clNew").addEventListener("click", startPlay);
+$("clPlay").addEventListener("click", startPlay);
+/* the start screen: tap a face to pick your detective; the game begins only when you press Play */
+function renderPicks() {
+  var cur = $("clDeck").value;
+  $("clPicks").innerHTML = Object.keys(DECKS).map(function (k) {
+    return '<button type="button" class="cl-pick1' + (k === cur ? " on" : "") + '" role="radio" aria-checked="' + (k === cur) + '" data-pick="' + k + '">' + face(k, "pick", k === cur ? "#3ee089" : "#c9b48e") +
+      "<b>" + esc(E.SUS[k].n[li()]) + "</b><small>" + esc(deckName(k)) + "</small></button>";
+  }).join("");
+}
+$("clPicks").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-pick]"); if (!b) return;
+  $("clDeck").value = b.getAttribute("data-pick"); renderPicks();
+});
+$("clDeck").addEventListener("change", renderPicks);
 $("clAgain").addEventListener("click", function () { G = null; newGame(); });
-document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillSelects(); if (G) render(); });
+document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillSelects(); renderPicks(); if (G) render(); });
 fillSelects();
-newGame();
+renderPicks();
 })();
