@@ -41,7 +41,7 @@ var E = (function () {
   /* Pacing for four players. With the two-player numbers (2 FILE a turn, Assist at 7) a game ended in about 5 rounds,
      too soon to crack a mystery. Here 1 card goes to FILE each turn, Assist needs 10 FILE, each case needs 3 more
      evidence, you suggest at most once a turn, and questioning is private (only the asker hears who answered).
-     In 4-bot test games this gives about 8 rounds, with the mystery and the card game each deciding about half.
+     In 4-bot test games with the learned Normal bots this gives about 7 rounds; about a quarter end with an accusation (42% with the old fixed-rule bots).
      solFile: FILE cards needed to Assist into the solution phase · evPlus: extra evidence each case needs ·
      maxSug: suggestions a turn · filePer: cards to FILE in each Auto phase · peek: Kudo Mansion peeks (else draws) ·
      roomLead: entering a room gives a lead · anyPlace: a suggestion may name any place, not only the room you stand in · cons: Normal bots reason about who showed whom · secret: private questioning */
@@ -422,6 +422,10 @@ var E = (function () {
   }
   /* a bot picks which card to show: one it showed that player before, else a random one */
   function botShow(st, j, sg) {
+    if (sg.matches.length > 1 && rlOn(st, j)) return sg.matches[rlPick(st, j, sg.matches.map(function (c) {
+      var others = 0; for (var q = 0; q < 4; q++) if (q !== sg.pi && (st.P[j].shown[q] || []).indexOf(c) > -1) others++;
+      return rlMove("show", [b01((st.P[j].shown[sg.pi] || []).indexOf(c) > -1), others / 3, b01(cat(c) === 0), b01(cat(c) === 1), b01(cat(c) === 2)]);
+    }))];
     var prev = (st.P[j].shown[sg.pi] || []).filter(function (c) { return sg.matches.indexOf(c) > -1; });
     return prev.length ? prev[0] : sg.matches[rnd(sg.matches.length)];
   }
@@ -429,19 +433,139 @@ var E = (function () {
   /* ============================== BOTS ============================== */
   function cardScore(c) { return c.t === "e" ? (c.ef === "snipe" ? 5 : 3) : c.lp * 2.2 + c.ap / 2000 + (c.sw ? 1.2 : 0) + (c.as ? 0.6 : 0) + c.lv * 0.05; }
   function ACT(st, pi, name, a) { return !act(st, pi, name, a); }
+  /* levels: "easy" / "normal" play from what they learned by self-play; "old-easy" / "old-normal" are the earlier fixed
+     rules, kept to measure against and as the fallback when assets/bot-weights.js is missing */
+  function lvl(st, pi) { return String(st.P[pi].level).replace(/^old-/, ""); }
+
+  /* ---- the learned bots: a small network (assets/bot-brain.js) scores every choice from what that seat knows: the table,
+     its own hand and clue cards, and its own notebook. It is never given a rival's hand, clue cards or notebook, the case
+     file, or any deck's order. Trained by four-seat self-play with tools/train-bots.js.
+     t: how freely a level strays from its favourite choice; worse-looking choices stay rarer at every level. ---- */
+  var NODE = typeof module !== "undefined" && module.exports;
+  var BR = NODE ? require("./bot-brain.js") : typeof ConanBrain !== "undefined" ? ConanBrain : null;
+  var WEIGHTS = NODE ? require("./bot-weights.js") : typeof CONAN_WEIGHTS !== "undefined" ? CONAN_WEIGHTS : null;
+  var RLV = { easy: { t: 5 }, normal: { t: 2 } }, HOOK = null;
+  var KIND = ["walk", "stay", "play", "event", "ded", "pt", "case", "char", "assist", "endcards", "name", "accuse", "wait", "show"];
+  var FX = ["rest", "ev", "ride", "file", "gadget"], RL_S = 85, RL_X = 12, RL_A = KIND.length + RL_X + 9 + 4;
+  var NET = BR ? BR.load(WEIGHTS, "cluedo", RL_S, RL_A) : null;
+  function b01(x) { return x ? 1 : 0; }
+  function rlOn(st, pi) { return (NET || HOOK) && !!RLV[st.P[pi].level]; }
+  /* answers still possible in each part of the mystery, from this seat's notebook */
+  function open3(st, pi) {
+    return [[0, 6], [6, 12], [12, 20]].map(function (g) { var r = []; for (var x = g[0]; x < g[1]; x++) { var k = st.know[pi][x][4]; if (k === 1) return [x]; if (k === 0) r.push(x); } return r; });
+  }
+  function rlState(st, pi) {
+    var v = [], Me = st.P[pi], op = open3(st, pi), ch = 0, ci = 0, hi = 0, best = 0;
+    for (var k = 0; k < 4; k++) {
+      var P = st.P[(pi + k) % 4], gap = P.lv - P.ev.length, up = 0, down = 0, lp = 0, top = 0, fc = fileCount(P);
+      P.scene.forEach(function (c) { lp += c.lp; if (c.st === "active") { up++; top = Math.max(top, apOf(P, c)); } else down++; });
+      v.push(P.ev.length / 10, gap / 10, b01(gap <= 0), b01(gap <= 3), fc / 10, b01(fc >= RULES.solFile - 1), b01(P.ph === "solution"), b01(P.pt === "active"), P.hand.length / 7, P.deck.length / 30,
+        up / 5, down / 5, lp / 5, top / 8000, b01(P.accused), b01(P.out));
+    }
+    var fc0 = fileCount(Me);
+    Me.hand.forEach(function (c) { if (c.t === "c") ch++; if (c.ci) ci++; if (c.lv > fc0) hi++; else best = Math.max(best, cardScore(c)); });
+    v.push(op[0].length / 6, op[1].length / 6, op[2].length / 8, b01(op[0].length === 1), b01(op[1].length === 1), b01(op[2].length === 1), 1 / (op[0].length * op[1].length * op[2].length),
+      b01(st.pos[pi] === HQ), dist(st.pos[pi], HQ) / 2, b01(Me.moved), b01(Me.leads > 0), b01(Me.sug >= RULES.maxSug), b01(Me.uh), b01(Me.buff), Math.min(st.round, 20) / 10,
+      ch / 5, ci / 4, hi / 5, best / 6, maxCut(Me) / 3000, b01(st.turn === pi));
+    if (v.length !== RL_S) throw new Error("cluedo state size " + v.length);
+    return Float32Array.from(v);
+  }
+  function rlMove(kind, x, c, t) {
+    var v = new Float32Array(RL_A), at = KIND.length, i;
+    v[KIND.indexOf(kind)] = 1;
+    if (x) for (i = 0; i < x.length; i++) v[at + i] = x[i];
+    at += RL_X; if (c) [c.lv / 8, (c.ap || 0) / 8000, (c.lp || 0) / 2, b01(c.sw), b01(c.as), (c.ci || 0) / 3000, b01(c.t === "e"), b01(c.ef === "snipe"), cardScore(c) / 6].forEach(function (y, j) { v[at + j] = y; });
+    at += 9; if (t) [t.lv / 8, t.ap / 8000, t.lp / 2, cardScore(t) / 6].forEach(function (y, j) { v[at + j] = y; });
+    return v;
+  }
+  function rlPick(st, pi, f) {
+    if (f.length < 2) return 0;
+    var s = rlState(st, pi); return HOOK ? HOOK(pi, s, f) : BR.choose(NET, s, f, RLV[st.P[pi].level].t);
+  }
+  function rlWalk(st, pi) {
+    var P = st.P[pi], opts = adj(st.pos[pi]), f = opts.map(function (c) {
+      var R = c === HQ ? null : ROOMS[GRID[c]], k = R ? st.know[pi][placeAt(c)][4] : -1;
+      return rlMove("walk", FX.map(function (x) { return b01(R && R.fx === x); }).concat([b01(c === HQ), b01(k === 0), b01(k === 1), dist(c, HQ) / 2,
+        b01(R && R.fx === "rest" && P.pt === "sleep"), b01(R && R.fx === "gadget" && P.scene.some(function (x) { return canAct(P, x); })), b01(R && R.fx === "file" && fileCount(P) < RULES.solFile)]));
+    });
+    f.push(rlMove("stay")); var i = rlPick(st, pi, f);
+    if (i < opts.length) ACT(st, pi, "move", { cell: opts[i] });
+  }
+  function rlCards(st, pi) {
+    for (var n = 0; n < 40 && !st.over; n++) {
+      ACT(st, pi, "solve", {}); if (st.over) return;
+      var ms = rlMoves(st, pi), m = ms[rlPick(st, pi, ms.map(function (x) { return x.f; }))];
+      if (!m.name || !ACT(st, pi, m.name, m.a)) break;
+    }
+    /* an awake partner deduces at the end: it costs nothing, since it wakes up again next turn */
+    if (!st.over) ACT(st, pi, "deduce", { c: "pt" });
+  }
+  function rlMoves(st, pi) {
+    var P = st.P[pi], out = [], seen = {};
+    function add(name, a, f) { out.push({ name: name, a: a, f: f }); }
+    P.hand.forEach(function (c, i) {
+      if (P.uh || seen[c.k] || c.lv > fileCount(P)) return;
+      var a = { h: i }, full = c.t === "c" && P.scene.length >= 5, w = 0, tg = null;
+      if (full) { P.scene.forEach(function (x, j) { if (cardScore(x) < cardScore(P.scene[w])) w = j; }); a.sw = w; }
+      if (c.ef === "snipe") { tg = snipeTarget(st, pi); if (!tg) return; }
+      seen[c.k] = 1;
+      add("play", a, rlMove(c.t === "e" ? "event" : "play", [b01(full), full ? (cardScore(c) - cardScore(P.scene[w])) / 4 : 0], c, tg && tg.c));
+    });
+    P.scene.forEach(function (c, i) {
+      if (c.lp > 0 && canDeduce(P, c)) add("deduce", { c: i }, rlMove("ded", [b01(P.ph === "solution" && P.pt === "active" && P.ev.length + c.lp >= P.lv)], c));
+      if (!canAct(P, c)) return;
+      var ap = apOf(P, c);
+      for (var o = 0; o < 4; o++) {
+        var O = st.P[o]; if (o === pi || O.out) continue;
+        var gs = O.scene.filter(function (x) { return x.st === "active"; }), mg = gs.reduce(function (m, x) { return Math.max(m, apOf(O, x)); }, 0), gap = O.lv - O.ev.length;
+        var cmp = function (t) { return [t ? (ap - t.ap) / 3000 : 0, b01(t && ap >= t.ap), gs.length / 4, gs.length ? (ap - mg) / 3000 : 0, b01(!gs.length), b01(gs.length && mg > ap), gap / 10, b01(gap <= 0), b01(O.ph === "solution"), b01(!P.accused && P.leads < 1 && P.sug < RULES.maxSug), O.hand.length / 7]; };
+        if (O.ev.length) add("attack", { c: i, o: o, t: "case" }, rlMove("case", cmp(null), c));
+        O.scene.forEach(function (x, j) { if (x.st !== "active") add("attack", { c: i, o: o, t: j }, rlMove("char", cmp(x), c, x)); });
+      }
+    });
+    if (P.pt === "active") {
+      add("deduce", { c: "pt" }, rlMove("pt", [b01(P.ph === "solution")]));
+      if (P.ph === "case" && fileCount(P) + 1 >= RULES.solFile) add("assist", {}, rlMove("assist"));
+    }
+    add(null, null, rlMove("endcards"));
+    return out;
+  }
+  /* names one suspect, one trick and one place, one after the other */
+  function rlName(st, pi) {
+    var K = st.know[pi], here = placeAt(st.pos[pi]), r = [[0, 6], [6, 12], [12, 20]].map(function (g, n) {
+      var ids = [], op = open3(st, pi)[n].length; for (var x = g[0]; x < g[1]; x++) ids.push(x);
+      /* Normal doesn't waste a question on something it has already ruled out */
+      if (op > 1 && st.P[pi].level !== "easy") ids = open3(st, pi)[n];
+      if (n === 2 && !RULES.anyPlace) return here;
+      return ids[rlPick(st, pi, ids.map(function (x) {
+        var maybe = 0, held = 0; for (var h = 0; h < 4; h++) if (h !== pi) { if (K[x][h] === 0) maybe++; if (K[x][h] === 1) held = 1; }
+        return rlMove("name", [b01(K[x][4] === 0), b01(K[x][4] === 1), b01(K[x][pi] === 1), held, maybe / 3, b01(x === here), op / 8, b01(op === 1), b01(n === 0), b01(n === 1), b01(n === 2)]);
+      }))];
+    });
+    return { s: r[0], t: r[1], p: r[2] };
+  }
+  /* at the HQ: accuse when sure; with 4 or fewer answers left it may also take a chance, as people do */
+  function rlAccuse(st, pi) {
+    if (st.over || st.pos[pi] !== HQ || st.P[pi].accused) return;
+    var op = open3(st, pi), p = 1 / (op[0].length * op[1].length * op[2].length);
+    if (p < 0.25) return;
+    if (p < 1 && !rlPick(st, pi, [rlMove("wait", [p]), rlMove("accuse", [p, b01(p >= 0.5)])])) return;
+    ACT(st, pi, "accuse", { s: op[0][rnd(op[0].length)], t: op[1][rnd(op[1].length)], p: op[2][rnd(op[2].length)] });
+  }
 
   /* where to walk: to the HQ when the bot knows the answer, else to a room whose place it has not ruled out */
   function botMove(st, pi) {
     var P = st.P[pi], here = st.pos[pi], opts = adj(here);
     if (P.moved) return;
     var sol = !P.accused && solution(st, pi);
+    if (!sol && rlOn(st, pi)) return rlWalk(st, pi); /* once it knows the answer, every bot heads for the HQ */
     if (sol) {
       if (here === HQ) return;
       var to = opts.filter(function (c) { return dist(c, HQ) < dist(here, HQ); });
       ACT(st, pi, "move", { cell: to[rnd(to.length)] }); return;
     }
     var rooms = opts.filter(function (c) { return c !== HQ; });
-    if (P.level === "easy") { ACT(st, pi, "move", { cell: rooms[rnd(rooms.length)] }); return; }
+    if (lvl(st, pi) === "easy") { ACT(st, pi, "move", { cell: rooms[rnd(rooms.length)] }); return; }
     var sc = rooms.map(function (c) {
       var s = fileStatus(st, pi, placeAt(c)) === 0 ? 3 : fileStatus(st, pi, placeAt(c)) === 1 ? 1.5 : 0;
       var fx = ROOMS[GRID[c]].fx;
@@ -456,10 +580,11 @@ var E = (function () {
   }
   /* which suspect and trick to name */
   function botPick(st, pi) {
+    if (rlOn(st, pi)) return rlName(st, pi);
     var P = st.P[pi], K = st.know[pi];
     function pickIn(lo, hi) {
       var ids = []; for (var x = lo; x < hi; x++) ids.push(x);
-      if (P.level === "easy") return ids[rnd(ids.length)];
+      if (lvl(st, pi) === "easy") return ids[rnd(ids.length)];
       var unk = ids.filter(function (x) { return K[x][4] === 0; });
       if (unk.length) return unk[rnd(unk.length)];
       var own = ids.filter(function (x) { return P.clues.indexOf(x) > -1; });
@@ -468,18 +593,20 @@ var E = (function () {
     }
     /* the place: the room it stands in while that place is still open, else any place it has not ruled out */
     var here = placeAt(st.pos[pi]), p;
-    if (!RULES.anyPlace || (here >= 0 && (P.level === "easy" ? Math.random() < 0.7 : K[here][4] === 0))) p = here;
+    if (!RULES.anyPlace || (here >= 0 && (lvl(st, pi) === "easy" ? Math.random() < 0.7 : K[here][4] === 0))) p = here;
     if (p === undefined || p < 0) p = pickIn(12, 20);
     return { s: pickIn(0, 6), t: pickIn(6, 12), p: p };
   }
   function botAccuse(st, pi) {
+    if (rlOn(st, pi)) return rlAccuse(st, pi);
     var sol = solution(st, pi);
     if (sol && st.pos[pi] === HQ && !st.P[pi].accused) ACT(st, pi, "accuse", { s: sol[0], t: sol[1], p: sol[2] });
   }
   /* threat: how close an opponent is to winning the card game */
   function threat(st, o) { var O = st.P[o]; return O.ev.length - O.lv + (O.ph === "solution" ? 2 : 0); }
   function botCards(st, pi) {
-    var easy = st.P[pi].level === "easy";
+    if (rlOn(st, pi)) return rlCards(st, pi);
+    var easy = lvl(st, pi) === "easy";
     function me() { return st.P[pi]; }
     ACT(st, pi, "solve", {}); if (st.over) return;
     (function bestPlay() {
@@ -534,7 +661,7 @@ var E = (function () {
   function botTurn(st, pi, chooser) {
     var sol = solution(st, pi);
     botMove(st, pi);
-    if (sol) { botAccuse(st, pi); if (st.over) return; }
+    if (sol || rlOn(st, pi)) { botAccuse(st, pi); if (st.over) return; }
     botCards(st, pi); if (st.over) return;
     while (!canSuggest(st, pi)) {
       var pk = botPick(st, pi), sg = startSuggest(st, pi, pk.s, pk.t, pk.p);
@@ -549,7 +676,8 @@ var E = (function () {
     cat: cat, clueInfo: clueInfo, clueName: clueName, placeAt: placeAt, adj: adj,
     newGame: newGame, act: act, endTurn: endTurn, canSuggest: canSuggest, startSuggest: startSuggest, finishSuggest: finishSuggest,
     botShow: botShow, botMove: botMove, botPick: botPick, botAccuse: botAccuse, botCards: botCards, botTurn: botTurn,
-    solution: solution, deduce: deduce, fileCount: fileCount, canAct: canAct, canDeduce: canDeduce, apOf: apOf, snipeTarget: snipeTarget
+    solution: solution, open3: open3, deduce: deduce, fileCount: fileCount, canAct: canAct, canDeduce: canDeduce, apOf: apOf, snipeTarget: snipeTarget,
+    rl: { S: RL_S, A: RL_A, levels: RLV, on: rlOn, ready: function () { return !!NET; }, hook: function (f) { HOOK = f; }, setNet: function (n) { NET = n; }, state: rlState, moves: rlMoves }
   };
 })();
 
@@ -639,7 +767,7 @@ async function runBot() {
   function alive() { return G === me && !st.over; }
   var sol = E.solution(st, pi);
   E.botMove(st, pi); render(); await sleep(650); if (G !== me) return;
-  if (sol) { E.botAccuse(st, pi); render(); if (st.over) return finish(); }
+  if (sol || E.rl.on(st, pi)) { E.botAccuse(st, pi); render(); if (st.over) return finish(); }
   E.botCards(st, pi); render(); await sleep(650); if (!alive()) return st.over && G === me ? finish() : void 0;
   while (!E.canSuggest(st, pi)) {
     var pk = E.botPick(st, pi), sg = E.startSuggest(st, pi, pk.s, pk.t, pk.p); render(); await sleep(700); if (G !== me) return;

@@ -64,13 +64,13 @@ Steps 1–6 show a progress bar; tap a dot to jump. The **EN / VI** buttons swit
 
 | Level | Plays |
 |---|---|
-| Novice | At random, often misses chances. |
-| Sleuth (default) | Strongest cards, mostly gathers evidence. |
-| Master Sleuth | Attacks your evidence and sleeping characters, guards carefully. |
-| Detective vs Sleuth | Looks ahead: plays each option out many times and picks the best. |
-| Supreme Detective | The final challenge. |
+| Novice | Overlooks good moves and misjudges others. |
+| Sleuth (default) | Knows the basics, still makes mistakes. |
+| Master Sleuth | Attacks when your guards are down, saves Cut-ins for when they matter. |
+| Detective vs Sleuth | A seasoned player; rarely slips. |
+| Supreme Detective | The final challenge: also imagines its best moves a few turns ahead, reshuffling what it can't see. |
 
-Bots never look at your hand or the decks; the look-ahead bot reshuffles what it can't see before each imagined game.
+**How the bots learned:** each game (practice, Multiverse, Cluedo) has a small neural network trained by self-play (reinforcement learning). It scores every legal move from what a player at the table can see, never your hand, face-down cards or deck order. Lower levels use the same network but stray more from its favourite move, so they slip up the way people do instead of playing at random; bots also pause longer over close decisions. No human games were used for training, so "human-like" is a design goal, not a measured result. Some small choices still follow fixed rules: the opening redraw, discards, and targets of card abilities. The daily case keeps a fixed-rule defender, because each board is checked to be solvable against it.
 
 **Own decks:** `assets/card-effects.js` reads each card's Japanese text; an ability runs only if every part is understood, otherwise the card is marked ⚠️. Rare wording is handled in `assets/card-scripts.js` (rewritten text, or a small script in `practice.js`). MR cards follow the Official Rule Manual (page 26).
 
@@ -84,7 +84,7 @@ Both use the core rules and the six starter decks (`assets/multiverse-decks.js`,
   - Each turn, move one room (each has an effect, shared with the room opposite so no seat is favoured) and, once a turn, make a private suggestion naming a suspect, a trick and any place (your room is picked by default); the first player holding a named card shows you one. Taking a rival's evidence also gives a lead.
   - Accuse at the Police HQ. A wrong accusation doesn't knock you out; you just can't suggest or accuse again.
   - Win by a correct accusation, by solving your case, or by being the last with cards left. A 📓 notebook tracks what you've seen.
-  - To give the mystery time, 1 card goes to FILE a turn, Assist needs 10 FILE and cases need 3 more evidence; games last about 8 rounds. Tune it with `RULES` in `assets/cluedo.js`.
+  - To give the mystery time, 1 card goes to FILE a turn, Assist needs 10 FILE and cases need 3 more evidence; games last about 7 rounds, and between Normal bots about a quarter end with an accusation. Tune it with `RULES` in `assets/cluedo.js`.
 
 ## 🎴 Starter Decks
 
@@ -107,20 +107,21 @@ practice.js            Practice game, bots, puzzles, deck test
 assets/                Shared CSS and scripts (site.js: language, glossary, helpers),
                        card data and translations, card reader, variants, lessons
 tests/                 Automated checks (Node.js)
-tools/                 Card list updater and ability diagnostics
+tools/                 Card list updater, ability diagnostics, bot training
 sw.js, manifest.webmanifest   Offline support and install
 Card_List/             Starter deck card images
 ```
 
 - **Text:** page text is in each `.html`; Vietnamese sits in `data-vi` attributes (older text is matched in `assets/site.js`). The top bar and footer repeat on every page.
 - **New page or script:** add it to `CORE` in `sw.js` and change `VERSION`.
-- **Tests** (Node.js 18+, about 3 minutes; `--full` for longer runs):
+- **Tests** (Node.js 18+, several minutes; `--full` for longer runs):
 
   ```bash
   node tests/run.js
   ```
 
-  They cover ability coverage (`tests/baseline.json`), card effects, rare scripted rules, random own-deck games, bot level ordering, puzzles, MR rules, daily case and two-player mode, Rule Manual Ver.2.7 changes, and both variants. GitHub Actions runs them on every push and publishes `main` to GitHub Pages when they pass.
+  They cover ability coverage (`tests/baseline.json`), card effects, rare scripted rules, random own-deck games, bot level ordering, puzzles, MR rules, daily case and two-player mode, the learned bots (no peeking, strength, mistakes), Rule Manual Ver.2.7 changes, and both variants. GitHub Actions runs them on every push and publishes `main` to GitHub Pages when they pass.
+- **Bot training:** `node tools/train-bots.js practice` (or `multiverse`, `cluedo`; `--minutes 20`) learns from scratch and saves to `assets/bot-weights.js`. Retrain after changing rules or what the bots look at (`rlState` / `rlMove`). The network is in `assets/bot-brain.js`; without weights, bots fall back to the older fixed rules, also available as levels `old-easy` to `old-supreme` for comparison.
 - **Card list update:** `node tools/update-cards.js --dry-run` reports new cards, missing translations and unsupported abilities; run without `--dry-run` to save (the old file goes to `old/`). `node tools/why-unsupported.js` explains what the card reader doesn't understand yet; `node tests/coverage.js --save` raises the baseline.
 
 ## ⚠️ Scope and Limitations

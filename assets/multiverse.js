@@ -285,7 +285,12 @@ var E = (function () {
 
   /* ---- the bot: plays one table it must play ---- */
   function cardScore(c) { return c.t === "e" ? (c.ef === "snipe" ? 5 : 3) : c.lp * 2.2 + c.ap / 2000 + (c.sw ? 1.2 : 0) + (c.as ? 0.6 : 0) + c.lv * 0.05; }
+  /* level: "easy" / "normal" play from what they learned by self-play (below); "old-easy" / "old-normal" are the earlier
+     fixed rules, kept to measure against and as the fallback when assets/bot-weights.js is missing. */
   function botBoard(st, l, level, allowBranch) {
+    /* with this many timelines open, learned bots stop splitting off more, so a turn stays short enough to follow */
+    if ((NET || HOOK) && RLV[level]) return rlBoard(st, l, level, allowBranch && st.maxL - st.minL < 5);
+    level = level.replace(/^old-/, "");
     var steps = [], easy = level === "easy", pi = who(st, endPly(st.tl[l]));
     function run(name, a) { var r = act(st, l, name, a); if (!r.err) { st = r.st; steps.push({ k: "act", name: name, a: a }); } return !r.err; }
     function B() { var t = st.tl[l]; return t.boards[t.boards.length - 1].s; }
@@ -344,10 +349,111 @@ var E = (function () {
   }
   function E_hasTargets(st, l, j) { return travelTargets(st, l, j).length > 0; }
 
+  /* ---- the learned bots: a small network (assets/bot-brain.js) scores every move from what the player can see. It is
+     never given the other player's hand or any deck's order. Trained by self-play with tools/train-bots.js.
+     t: how freely a level strays from its favourite move; worse-looking moves stay rarer at every level. ---- */
+  var NODE = typeof module !== "undefined" && module.exports;
+  var BR = NODE ? require("./bot-brain.js") : typeof ConanBrain !== "undefined" ? ConanBrain : null;
+  var WEIGHTS = NODE ? require("./bot-weights.js") : typeof CONAN_WEIGHTS !== "undefined" ? CONAN_WEIGHTS : null;
+  var RLV = { easy: { t: 4 }, normal: { t: 2 } }, HOOK = null;
+  var KIND = ["play", "event", "hint", "skip", "ded", "pt", "case", "char", "assist", "travel", "branch", "end"];
+  var RL_S = 58, RL_A = KIND.length + 10 + 5 + 8 + 10;
+  var NET = BR ? BR.load(WEIGHTS, "multiverse", RL_S, RL_A) : null;
+  function b01(x) { return x ? 1 : 0; }
+  function sideNums(P, v) {
+    var gap = P.lv - P.ev.length, up = 0, down = 0, lp = 0, lpUp = 0, top = 0, topUp = 0, fc = fileCount(P);
+    P.scene.forEach(function (c) { lp += c.lp; top = Math.max(top, c.ap); if (c.st === "active") { up++; topUp = Math.max(topUp, c.ap); if (canDeduce(c)) lpUp += c.lp; } else down++; });
+    v.push(P.ev.length / 7, gap / 7, b01(gap <= 0), b01(gap <= 2), b01(gap <= 4), fc / 10, b01(fc >= 6), b01(fc >= 7), b01(P.ph === "solution"),
+      b01(P.pt === "active"), b01(P.pt === "file"), P.hand.length / 7, P.deck.length / 30, b01(P.deck.length < 5), b01(!P.rem.length), up / 5, down / 5, lp / 5, lpUp / 5, top / 8000, topUp / 8000,
+      b01((P.ph === "solution" || fc + 2 >= 7) && gap - lp <= 0));
+  }
+  function rlState(st, l, pi, allowBranch) {
+    var t = st.tl[l], b = t.boards[t.boards.length - 1].s, P = b.P[pi], v = [], ch = 0, ci = 0, hi = 0, best = 0;
+    sideNums(P, v); sideNums(b.P[1 - pi], v);
+    P.hand.forEach(function (c) { if (c.t === "c") ch++; if (c.ci) ci++; if (c.lv > fileCount(P)) hi++; else best = Math.max(best, cardScore(c)); });
+    /* the other live tables: how close either side is to solving there */
+    var mine = 9, theirs = 9, n = 0;
+    for (var k = st.minL; k <= st.maxL; k++) { n++; if (k === l) continue; var q = st.tl[k], z = q.boards[q.boards.length - 1].s; mine = Math.min(mine, z.P[pi].lv - z.P[pi].ev.length); theirs = Math.min(theirs, z.P[1 - pi].lv - z.P[1 - pi].ev.length); }
+    v.push(ch / 5, ci / 4, hi / 5, best / 6, maxCut(P) / 3000, b01(P.uh), b01(P.ui), b01(P.hint), Math.min(endPly(t), 30) / 20, Math.min(n, 8) / 8, mine / 9, theirs / 9, b01(allowBranch), b01(isActive(st, l)));
+    if (v.length !== RL_S) throw new Error("multiverse state size " + v.length);
+    return Float32Array.from(v);
+  }
+  function rlMove(kind, c, t, cmp, dest) {
+    var v = new Float32Array(RL_A), at = KIND.length, i;
+    v[KIND.indexOf(kind)] = 1;
+    if (c) [c.lv / 8, (c.ap || 0) / 8000, (c.lp || 0) / 2, b01(c.sw), b01(c.as), (c.ci || 0) / 3000, b01(c.t === "e"), b01(c.ef === "snipe"), b01(c.fr), cardScore(c) / 6].forEach(function (y, j) { v[at + j] = y; });
+    at += 10; if (t) [t.lv / 8, t.ap / 8000, t.lp / 2, b01(t.sw), cardScore(t) / 6].forEach(function (y, j) { v[at + j] = y; });
+    at += 5; if (cmp) for (i = 0; i < cmp.length; i++) v[at + i] = cmp[i];
+    at += 8; if (dest) for (i = 0; i < dest.length; i++) v[at + i] = dest[i];
+    return v;
+  }
+  /* every move on this table, as {name, a, f: its numbers} */
+  function rlMoves(st, l, pi, allowBranch) {
+    var t = st.tl[l], b = t.boards[t.boards.length - 1].s, P = b.P[pi], o = b.P[1 - pi], out = [], seen = {};
+    function ok(name, a) { return !A[name](b, pi, a, true); }
+    function add(name, a, f) { out.push({ name: name, a: a, f: f }); }
+    P.hand.forEach(function (c, i) {
+      var a = { h: i }, full = c.t === "c" && P.scene.length >= 5, w = 0;
+      if (seen[c.k]) return;
+      if (full) { P.scene.forEach(function (x, j) { if (cardScore(x) < cardScore(P.scene[w])) w = j; }); a.sw = w; }
+      if (c.ef === "snipe" && !o.scene.some(function (x) { return x.ap <= 6000; })) return;
+      if (!ok("play", a)) return;
+      seen[c.k] = 1;
+      var best = 0; if (c.ef === "snipe") o.scene.forEach(function (x) { if (x.ap <= 6000) best = Math.max(best, cardScore(x)); });
+      add("play", a, rlMove(c.t === "e" ? "event" : "play", c, null, [0, 0, 0, 0, 0, b01(full), full ? (cardScore(c) - cardScore(P.scene[w])) / 4 : 0, best / 6]));
+    });
+    if (P.hint) { add("skip", {}, rlMove("skip")); return out; }
+    if (P.file.length >= 2 && ok("hint", {})) add("hint", {}, rlMove("hint")); /* FILE cards are face down: it does not know what it will get */
+    var gs = o.scene.filter(function (x) { return x.st === "active"; }), mg = gs.reduce(function (m, x) { return Math.max(m, x.ap); }, 0);
+    function cmp(c, tg) { return [tg ? (c.ap - tg.ap) / 3000 : 0, b01(tg && c.ap >= tg.ap), gs.length / 4, gs.filter(function (g) { return g.ap > c.ap; }).length / 3, gs.length ? (c.ap - mg) / 3000 : 0, b01(!gs.length), b01(o.ev.length >= o.lv), 0]; }
+    P.scene.forEach(function (c, i) {
+      if (c.lp > 0 && canDeduce(c)) add("deduce", { c: i }, rlMove("ded", c, null, [0, 0, 0, 0, 0, 0, 0, b01(P.ph === "solution" && P.pt === "active" && P.ev.length + c.lp >= P.lv)]));
+      if (!canAct(c)) return;
+      if (o.ev.length) add("attack", { c: i, t: "case" }, rlMove("case", c, null, cmp(c)));
+      o.scene.forEach(function (x, j) { if (x.st !== "active") add("attack", { c: i, t: j }, rlMove("char", c, x, cmp(c, x))); });
+      /* trips: any present table, or one of the last few turns (that splits off a new timeline) */
+      var e = endPly(t);
+      travelTargets(st, l, i).forEach(function (d) {
+        if (d.branch && (!allowBranch || d.p < e - 4)) return;
+        var z = d.branch ? rec(st, d.l, d.p).s0 : rec(st, d.l, d.p).s, M = z.P[pi], O = z.P[1 - pi], mg2 = M.lv - M.ev.length, og = O.lv - O.ev.length;
+        add("travel", { c: i, l: d.l, p: d.p, branch: d.branch }, rlMove(d.branch ? "branch" : "travel", c, null, null,
+          [mg2 / 7, og / 7, b01(M.ph === "solution"), b01(O.ph === "solution"), b01(M.ph === "solution" && M.pt === "active" && mg2 <= c.lp), M.scene.length / 5, O.scene.length / 5, fileCount(M) / 10, (e - d.p) / 6, b01(d.l === l)]));
+      });
+    });
+    if (P.pt === "active") { add("deduce", { c: "pt" }, rlMove("pt", null, null, [0, 0, 0, 0, 0, 0, 0, b01(P.ph === "solution")])); if (P.ph === "case" && fileCount(P) >= 6) add("assist", {}, rlMove("assist")); }
+    add("end", {}, rlMove("end"));
+    return out;
+  }
+  function rlBoard(st, l, level, allowBranch) {
+    var steps = [], pi = who(st, endPly(st.tl[l]));
+    for (var n = 0; n < 40 && !st.over; n++) {
+      var r = act(st, l, "solve", {});
+      if (!r.err) { st = r.st; steps.push({ k: "act", name: "solve", a: {} }); break; }
+      var ms = rlMoves(st, l, pi, allowBranch), i = 0;
+      if (ms.length > 1) { var s = rlState(st, l, pi, allowBranch), f = ms.map(function (m) { return m.f; }); i = HOOK ? HOOK(pi, s, f) : BR.choose(NET, s, f, RLV[level].t); }
+      var m = ms[i];
+      if (m.name === "end") break;
+      if (m.name === "travel") {
+        var tr = travel(st, l, m.a.c, m.a.l, m.a.p);
+        if (tr.err) break;
+        steps.push({ k: "travel", c: m.a.c, l2: tr.newL !== null ? tr.newL : m.a.l, p2: m.a.p, branch: m.a.branch });
+        return { st: tr.st, steps: steps };
+      }
+      r = act(st, l, m.name, m.a); if (r.err) break;
+      st = r.st; steps.push({ k: "act", name: m.name, a: m.a });
+    }
+    if (st.over) return { st: st, steps: steps };
+    /* an awake partner deduces before the turn ends: it costs nothing, since it wakes up again next turn */
+    var d = act(st, l, "deduce", { c: "pt" }); if (!d.err) { st = d.st; steps.push({ k: "act", name: "deduce", a: { c: "pt" } }); if (st.over) return { st: st, steps: steps }; }
+    var e = endTurn(st, l); if (!e.err) { st = e.st; steps.push({ k: "end" }); }
+    return { st: st, steps: steps };
+  }
+
   return {
     newGame: newGame, who: who, endPly: endPly, rec: rec, isActive: isActive, present: present, toMove: toMove,
     playable: playable, required: required, act: act, endTurn: endTurn, travel: travel, travelTargets: travelTargets,
-    fileCount: fileCount, canAct: canAct, canDeduce: canDeduce, botBoard: botBoard
+    fileCount: fileCount, canAct: canAct, canDeduce: canDeduce, botBoard: botBoard,
+    rl: { S: RL_S, A: RL_A, levels: RLV, ready: function () { return !!NET; }, hook: function (f) { HOOK = f; }, setNet: function (n) { NET = n; }, state: rlState, moves: rlMoves }
   };
 })();
 

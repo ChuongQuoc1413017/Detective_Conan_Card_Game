@@ -87,7 +87,11 @@ for (const lv of ["easy", "normal"]) {
       if (v === 1) assert(truth(st, c, h), "known holders are right");
       if (v === -1) assert(!truth(st, c, h), "ruled-out holders are right");
     }
-    if (st.over.why === "accuse") assert.deepStrictEqual(E.solution(st, st.over.w), st.cf);
+    if (st.over.why === "accuse") {
+      /* a winning accusation is proven, or a fair guess: at most 4 answers were left and the right one was among them */
+      const op = E.open3(st, st.over.w);
+      assert(op[0].length * op[1].length * op[2].length <= 4 && op.every((list, i) => list.includes(st.cf[i])), "accusations are proven or close guesses");
+    }
   }
   console.log(lv, "bots:", GAMES, "games, wins by seat", wins, why, "avg rounds", (rounds / GAMES).toFixed(1));
   if (GAMES >= 200) wins.forEach(w => assert(w > GAMES * 0.14, "no seat wins far less than the others"));

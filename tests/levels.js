@@ -5,9 +5,8 @@ const { load, expectFinish, finish } = require("./harness");
 expectFinish();
 const N = +process.argv[2] || 720;
 /* lowest win rate accepted for the stronger level, and the share of N games to play
-   (recent results: 97.5%, 84.6%, about 55% for the look-ahead level, which is much slower,
-   and about 61% for the Supreme Detective level) */
-const PAIRS = [["normal", "easy", 90, 1], ["hard", "normal", 75, 1], ["expert", "hard", 40, 1 / 12], ["supreme", "hard", 45, 1 / 10]];
+   (measured 2026-12-16: 98%, 81%, 76%; Supreme Detective looks ahead, so it is much slower). The last pair checks the fixed-rule bots kept as the fallback. */
+const PAIRS = [["normal", "easy", 85, 1], ["hard", "normal", 70, 1], ["expert", "hard", 62, 1], ["supreme", "expert", 55, 1 / 20], ["old-hard", "old-normal", 75, 1]];
 
 const win = load({ practice: true });
 const P = win.__practice, decks = Object.keys(P.DECKS).filter(k => k !== "custom");

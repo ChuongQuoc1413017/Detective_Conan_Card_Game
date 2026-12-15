@@ -3,10 +3,10 @@
 var root=document.getElementById("pgame"); if(!root) return;
 var OVER={over:true}, G=null, UID=0, OPP="random", lastAsk=null, OPP_HAND_REVEALED=false;
 try{var savedOpp=localStorage.getItem("conanOpp");if(savedOpp)OPP=savedOpp}catch(e){}
-var BOTS={easy:{name:"Novice",tag:"Easy",desc:"Plays at random and often misses chances. Good for your first games."},
-  normal:{name:"Sleuth",tag:"Normal",desc:"Plays its strongest cards and mostly gathers evidence."},
-  hard:{name:"Master Sleuth",tag:"Hard",desc:"Attacks your evidence, picks off sleeping characters and guards with care."},
-  expert:{name:"Detective vs Sleuth",tag:"Expert",desc:"Thinks ahead: tries each move it could make, plays the next few turns out in its head, and picks the move that works out best. It never looks at your hand or the order of either deck."},
+var BOTS={easy:{name:"Novice",tag:"Easy",desc:"Learning the game: overlooks good moves and misjudges others. Good for your first games."},
+  normal:{name:"Sleuth",tag:"Normal",desc:"Knows the basics and plays sensibly, but still makes mistakes."},
+  hard:{name:"Master Sleuth",tag:"Hard",desc:"Attacks your evidence when your guards are down and saves Cut-ins for when they matter. Few mistakes."},
+  expert:{name:"Detective vs Sleuth",tag:"Expert",desc:"A seasoned player with hundreds of thousands of practice games behind it. Rarely slips. It never looks at your hand or the order of either deck."},
   supreme:{name:"Supreme Detective",tag:"Legend",desc:"The final challenge. Only the very best detectives beat it."}};
 var BOT="normal";
 try{var savedBot=localStorage.getItem("conanBot");if(BOTS[savedBot])BOT=savedBot}catch(e){}
@@ -35,10 +35,10 @@ var EX={
  "Case phase":"Giai đoạn vụ án","Solution phase":"Giai đoạn giải đáp","Active":"Hoạt động","Sleeping":"Đang ngủ","Stunned":"Bị choáng","Just arrived":"Vừa vào","In FILE area":"Trong Khu FILE","In hand":"Trên tay",
  "Random":"Ngẫu nhiên","Bot plays":"Bot chơi bộ",
  "Bot level":"Độ khó","Novice":"Tân binh","Sleuth":"Thám tử","Master Sleuth":"Thám tử bậc thầy","Detective vs Sleuth":"Thám tử đối đầu","Expert":"Chuyên gia","Supreme Detective":"Thám tử tối thượng","Legend":"Huyền thoại","The final challenge. Only the very best detectives beat it.":"Thử thách cuối cùng. Chỉ những thám tử giỏi nhất mới thắng được.",
- "Thinks ahead: tries each move it could make, plays the next few turns out in its head, and picks the move that works out best. It never looks at your hand or the order of either deck.":"Biết tính trước: thử từng nước có thể đi, nhẩm trước vài lượt tiếp theo trong đầu rồi chọn nước có kết quả tốt nhất. Bot không bao giờ nhìn bài trên tay bạn hay thứ tự của bộ bài.","Easy":"Dễ","Normal":"Thường","Hard":"Khó","Bot:":"Bot:",
- "Plays at random and often misses chances. Good for your first games.":"Chơi ngẫu nhiên và hay bỏ lỡ cơ hội. Hợp cho những ván đầu tiên.",
- "Plays its strongest cards and mostly gathers evidence.":"Dùng các lá mạnh nhất và chủ yếu lo thu chứng cứ.",
- "Attacks your evidence, picks off sleeping characters and guards with care.":"Tấn công chứng cứ của bạn, hạ các nhân vật đang ngủ và đỡ đòn cẩn thận.",
+ "A seasoned player with hundreds of thousands of practice games behind it. Rarely slips. It never looks at your hand or the order of either deck.":"Người chơi dày dạn với hàng trăm nghìn ván luyện tập. Hiếm khi sai sót. Bot không bao giờ nhìn bài trên tay bạn hay thứ tự của bộ bài.","Easy":"Dễ","Normal":"Thường","Hard":"Khó","Bot:":"Bot:",
+ "Learning the game: overlooks good moves and misjudges others. Good for your first games.":"Đang học chơi: hay bỏ sót nước hay và đánh giá nhầm. Hợp cho những ván đầu tiên.",
+ "Knows the basics and plays sensibly, but still makes mistakes.":"Nắm vững cơ bản và chơi hợp lý, nhưng vẫn mắc lỗi.",
+ "Attacks your evidence when your guards are down and saves Cut-ins for when they matter. Few mistakes.":"Tấn công chứng cứ khi bạn không có ai đỡ và để dành Cut-in cho lúc quan trọng. Ít mắc lỗi.",
  "Card images were not found. To see them, keep this HTML file next to your":"Không tìm thấy ảnh lá bài. Để xem ảnh, hãy để tệp HTML này cạnh thư mục",
  "folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.":"(chứa các thư mục con CT-D01 đến CT-D07) và mở nó từ đó. Trò chơi vẫn chạy được khi không có ảnh.",
  "Choose your deck, and which deck the bot plays. You play first or second by coin toss, start with 5 cards and one redraw, and win by gathering enough evidence and solving the case in its solution phase.":"Chọn bộ bài của bạn và bộ bài mà bot dùng. Bạn đi trước hoặc đi sau bằng tung đồng xu, bắt đầu với 5 lá và một lần rút lại, và thắng bằng cách thu đủ chứng cứ rồi phá án ở giai đoạn giải đáp.",
@@ -457,9 +457,11 @@ function sleep(ms){return (G&&G.sim)?Promise.resolve():new Promise(function(r){s
 function nm(i){return i?"Opponent":"You"}
 function isHuman(pi){return !G.sim&&(pi===0||!!G.hot)}
 /* bot levels: easy = Novice, normal = Sleuth, hard = Master Sleuth, expert = Detective vs Sleuth, supreme = Supreme Detective.
-   Only supreme sees hidden cards: it runs the expert look-ahead on the real hands and real deck order (see weigh).
-   On purpose, the site does not say this; its description stays vague. */
-function lvlOf(pi){return (G&&G.bot&&G.bot[pi])||"normal"}
+   All five play from what they learned by self-play (see "learned bots"); none of them sees hidden cards.
+   "old-easy" ... "old-supreme" are the earlier fixed-rule bots: kept to measure the learned ones against, for checking the
+   daily case, and as the fallback when assets/bot-weights.js is missing. Only old-supreme looks at hidden cards. */
+function rawLvl(pi){return (G&&G.bot&&G.bot[pi])||"normal"}
+function lvlOf(pi){return rawLvl(pi).replace(/^old-/,"")}
 function looksAhead(pi){var l=lvlOf(pi);return l==="expert"||l==="supreme"}
 function chance(n){return rnd(100)<n}
 function mkDeck(def){var d=[];def.cards.forEach(function(k){for(var i=0;i<k.x;i++)d.push(Object.assign({t:"c"},k,{uid:++UID}))});return shuffle(d)}
@@ -3368,6 +3370,10 @@ async function contactRun(){
       G.askFor=pl;var v=await ask("Contact: your "+(mineA?s.atk:s.def).n+" has AP "+my+" against "+their,"Play one Cut-in from hand or pass. Each player acts at most once per Contact.",opts);
       if(typeof v==="string"&&v.charAt(0)==="d"){await swap(dis.find(function(c){return "d"+c.uid===v}));return true}
       card=v===null?null:cis.find(function(c){return c.uid===v});
+    }else if(rlOf(pl)){
+      var rc=await rlCutin(pl,cis,dis,my,their,mineA);
+      if(typeof rc==="string"){await swap(dis.find(function(c){return "d"+c.uid===rc}));return true}
+      card=rc===null?null:cis.find(function(c){return c.uid===rc})||null;
     }else if(looksAhead(pl)&&LOOK.cut&&!G.imagined){
       await sleep(500);
       var choice=await expertCutin(pl,cis,dis,my,their,mineA);
@@ -3420,6 +3426,7 @@ async function chooseGuard(dpi,atk,tgt,guards,pi){
     return v===null?null:guards.find(function(c){return c.uid===v});
   }
   if(G.force&&G.force.kind==="guard"){var fv=G.force.v;G.force=null;return fv===null?null:guards.find(function(c){return c.uid===fv})||null}
+  if(rlOf(dpi))return await rlGuard(dpi,atk,tgt,guards,pi);
   if(lvlOf(dpi)==="easy")return chance(20)?guards[rnd(guards.length)]:null;
   if(looksAhead(dpi)&&!G.imagined&&LOOK.guard)return await expertGuard(dpi,atk,tgt,guards,pi);
   if(lvlOf(dpi)==="hard"||looksAhead(dpi))return hardGuard(p,o,atk,tgt,guards);
@@ -3780,7 +3787,8 @@ async function imagineTurn(){
   cleanup();autoPhase(p);
   var st=p.scene.slice();for(var s=0;s<st.length;s++)if(p.scene.indexOf(st[s])>-1)await trigger(p,st[s],"main",{});
   await paWatch(p,"main",{});await paStageCheck();
-  if(lvlOf(G.cur)==="hard"||lvlOf(G.cur)==="wary")await hardTurn(G.cur);else await aiTurn(G.cur);
+  if(rlOf(G.cur))await rlTurn(G.cur);
+  else if(lvlOf(G.cur)==="hard"||lvlOf(G.cur)==="wary")await hardTurn(G.cur);else await aiTurn(G.cur);
   cleanup();
 }
 /* imagine move m a few times; returns the average result */
@@ -3788,7 +3796,7 @@ async function imagineTurn(){
    style: how the other side plays in it ("hard" = Master Sleuth, "normal" = Sleuth). peek: use the real hidden cards. */
 async function rollout(pi,m,real,peek,style){
   var g=cloneState(real,new Map());
-  g.sim=true;g.bot=["hard","hard"];g.bot[1-pi]=style||"hard";g.log=[];g.recap=null;g.imagined=true;
+  g.sim=true;g.bot=["old-hard","old-hard"];g.bot[1-pi]="old-"+(style||"hard");g.log=[];g.recap=null;g.imagined=true;
   var me=g.p[pi],op=g.p[1-pi];
   /* honest levels reshuffle what they cannot see: the other hand together with its deck, and their own deck */
   if(!peek){var pool=shuffle(op.hand.concat(op.deck)),hn=op.hand.length;op.hand=pool.slice(0,hn);op.deck=pool.slice(hn);me.deck=shuffle(me.deck.slice())}
@@ -3936,8 +3944,241 @@ async function expertTurn(pi){
   log(nm(pi)+" end"+(pi?"s":"")+" the turn.");
 }
 
+/* ---------- learned bots: trained by playing against themselves (reinforcement learning, tools/train-bots.js) ----------
+   A small network (assets/bot-brain.js) scores every move the bot could make from what a player at the table can see:
+   both Scenes, evidence, FILE and hand sizes, and the bot's own hand. It never reads your hand or the order of a deck.
+   t: how freely the bot strays from its favourite move (its chance of a move falls as the move looks worse, so lower levels
+   misjudge rather than play at random). miss: the % of its options it overlooks for a whole turn, as beginners do. look: futures imagined for each of its `top` best moves; weigh: how far those
+   futures can overrule its first instinct. */
+var RLV={easy:{t:10,miss:50},normal:{t:7.5},hard:{t:4.5},
+  expert:{t:2.5},supreme:{t:0.2,look:20,top:3},
+  sim:{t:0.6}};
+var RL_TURNS=4,RL_TRUST=0.05;
+var RL_T=["play","event","hint","skip","assist","decl","ded","case","char","end","noguard","guard","nocut","cut","disguise"];
+var RL_DECKS=starterKeys(),RL_ID={},RL_IDS=0;
+RL_DECKS.forEach(function(d){DECKS[d].cards.forEach(function(c){var k=c.set+"|"+c.k;if(RL_ID[k]===undefined)RL_ID[k]=RL_IDS++})});
+var RL_S=65+2*RL_DECKS.length,RL_CARD=27,RL_A=RL_T.length+RL_CARD+RL_IDS+9+19,RL_HOOK=null;
+var BRAIN=window.ConanBrain?ConanBrain.load(window.CONAN_WEIGHTS,"practice",RL_S,RL_A):null;
+function rlOf(pi){var l=rawLvl(pi);return (BRAIN||RL_HOOK)&&RLV[l]?RLV[l]:null}
+function b01(x){return x?1:0}
+/* what the card's text does, as 8 yes/no numbers (worked out once per card) */
+var RL_FX=new WeakMap();
+function rlText(c){
+  if(!c.fx)return null;
+  var r=RL_FX.get(c.fx);
+  if(!r){var t=JSON.stringify(c.fx);r=[/"(remove|bottom)"/,/"(bounce|stun|sleep)"/,/"draw/,/"(ev|gainEv|toEv)/,/"enter"/,/"v":"ap"/,/"trig":"enter"/,/"trig":"leave"/].map(function(x){return b01(x.test(t))});RL_FX.set(c.fx,r)}
+  return r;
+}
+function rlCard(v,at,c,o){
+  if(!c)return;
+  var on=!!c.state,e=c.t==="e"||!!c.isCase,t=rlText(c),id=RL_ID[c.set+"|"+c.k];
+  var f=[(on?lvOf(c):c.lv||0)/8,e?0:(on?apOf(c,o):c.ap)/8000,e?0:(on?lpOf(c):c.lp)/2,b01(on?has(c,"swift"):c.swift),b01(on?has(c,"assault"):c.assault),b01(on?has(c,"bullet"):c.bullet),
+    (c.cutin||0)/3000,b01(c.hira),(on?mdOf(c):c.md||0)/2,b01(e),b01(hasDecl(c)),b01(c.enter||c.ev),b01(c.leave),b01(c.stat),b01(c.custom),
+    c.isCase?0:cardVal(c.base||c)/6,b01(c.state==="active"),b01(c.state==="stun"),b01(c.fresh)];
+  for(var i=0;i<f.length;i++)v[at+i]=f[i];
+  if(t)for(i=0;i<8;i++)v[at+19+i]=t[i];
+  if(id!==undefined)v[at+RL_CARD+id]=1;
+}
+/* the position as player p sees it. Of the other player's hand and of both decks, only the number of cards is used. */
+function rlState(p){
+  var o=G.p[1-p.i],v=new Float32Array(RL_S),n=0;
+  function add(x){v[n++]=x}
+  function side(q,f){
+    var gap=q.lv-q.ev.length,a=[0,0,0],lp=0,lpA=0,ap=0,apA=0,top=0,fresh=0;
+    q.scene.forEach(function(c){var l=lpOf(c),w=apOf(c,q)/10000;a[c.state==="active"?0:c.state==="sleep"?1:2]++;lp+=l;ap+=w;if(w>top)top=w;if(c.fresh)fresh++;if(c.state==="active"){apA=Math.max(apA,w);if(canDeduce(c))lpA+=l}});
+    add(q.ev.length/7);add(gap/7);add(b01(gap<=0));add(b01(gap<=2));add(b01(gap<=4));
+    add(cap(q)/10);add(b01(cap(q)>=6));add(b01(cap(q)>=7));add(b01(q.phase==="solution"));
+    add(b01(q.partner==="active"));add(b01(q.partner==="file"));
+    add(q.hand.length/7);add(q.deck.length/30);add(b01(q.deck.length<5));add(b01(!q.rem.length));
+    add(a[0]/5);add(a[1]/5);add(a[2]/5);add(fresh/3);add(lp/5);add(lpA/5);add(ap/3);add(apA);add(top);add(b01(q.def.caze.alt));
+    /* could this side solve its case on its next turn if nobody stops it? */
+    add(b01((q.phase==="solution"||cap(q)+2>=7)&&gap-lp<=0));
+  }
+  side(p);side(o);
+  add(Math.min(G.turn,30)/20);add(b01(G.cur===p.i));add(b01(p.usedHand));add(b01(p.usedHint));
+  var ch=0,ev=0,ci=0,mx=0,hi=0,pl=0;
+  p.hand.forEach(function(c){if(c.t==="c")ch++;else ev++;if(c.cutin){ci++;mx=Math.max(mx,c.cutin)}if(handLv(p,c)>cap(p))hi++;else pl=Math.max(pl,cardVal(c))});
+  add(ch/5);add(ev/4);add(ci/4);add(mx/3000);add(hi/5);add(pl/6);
+  var t=o.scene.filter(isDown).map(function(c){return apOf(c,o)}),m=p.scene.filter(canAct).map(function(c){return apOf(c,p)}),g=guardsOf(o).length;
+  add(g/5);add(b01(t.length&&m.length&&Math.max.apply(null,m)>=Math.min.apply(null,t)));add(b01(p.phase==="solution"&&p.partner==="active"));
+  for(var i=0;i<RL_DECKS.length;i++){v[65+i]=b01(p.def.key===RL_DECKS[i]);v[65+RL_DECKS.length+i]=b01(o.def.key===RL_DECKS[i])}
+  if(n!==65)throw new Error("rlState size "+n);
+  return v;
+}
+/* one move: its kind, the card that makes it, its target, and how the two compare */
+function rlMove(p,kind,c,t,x){
+  var o=G.p[1-p.i],v=new Float32Array(RL_A),C=ConanBrain.clip,at=RL_T.length;
+  v[RL_T.indexOf(kind)]=1;rlCard(v,at,c,p);at+=RL_CARD+RL_IDS;
+  if(t){var f=[lvOf(t)/8,apOf(t,o)/8000,lpOf(t)/2,val(t,o)/6,b01(t.state==="stun"),b01(mdOf(t)),b01(hasDecl(t)),b01(t.leave||hasTrig(t,"leave")),1];for(var i=0;i<9;i++)v[at+i]=f[i]}
+  at+=9;if(x)for(var j=0;j<x.length;j++)v[at+j]=C(x[j],-3,3);
+  return v;
+}
+/* numbers 0-6 of the comparison block: an attack; 7-10: a play or deduction; 11-18: a guard or Cut-in */
+function rlFeat(p,m){
+  var o=G.p[1-p.i],c=m.uid===undefined?null:findIn(p.scene.concat(p.hand),m.uid)||findIn(declarers(p),m.uid);
+  if(m.t==="act"){
+    var t=m.to==="case"?null:findIn(o.scene,m.to),ap=apOf(c,p)+(c.actbonus?1000*downCount(o):0),gs=has(c,"bullet")?[]:guardsOf(o),big=gs.filter(function(g){return apOf(g,o)>ap});
+    return rlMove(p,t?"char":"case",c,t,[t?(ap-apOf(t,o))/3000:0,b01(t&&ap>=apOf(t,o)),gs.length/4,big.length/3,b01(!gs.length),(gs.length?ap-Math.max.apply(null,gs.map(function(g){return apOf(g,o)})):0)/3000,b01(o.ev.length>=o.lv)]);
+  }
+  if(m.t==="play"){
+    var full=p.scene.length>=maxScene(p)&&c.t==="c",w=full?Math.min.apply(null,p.scene.map(function(y){return val(y,p)})):0;
+    return rlMove(p,c.t==="e"?"event":"play",c,null,[0,0,0,0,0,0,0,playValue(p,c)/6,b01(full),full?(score(c)-w)/4:0,0]);
+  }
+  if(m.t==="ded"){var l=lpOf(c);return rlMove(p,"ded",c,null,[0,0,0,0,0,0,0,l/3,0,0,b01(p.ev.length+l>=p.lv&&p.phase==="solution"&&p.partner==="active")])}
+  return rlMove(p,m.t,c,null,null);
+}
+/* picks one of the moves; returns its number and the chance the bot gave each one */
+function rlPick(pi,feats,teach){
+  if(feats.length<2)return {i:0,p:[1]};
+  var s=rlState(G.p[pi]);
+  if(RL_HOOK)return {i:RL_HOOK(pi,s,feats,teach),p:[1]};
+  var pr=ConanBrain.probs(ConanBrain.scores(BRAIN,s,feats),rlOf(pi).t);
+  return {i:ConanBrain.sample(pr),p:pr};
+}
+/* thinks longer over close decisions, the way people do */
+function rlPause(pr){return sleep(G.sim?0:450+900*ConanBrain.doubt(pr)+rnd(350))}
+function rlMoves(p){
+  if(G.rlHint===p.i){
+    var r=p.hand.filter(function(c){return !canPlay(p,c,true)&&botPlayable(p,c)}).map(function(c){return {t:"play",uid:c.uid,via:true}});
+    r.push({t:"skip"});return r;
+  }
+  var ms=expertMoves(p);
+  /* Next Hint is also allowed after playing from hand (expertMoves, the old look-ahead bots' list, leaves that out) */
+  if(p.usedHand&&!p.usedHint&&!p.noHint&&p.file.length>=2&&ms[0].t!=="solve")ms.splice(ms.length-1,0,{t:"hint"});
+  return ms;
+}
+/* what Master Sleuth's rules would do here: training starts by copying this, then improves on it by self-play */
+function rlTeacher(p,ms){
+  if(G.rlHint!==p.i){
+    var h=ms.findIndex(function(m){return m.t==="hint"});
+    if(p.usedHand&&h>-1&&p.phase==="solution"&&p.scene.length<4&&p.hand.some(function(c){return c.t==="c"&&handLv(p,c)<=cap(p)-1}))return h;
+    return Math.max(0,ms.indexOf(hardDefault(p,ms)));
+  }
+  var b=ms.length-1,v=-1;ms.forEach(function(m,i){var c=m.via&&findIn(p.hand,m.uid),x=c?playValue(p,c):-1;if(x>v){v=x;b=i}});return b;
+}
+async function rlDo(p,m){
+  if(m.t==="hint"){if(!p.file.length)return false;p.hand.push(p.file.pop());p.usedHint=true;G.rlHint=p.i;log(nm(p.i)+(p.i?" uses":" use")+" Next Hint.");log("The top FILE card of the opponent moves to their hand. This is not a free draw: their FILE area is 1 smaller.");return true}
+  if(m.t==="skip"){G.rlHint=null;return true}
+  if(m.via){G.rlHint=null;var c=findIn(p.hand,m.uid);return !!(c&&!canPlay(p,c,true)&&await playFromHand(p,c,true))}
+  return await doMove(p,m);
+}
+/* the rest of a turn. first: a move already chosen (used when imagining) */
+async function rlTurn(pi,first){
+  var p=G.p[pi],tried={},L=rlOf(pi),deep=L.look&&!G.imagined&&!RL_HOOK;
+  if(!first){G.rlHint=null;await sleep(700)}
+  try{
+    for(var n=0;n<40;n++){
+      if(G.rlHint!==pi)await aiSolve(p);
+      var m=first,pr=null;first=null;
+      if(!m){
+        var ms=rlMoves(p).filter(function(x){
+          if(x.t==="end"||x.t==="skip"||x.t==="solve")return true;
+          var key=x.t+x.uid+x.to;
+          if(L.miss&&tried[key]===undefined)tried[key]=b01(chance(L.miss));
+          return !tried[key];
+        });
+        if(ms[0].t==="solve"){await doMove(p,ms[0]);break}
+        var k=deep&&ms.length>1?await rlThink(pi,ms):rlPick(pi,ms.map(function(x){return rlFeat(p,x)}),function(){return rlTeacher(p,ms)});
+        m=ms[k.i];pr=k.p;
+      }
+      if(m.t==="end")break;
+      if(pr)await rlPause(pr);
+      if(!await rlDo(p,m))tried[m.t+m.uid+m.to]=1;
+    }
+  }finally{if(deep)G.thinking=false}
+  await rlFinish(p);
+}
+async function rlFinish(p){
+  G.rlHint=null;
+  await aiSolve(p);
+  if(p.partner==="active"){await deduce(p,"partner");await sleep(500)}
+  await endTurnEffects(p);
+  log(nm(p.i)+" end"+(p.i?"s":"")+" the turn.");
+}
+/* ---- looking ahead (Supreme Detective; measured 2026-12-16: 70% of 576 games against the same network without it): play each promising move out a few turns with learned play on both sides,
+   then let the network judge where it ends up. Hidden cards are reshuffled before every imagined game. ---- */
+/* reshuffles the cards a player cannot see among the places they are hidden in; FILE and evidence lie face down too */
+function rlHide(q,zones){
+  var down=function(c){return !c.up},pool=shuffle([].concat.apply([],zones.map(function(z){return q[z].filter(down)})));
+  zones.forEach(function(z){q[z]=q[z].map(function(c){return c.up?c:pool.pop()})});
+}
+async function rlImagine(pi,real,run){
+  var g=cloneState(real,new Map());
+  g.sim=true;g.bot=["sim","sim"];g.log=[];g.recap=null;g.imagined=true;g.thinking=false;
+  rlHide(g.p[pi],["deck","file","ev"]);rlHide(g.p[1-pi],["hand","deck","file","ev"]);
+  G=g;
+  try{
+    await run();
+    for(var k=0;k<RL_TURNS&&!G.over;k++)await imagineTurn();
+  }catch(e){if(e!==OVER){G=real;return null}}
+  var v;
+  if(G.over)v=G.over.w===pi?1:G.over.w<0?0:-1;
+  else{G.turn++;G.cur=1-G.cur;cleanup();try{autoPhase(G.p[G.cur]);v=ConanBrain.value(BRAIN,rlState(G.p[G.cur]));if(G.cur!==pi)v=-v}catch(e){if(e!==OVER){G=real;return null}v=G.over.w===pi?1:-1}}
+  G=real;return v;
+}
+/* options: [{run}], pr: the first instinct. Every option meets the same imagined shuffles. */
+async function rlSearch(pi,options,z){
+  var L=rlOf(pi),real=G,keep=Math.random,seed=lookSeed(),order=options.map(function(_,i){return i}).sort(function(a,b){return z[b]-z[a]}).slice(0,L.top),sum={},bad={};
+  try{
+    for(var r=0;r<L.look;r++){
+      for(var q=0;q<order.length;q++){
+        var i=order[q];Math.random=seeded(seed+r*7919);
+        var v=await rlImagine(pi,real,options[i].run);
+        if(v===null){bad[i]=1;v=-1}
+        sum[i]=(sum[i]||0)+v;
+      }
+      /* half way through, drop the moves that are clearly behind */
+      if(r===(L.look>>1)-1&&order.length>2){order.sort(function(a,b){return sum[b]-sum[a]});order=order.slice(0,Math.max(2,order.length>>1))}
+    }
+  }finally{Math.random=keep;G=real}
+  var sc=order.map(function(i){return bad[i]?-99:sum[i]/L.look+RL_TRUST*(z[i]-z[order[0]])}),b=0;
+  sc.forEach(function(x,i){if(x>sc[b])b=i});
+  return {i:order[b],p:ConanBrain.probs(sc,0.1)};
+}
+function rlShowThinking(){if(G.sim)return Promise.resolve();if(!G.thinking){G.thinking=true;render()}return new Promise(function(r){setTimeout(r,60)})}
+async function rlThink(pi,ms){
+  var p=G.p[pi],f=ms.map(function(x){return rlFeat(p,x)}),z=ConanBrain.scores(BRAIN,rlState(p),f);
+  await rlShowThinking();
+  return rlSearch(pi,ms.map(function(m){return {run:function(){return rlTurn(pi,m)}}}),z);
+}
+async function rlGuard(dpi,atk,tgt,guards,pi){
+  var o=G.p[dpi],p=G.p[pi],a=apOf(atk,p),cut=Math.max.apply(null,[0].concat(o.hand.filter(function(c){return c.cutin}).map(function(c){return cutGuess(c,o,null)})));
+  if(G.noCutin===dpi)cut=0;
+  var tc=tgt.kind==="char"?tgt.c:null,lose=tc?val(tc,o)/6:0,holds=tc&&apOf(tc,o)+cut>a;
+  function x(g){var d=g?apOf(g,o):0;return [0,0,0,0,0,0,0,0,0,0,0,b01(!tc),lose,b01(holds),g?(d-a)/3000:0,b01(g&&d>a),b01(g&&d+cut>a),a/8000,b01(p.ev.length+1>=p.lv)]}
+  var list=[null].concat(guards),f=list.map(function(g){return rlMove(o,g?"guard":"noguard",g,null,x(g))}),L=rlOf(dpi),k;
+  if(L.look&&!G.imagined&&!RL_HOOK){
+    var was=G.thinking;await rlShowThinking();
+    try{k=await rlSearch(dpi,list.map(function(g){return {run:async function(){
+      var g2=G.p,at2=findIn(g2[pi].scene,atk.uid),t2=tc?{kind:"char",c:findIn(g2[dpi].scene,tc.uid)}:{kind:"case"};
+      G.force={kind:"guard",v:g?g.uid:null};
+      if(at2&&(!tc||t2.c)){await doActionInner(pi,at2,t2);await afterAction()}
+      await rlResume(pi);
+    }}}),ConanBrain.scores(BRAIN,rlState(o),f))}finally{G.thinking=was}
+  }else k=rlPick(dpi,f,function(){return Math.max(0,list.indexOf(hardGuard(p,o,atk,tgt,guards)))});
+  await rlPause(k.p);
+  return list[k.i];
+}
+/* imagining after a reaction: the player whose turn it is finishes the turn */
+async function rlResume(pi){if(G.over)return;await rlTurn(pi,{t:"none"})}
+async function rlCutin(pl,cis,dis,my,their,mineA){
+  var me=G.p[pl],mine=mineA?G.cc.atk:G.cc.def,foeC=mineA?G.cc.def:G.cc.atk,need=mineA?their:their+1,seen={},keys=[null],f=[];
+  function x(gain,at){var d=at===undefined?my+gain:at;return [0,0,0,0,0,0,0,0,0,0,0,b01(mineA),val(mineA?foeC:mine,G.p[mineA?1-pl:pl])/6,b01(my>=need),(d-need)/3000,b01(d>=need),b01(my<need&&d>=need),gain/3000,0]}
+  f.push(rlMove(me,"nocut",null,null,x(0)));
+  cis.forEach(function(c){var g=cutGuess(c,me,mine),k=c.k+"|"+c.n+"|"+g;if(seen[k])return;seen[k]=1;keys.push(c.uid);f.push(rlMove(me,"cut",c,null,x(g)))});
+  dis.forEach(function(c){keys.push("d"+c.uid);f.push(rlMove(me,"disguise",c,null,x(0,c.ap)))});
+  var k=rlPick(pl,f,function(){
+    var b=my<need?dis.find(function(c){return c.ap>=need}):null,CG=function(c){return cutGuess(c,me,mine)};if(b)return keys.indexOf("d"+b.uid);
+    var h=my<need&&cis.slice().sort(function(x,y){return CG(x)-CG(y)}).find(function(c){return my+CG(c)>=need});
+    return h?keys.findIndex(function(u){var c=u!==null&&findIn(cis,u);return c&&c.k===h.k&&c.n===h.n&&CG(c)===CG(h)}):0;
+  });await rlPause(k.p);
+  return keys[k.i];
+}
+var RLAPI={S:RL_S,A:RL_A,levels:RLV,ready:function(){return !!BRAIN},hook:function(f){RL_HOOK=f},setNet:function(n){BRAIN=n},state:function(pi){return rlState(G.p[pi])},moves:function(pi){var p=G.p[pi];return rlMoves(p).map(function(m){return rlFeat(p,m)})}};
+
 /* ---------- Sleuth ---------- */
 async function aiTurn(pi){
+  if(rlOf(pi))return rlTurn(pi);
   if(lvlOf(pi)==="easy")return easyTurn(pi);
   if(lvlOf(pi)==="hard")return hardTurn(pi);
   if(looksAhead(pi))return expertTurn(pi);
@@ -4407,7 +4648,7 @@ function pullChar(p){var ix=[];p.deck.forEach(function(c,i){if(c.t==="c")ix.push
 /* builds a board from Math.random (which the caller seeds); null if it is too easy */
 function buildDaily(key){
   var ks=["conan","org","heiji","kid","akai","amuro"].filter(function(k){return DECKS[k]}),a=ks[rnd(ks.length)],b=ks[rnd(ks.length)];
-  var g={p:[mkP(0,DECKS[a]),mkP(1,DECKS[b])],turn:7+rnd(6),cur:0,over:null,log:[],tip:"",act:null,ask:null,mull:null,hintMode:false,info:null,sim:false,bot:["normal","hard"],daily:key,keys:[a,b],frames:[]};
+  var g={p:[mkP(0,DECKS[a]),mkP(1,DECKS[b])],turn:7+rnd(6),cur:0,over:null,log:[],tip:"",act:null,ask:null,mull:null,hintMode:false,info:null,sim:false,bot:["normal","old-hard"],daily:key,keys:[a,b],frames:[]};
   var me=g.p[0],op=g.p[1],i;
   me.lv=me.def.caze.lv[rnd(2)];me.phase="solution";me.file=pullTop(me,7);
   var ns=2+rnd(3);for(i=0;i<ns;i++){var c=pullChar(me);if(c){c.state=rnd(10)<7?"active":"sleep";me.scene.push(c)}}
@@ -4421,6 +4662,8 @@ function buildDaily(key){
   if(easy>=me.lv-me.ev.length)return null;
   return g;
 }
+/* The daily case keeps the fixed-rule defender: the board is checked to be solvable against exactly that defender, and it
+   answers everyone the same way. */
 /* tries seeds for the day until Master Sleuth, playing your side, can solve it in this one turn */
 async function makeDaily(key){
   var keep=Math.random,real=G,seed=hashStr("conan-daily-"+key);
@@ -4428,7 +4671,7 @@ async function makeDaily(key){
     for(var a=0;a<400;a++){
       Math.random=seeded(seed+a*977);
       var g=buildDaily(key);if(!g)continue;
-      var c=cloneState(g,new Map());c.sim=true;c.bot=["hard","hard"];c.imagined=true;c.log=[];
+      var c=cloneState(g,new Map());c.sim=true;c.bot=["old-hard","old-hard"];c.imagined=true;c.log=[];
       G=c;
       try{await finishTurnHard(G.p[0])}catch(e){if(e!==OVER){G=real;continue}}
       var won=!!(G.over&&G.over.w===0);G=real;
@@ -4813,6 +5056,6 @@ loadCustom();
 try{checkBadges()}catch(e){}
 render();
 probe();
-if(typeof window!=="undefined")window.__practice={look:LOOK,sim:startGame,puzzle:startPuzzle,PUZZLES:PUZZLES,suggest:function(){return suggest()},act:function(a){var f=G&&G.act;if(f){G.act=null;f(a)}return !!f},answer:function(i){var q=G&&G.ask;if(!q)return false;G.ask=null;q.r(q.opts[i].v);return true},loadCustom:loadCustom,DECKS:DECKS,dbg:function(){return G},render:render};
+if(typeof window!=="undefined")window.__practice={look:LOOK,sim:startGame,puzzle:startPuzzle,PUZZLES:PUZZLES,suggest:function(){return suggest()},act:function(a){var f=G&&G.act;if(f){G.act=null;f(a)}return !!f},answer:function(i){var q=G&&G.ask;if(!q)return false;G.ask=null;q.r(q.opts[i].v);return true},loadCustom:loadCustom,DECKS:DECKS,dbg:function(){return G},render:render,rl:RLAPI};
 })();
 

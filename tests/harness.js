@@ -3,7 +3,7 @@
 "use strict";
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
-const DATA = ["assets/cards-data.js", "assets/cards-i18n.js", "assets/cards-translate.js", "assets/card-effects.js", "assets/card-scripts.js"];
+const DATA = ["assets/bot-brain.js", "assets/bot-weights.js", "assets/cards-data.js", "assets/cards-i18n.js", "assets/cards-translate.js", "assets/card-effects.js", "assets/card-scripts.js"];
 
 function fakeElement() {
   return new Proxy({
@@ -26,7 +26,7 @@ function load(opts) {
     createTreeWalker() { return { nextNode() { return null; } }; }
   };
   const ctx = {
-    document: doc, navigator: {}, NodeFilter: {}, Image: function () {}, CustomEvent: function () {},
+    document: doc, atob, navigator: {}, NodeFilter: {}, Image: function () {}, CustomEvent: function () {},
     setTimeout, clearTimeout, requestAnimationFrame() {}, console,
     localStorage: {
       getItem: k => (k === "conanDeck" ? ctx.__deck : store[k] === undefined ? null : store[k]),
@@ -39,7 +39,7 @@ function load(opts) {
   vm.createContext(ctx);
   /* opts.cards replaces the saved card list, e.g. to check a fresh download before saving it */
   if (opts.cards) ctx.CONAN_CARDS = opts.cards;
-  for (const f of DATA) if (!(opts.cards && f === DATA[0])) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of DATA) if (!(opts.cards && f === "assets/cards-data.js")) vm.runInContext(read(f), ctx, { filename: f });
   if (opts.practice) {
     let src = read("practice.js");
     if (opts.patch) src = opts.patch(src);
