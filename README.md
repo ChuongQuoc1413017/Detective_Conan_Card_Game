@@ -44,7 +44,7 @@ python3 -m http.server 8765
 | 4 | `demo.html` | Watch a whole match step by step. |
 | 5 | `practice.html` | Play against the bot. |
 | 6 | `quiz.html` | Test what you remember. |
-| Anytime | `deck.html`, `words.html`, `about.html` | Build decks, search the glossary, contact the author. |
+| Anytime | `deck.html`, `strategy.html`, `words.html`, `about.html` | Build decks, learn how to win, search the glossary, contact the author. |
 | Bonus | `detective.html`, `multiverse.html`, `cluedo.html` | Detective School and two variant games. |
 
 Steps 1–6 show a progress bar; tap a dot to jump. The **EN / VI** buttons switch language (remembered in your browser).
@@ -55,6 +55,8 @@ Steps 1–6 show a progress bar; tap a dot to jump. The **EN / VI** buttons swit
 - **🎮 Practice game:** play any of six starter decks or your own deck against five bot levels (see below). Includes 💡 hints, a guided first game with a coach, two players on one device, replays, a phone layout, the bot's partner talking in a speech bubble, 🧪 a deck tester (100 bot games per starter deck), a deck-suggestion quiz, a “Did you know?” fact box (`assets/facts.js`), and 19 badges. Animations and sound (`assets/fx.js`) can be tuned or turned off.
 - **🧩 Puzzles and 📅 daily case:** “win in one turn” boards; the daily one is the same for everyone that day and builds a 🔥 streak.
 - **🃏 Deck builder:** 40-card decks checked against the building rules, search and filters, deck stats and opening-hand odds, a sample hand, share links (`deck.html#deck=…`), print sheet, deck picture, a second slot for the bot's deck, and each Case card's anime/manga source (`assets/stories.js`). Card data is a saved copy in `assets/cards-data.js`; images load from the official site.
+- **✨ Animations:** every page has scroll, hover and tap animations (`assets/motion.js`, `assets/motion.css`). The ✨ button in the top bar turns them off (on phones, open the menu first); they stay off if your device asks for reduced motion.
+- **📈 Strategy guide:** turn clock, level curve, AP benchmarks, color comparison and a draw-odds tool (`strategy.html`, `assets/strategy.js`).
 - **🧮 Rule helpers:** level check (`turn.html`), case checker and AP calculator (`actions.html`).
 - **📖 Glossary:** game words are underlined across the site; tap one for its meaning and Japanese term.
 - **🔍 Detective School:** five short courses for kids (detective skills, body language, staying safe, polymath, creativity), each with activities and a printable certificate (`assets/school.js`).
@@ -152,3 +154,5 @@ This is an **unofficial, fan-made educational project**, not affiliated with or 
 **Quoc Chuong Nguyen** · [GitHub](https://github.com/ChuongQuoc1413017) · chuong.nguyenquoc1413017@gmail.com
 
 <p align="center"><b>Happy investigating, and good luck solving your cases!</b> 🔎</p>
+
+The top bar, footer and page descriptions are the same on every page. Change them in `tools/update-shell.js`, then run `node tools/update-shell.js`.

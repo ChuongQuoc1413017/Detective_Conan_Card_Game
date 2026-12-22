@@ -192,7 +192,7 @@ async function deckPicture(){
   function draw(useImgs){
     var cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d");
     var bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#3b2111");bg.addColorStop(1,"#1d1008");g.fillStyle=bg;g.fillRect(0,0,W,H);
-    g.fillStyle="#fbead0";g.font="700 40px 'Baloo 2', Nunito, sans-serif";g.textBaseline="top";
+    g.fillStyle="#fbead0";g.font="700 40px 'Bricolage Grotesque', Nunito, sans-serif";g.textBaseline="top";
     g.fillText(T("My deck","Bộ bài của tôi")+" · "+total()+" / "+DECK_SIZE,pad,pad-6);
     g.font="600 22px Nunito, sans-serif";g.fillStyle="#e8c9a0";
     g.fillText((p?T("Partner: ","Cộng sự: ")+p.name:"")+(p&&k?"   ·   ":"")+(k?T("Case: ","Vụ án: ")+k.name:""),pad,pad+46);
@@ -213,7 +213,7 @@ async function deckPicture(){
       }
       g.restore();
       g.fillStyle="#c4392f";rr(g,x+tw-58,y+th-46,50,38,12);g.fill();
-      g.fillStyle="#fff";g.font="700 24px 'Baloo 2', Nunito, sans-serif";g.textAlign="center";g.fillText("×"+deck.list[c.num],x+tw-33,y+th-42);g.textAlign="left";
+      g.fillStyle="#fff";g.font="700 24px 'Bricolage Grotesque', Nunito, sans-serif";g.textAlign="center";g.fillText("×"+deck.list[c.num],x+tw-33,y+th-42);g.textAlign="left";
     });
     g.fillStyle="#b98a5c";g.font="600 16px Nunito, sans-serif";g.fillText(T("Made with the Conan TCG primer · unofficial study aid","Tạo bằng trang học Conan TCG · tài liệu không chính thức"),pad,H-40);
     return cv;

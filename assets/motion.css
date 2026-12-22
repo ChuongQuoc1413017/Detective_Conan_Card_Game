@@ -1,0 +1,97 @@
+/* Site-wide animations. Used with assets/motion.js, which adds the class "mo" to <html> while animations are on.
+   Nothing here applies without that class, so the site looks and works the same with animations off. */
+
+/* the on/off button in the top bar */
+.motionbtn{font:700 .8rem var(--font-body);line-height:1.6;padding:6px 10px;cursor:pointer;color:var(--fg);background:var(--surface2);border:2px solid var(--brown-line);border-radius:6px}
+.motionbtn[aria-pressed="false"]{opacity:.65}
+.motionbtn[aria-pressed="false"] span{filter:grayscale(1)}
+
+/* moving from one page to the next (browsers without support just load the page) */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  nav.top{view-transition-name:topbar}
+  ::view-transition-group(topbar){z-index:2}
+  ::view-transition-old(root){animation:moPageOut .16s ease-in both}
+  ::view-transition-new(root){animation:moPageIn .3s cubic-bezier(.2,.8,.25,1) both}
+}
+@keyframes moPageOut{to{opacity:0;transform:scale(.985)}}
+@keyframes moPageIn{from{opacity:0;transform:translateY(18px)}}
+
+/* waiting to scroll into view */
+@media screen{.mo .mo-wait{opacity:0}}
+
+/* a magnifying glass that rolls along the bricks as you scroll */
+.mo-lens{position:absolute;left:0;bottom:-9px;z-index:1;font-size:1.5rem;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5));will-change:transform}
+html:not(.mo) .mo-lens{display:none}
+
+/* small things drifting up the brick wall on either side of the page */
+.mo-gutter{position:fixed;top:0;bottom:0;overflow:hidden;pointer-events:none}
+.mo-gutter i{position:absolute;bottom:-60px;font-style:normal;opacity:0;animation:moDrift linear infinite}
+html:not(.mo) .mo-gutter{display:none}
+@keyframes moDrift{0%{transform:none;opacity:0}12%{opacity:.5}85%{opacity:.5}100%{transform:translate(var(--dx,14px),calc(-100vh - 120px)) rotate(var(--rot,200deg));opacity:0}}
+
+/* home: a torch beam sweeps over the banner, and follows the pointer */
+.mo .hero{position:relative}
+.mo .hero::before,.mo .hero::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1}
+.mo .hero::before{inset:-80%;background:radial-gradient(circle 190px at var(--hx,50%) var(--hy,50%),rgba(255,226,150,.34),rgba(255,214,120,.12) 55%,transparent 72%);mix-blend-mode:screen;transition:opacity .3s;animation:moTorch 9s ease-in-out infinite alternate}
+.mo .hero.lit::before{inset:0;animation:none;transform:none}
+.mo .hero::after{background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.26) 50%,transparent 58%);transform:translateX(-100%);animation:moGlint 7s ease-in-out 1.4s infinite}
+@keyframes moTorch{0%{transform:translate(-13%,-5%)}50%{transform:translate(2%,6%)}100%{transform:translate(13%,-4%)}}
+@keyframes moGlint{0%{transform:translateX(-100%)}22%,100%{transform:translateX(100%)}}
+
+/* tiles: tilt toward the pointer, wake their icon, slide their bricks */
+.mo .tile{transition:transform .18s ease-out,border-color .2s,box-shadow .2s}
+.mo .tile:hover,.mo .tile:focus-visible{border-color:var(--brown-line);box-shadow:0 10px 0 var(--line),0 18px 26px rgba(56,32,15,.2)}
+.mo .tile:hover::before,.mo .tile:focus-visible::before{animation:moBricks .8s linear infinite}
+@keyframes moBricks{to{background-position:32px 0}}
+.mo .tile .ico,.mo .goal .ico{width:max-content;transform-origin:50% 80%}
+.mo .tile:hover .ico,.mo .tile:focus-visible .ico,.mo .goal>div:hover>.ico{animation:moWiggle .7s ease-in-out}
+@keyframes moWiggle{0%,100%{transform:none}20%{transform:rotate(-16deg) scale(1.18)}45%{transform:rotate(13deg) scale(1.22)}70%{transform:rotate(-7deg) scale(1.1)}}
+.mo .bonustag{animation:moTag 3.2s ease-in-out infinite}
+@keyframes moTag{0%,86%,100%{transform:none}90%{transform:rotate(-5deg) scale(1.08)}95%{transform:rotate(4deg) scale(1.08)}}
+.mo .homestats a,.mo .easychips li{transition:transform .18s ease-out}
+.mo .homestats a:hover,.mo .easychips li:hover{transform:translateY(-3px)}
+.mo .homestats a:first-child span{display:inline-block;transform-origin:50% 90%;animation:moFlame 1.5s ease-in-out infinite}
+@keyframes moFlame{0%,100%{transform:none}30%{transform:scale(1.08,1.16) rotate(-4deg)}65%{transform:scale(.97,1.06) rotate(4deg)}}
+
+/* buttons: a light sweep on hover; the "next" button nudges forward */
+.mo a.btn,.mo button.btn{position:relative;overflow:hidden;transition:transform .15s ease-out,filter .15s}
+.mo .btn::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.42) 50%,transparent 65%);transform:translateX(-110%)}
+.mo .btn:hover:not(:disabled)::after{transform:translateX(110%);transition:transform .55s ease-out}
+.mo .btn:hover:not(:disabled):not(:active){transform:translateY(-2px)}
+.mo .pager .next{animation:moNudge 3.6s ease-in-out infinite}
+.mo .pager .next:hover{animation:none}
+@keyframes moNudge{0%,76%,100%{translate:0}84%{translate:7px}92%{translate:-2px}}
+.mo nav.top a:not(.brand){transition:background .18s,border-color .18s,transform .18s}
+.mo nav.top a:not(.brand):hover{transform:translateY(-2px)}
+.mo .brand img{transition:transform .25s}
+.mo .brand:hover img{transform:rotate(-2deg) scale(1.05)}
+
+/* learning path: the step you are on glows */
+.mo .sp-now .sp-dot{animation:moGlow 2s ease-out infinite}
+@keyframes moGlow{0%{box-shadow:0 0 0 0 rgba(242,170,60,.65)}70%,100%{box-shadow:0 0 0 12px rgba(242,170,60,0)}}
+
+/* learning pages */
+.mo .area,.mo .tab,.mo .q-opt,.mo .gl div{transition:transform .16s ease-out,background-color .16s,border-color .16s,box-shadow .16s}
+.mo .area:hover{transform:translateY(-3px)}
+.mo .tab:hover,.mo .q-opt:hover:not(:disabled){transform:translateX(4px)}
+.mo .gl div:hover{transform:translateY(-3px);border-color:var(--brown-line)}
+.mo .phases li{transition:border-color .25s,box-shadow .25s}
+.mo .lvl span.ok{animation:moPop .32s ease-out both}
+@keyframes moPop{from{scale:.7}60%{scale:1.1}}
+.mo .demobar i{background-size:28px 12px;animation:moDemoBar 1.4s linear infinite}
+@keyframes moDemoBar{to{background-position:28px 0}}
+.mo .say .face{animation:moBob 2.4s ease-in-out infinite}
+@keyframes moBob{50%{transform:translateY(-5px) rotate(4deg)}}
+
+/* card of the day */
+.mo .cotd-img{position:relative;transition:transform .14s ease-out,box-shadow .2s}
+.mo .cotd-img::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;mix-blend-mode:screen;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.55),rgba(255,214,120,.22) 30%,transparent 60%)}
+.mo .cotd-img:hover::after{opacity:1}
+.mo .cotd-img:hover{box-shadow:0 18px 34px rgba(0,0,0,.34)}
+
+/* sparks and confetti */
+.mo-bit{position:fixed;left:0;top:0;z-index:9500;pointer-events:none;font-style:normal;line-height:1}
+@media print{.mo-lens,.mo-gutter,.mo-bit{display:none}}
+/* phones: the on/off button sits inside the opened menu */
+@media (max-width:640px){.motionbtn{display:none;order:6;min-height:40px;padding:6px 16px;border-radius:999px}nav.top.open .motionbtn{display:block}}

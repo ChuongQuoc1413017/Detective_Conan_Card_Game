@@ -7,6 +7,8 @@ const GAMES = +process.argv[2] || 6;
 const EXPOSE = "window.__ft={G:function(){return G},makeDaily:makeDaily,startGame:startGame,recGet:recGet,suggest:function(){var t=suggest();return [t,SUG]},seatOf:function(p){return seatOf(p)}};";
 const ctx = load({ practice: true, patch: s => s.replace("window.__practice={", EXPOSE + "window.__practice={") });
 const T = ctx.__ft;
+/* skip the pauses between moves: with them a long guided game outlasted the step limit in drive() */
+ctx.setTimeout = f => setTimeout(f, 0);
 let bad = 0;
 const check = (name, ok, info) => { console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : " " + (info || ""))); if (!ok) bad++; };
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -78,6 +80,7 @@ async function drive(G, limit) {
   const G = T.G();
   check("guided game plays the Novice", G.bot[1] === "easy" && G.tutor);
   await drive(G, 40000);
+  check("the guided game finishes", !!G.over, "stopped at turn " + G.turn);
   await run;
   const after = T.recGet(), played = k => (after.w[k] || 0) + (after.l[k] || 0) - ((before.w[k] || 0) + (before.l[k] || 0));
   check("the guided game is recorded against the Novice", played("easy") === 1 && after.tutor === 1, JSON.stringify(after));

@@ -109,7 +109,7 @@ var regUnits=[],regTexts=[],regOpts=[];
   var h='<p class="sp-head" data-vi="Bước '+(cur+1)+' / '+P.length+'">Step '+(cur+1)+' of '+P.length+'</p><ol>';
   P.forEach(function(x,i){
     var st=i===cur?"now":seen[x[0]]?"done":"todo";
-    h+='<li class="sp-'+st+'"><a href="'+x[0]+'"'+(i===cur?' aria-current="step"':'')+'><span class="sp-dot" aria-hidden="true">'+(st==="done"?"✓":(i+1))+'</span><span class="sp-lbl" data-vi="'+x[1]+' '+x[3]+'">'+x[1]+' '+x[2]+'</span></a></li>';
+    h+='<li class="sp-'+st+'"><a href="'+x[0]+'"'+(i===cur?' aria-current="step"':'')+'><span class="sp-dot" aria-hidden="true">'+(st==="done"?"✓":(i+1))+'</span><span class="sp-lbl" data-vi="'+x[3]+'">'+x[2]+'</span></a></li>';
   });
   nav.innerHTML=h+'</ol>';
   main.insertBefore(nav,main.firstChild);
@@ -120,6 +120,13 @@ var regUnits=[],regTexts=[],regOpts=[];
   var b=document.createElement("button");b.type="button";b.className="menubtn";b.setAttribute("aria-expanded","false");
   b.setAttribute("data-vi","☰ Mục lục");b.innerHTML="☰ Menu";
   var sw=wrap.querySelector("[data-langsw]");wrap.insertBefore(b,sw?sw.nextSibling:null);
+  /* grouped menus: open on click, close on Escape, on a click elsewhere, or when another one opens */
+  var groups=[].slice.call(nav.querySelectorAll(".navbtn"));
+  function openGroup(g){groups.forEach(function(x){x.setAttribute("aria-expanded",String(x===g))})}
+  groups.forEach(function(g){g.addEventListener("click",function(){openGroup(g.getAttribute("aria-expanded")==="true"?null:g)})});
+  document.addEventListener("click",function(e){if(!e.target.closest||!e.target.closest(".navgrp"))openGroup(null)});
+  nav.addEventListener("focusout",function(e){if(e.relatedTarget&&!(e.relatedTarget.closest&&e.relatedTarget.closest(".navgrp")))openGroup(null)});
+  document.addEventListener("keydown",function(e){var g=groups.filter(function(x){return x.getAttribute("aria-expanded")==="true"})[0];if(e.key==="Escape"&&g){openGroup(null);g.focus()}});
   function set(open){nav.classList.toggle("open",open);b.setAttribute("aria-expanded",String(open))}
   b.addEventListener("click",function(){set(!nav.classList.contains("open"))});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&nav.classList.contains("open")){set(false);b.focus()}});
@@ -440,7 +447,7 @@ var mc=$("#mailCopy");if(mc)mc.addEventListener("click",function(){
 });
 /* ===== Tap a game word to see what it means (meanings come from the glossary GL / GL_VI above) ===== */
 (function(){
-  var PAGES={"":1,"index.html":1,"board.html":1,"turn.html":1,"actions.html":1,"demo.html":1,"practice.html":1,"quiz.html":1};
+  var PAGES={"":1,"index.html":1,"board.html":1,"turn.html":1,"actions.html":1,"demo.html":1,"practice.html":1,"quiz.html":1,"strategy.html":1};
   var file=(location.pathname.split("/").pop()||"").toLowerCase(),main=document.querySelector("main");
   if(!PAGES[file]||!main||!window.MutationObserver)return;
   /* glossary row -> words to underline [English, Vietnamese]; very common words (Scene, Evidence, Level) are left out */
@@ -461,7 +468,7 @@ var mc=$("#mailCopy");if(mc)mc.addEventListener("click",function(){
     try{RX[lang]={re:new RegExp(src,"gu"),map:map}}catch(e){RX[lang]=null}
     return RX[lang];
   }
-  var SKIP="a,button,summary,label,select,textarea,input,h1,h2,h3,code,script,style,.term,.steppath,.story,.tiles,.easychips,#funfact,.cotd,.pc,.slot,[data-a],.lens,.dkq,.ctype,.termpop,.mono,.saybub";
+  var SKIP="a,button,summary,label,select,textarea,input,h1,h2,h3,code,script,style,.term,.steppath,.lead,.data thead,.story,.tiles,.easychips,#funfact,.cotd,.pc,.slot,[data-a],.lens,.dkq,.ctype,.termpop,.mono,.saybub";
   var GAME=".whybox,.gtip,.prompt,.coach,.recap";
   var pass=0,REG=new Set(regTexts.map(function(r){return r.n})); /* text nodes the EN/VI switch rewrites in place: never split them */
   function blockOf(el){return el.closest("p,li,td,dd,.note,.why,.prompt,.coach,div")||el}

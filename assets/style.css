@@ -254,7 +254,7 @@ nav a{padding:12px 9px}
   --bg:#f6ead8; --surface:#fffaf1; --surface2:#eddcc2; --fg:#4a3222; --muted:#765b46; --line:#dcc29d;
   --accent:#9c5a2d; --accent-fg:#fff; --gold:#8a5c00; --gold-bg:#fff0bd; --good:#1f7a4c; --good-bg:#d8f5e3; --bad:#c4392f; --bad-bg:#ffe0da;
   --brown:#a8703f; --brown-fg:#fff; --brown-line:#b98a5c;
-  --font-display:'Baloo 2','Nunito',system-ui,sans-serif;
+  --font-display:'Bricolage Grotesque','Nunito',system-ui,sans-serif;
   --font-body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
   --navy:#0b1530;
   --bricks:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'%3E%3Cg fill='%23b07d4f' fill-opacity='.11'%3E%3Crect x='2' y='2' width='36' height='16' rx='6'/%3E%3Crect x='42' y='2' width='36' height='16' rx='6'/%3E%3Crect x='22' y='22' width='36' height='16' rx='6'/%3E%3Crect x='-18' y='22' width='36' height='16' rx='6'/%3E%3Crect x='62' y='22' width='36' height='16' rx='6'/%3E%3C/g%3E%3C/svg%3E");

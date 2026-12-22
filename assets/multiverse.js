@@ -835,7 +835,7 @@ function drawCard(c, x, y, w, h, deckKey) {
   ctx.lineWidth = c.tr ? 2.5 : 1.2; ctx.strokeStyle = c.tr ? "#4fb6ff" : "rgba(0,0,0,.35)"; rr(x, y, w, h, 5); ctx.stroke();
   ctx.fillStyle = "#1b1530"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = "700 9px 'Nunito',system-ui,sans-serif"; ctx.fillText(shortName(c.n), x + w / 2, y + 18);
-  ctx.font = "800 14px 'Baloo 2',system-ui,sans-serif"; ctx.fillText(c.ap / 1000 + "k", x + w / 2, y + 34);
+  ctx.font = "800 14px 'Bricolage Grotesque',system-ui,sans-serif"; ctx.fillText(c.ap / 1000 + "k", x + w / 2, y + 34);
   ctx.font = "700 9px 'Nunito',system-ui,sans-serif"; ctx.fillText("🔑" + c.lp + (c.sw ? " ⚡" : "") + (c.as ? " 💥" : ""), x + w / 2, y + 48);
   if (sleep) { ctx.font = "12px sans-serif"; ctx.fillText("💤", x + w - 9, y + h - 8); }
   if (c.fr) { ctx.font = "10px sans-serif"; ctx.fillText("✨", x + 9, y + h - 8); }
@@ -884,7 +884,7 @@ function draw(now) {
   ctx.beginPath(); ctx.moveTo(pr * CW + BW / 2, py0); ctx.lineTo(pr * CW + BW / 2, py1); ctx.stroke(); ctx.setLineDash([]);
 
   /* turn labels: each turn is two tables, one per player */
-  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 30px 'Baloo 2',system-ui,sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 30px 'Bricolage Grotesque',system-ui,sans-serif";
   for (var p = 0; p <= maxP; p += 2) {
     var lx = p * CW + (CW + BW) / 2;
     if (lx < vx0 - CW || lx > vx1 + CW) continue;
@@ -903,7 +903,7 @@ function draw(now) {
       ctx.beginPath(); ctx.moveTo(a.x + BW / 2, a.y + (l > t.parent.l ? BH : 0)); ctx.bezierCurveTo(a.x + BW / 2, rowY, a.x + BW / 2, rowY, t.start * CW + BW / 2, rowY); ctx.stroke();
     }
     ctx.globalAlpha = act ? 1 : 0.45;
-    ctx.textAlign = "right"; ctx.font = "800 34px 'Baloo 2',system-ui,sans-serif";
+    ctx.textAlign = "right"; ctx.font = "800 34px 'Bricolage Grotesque',system-ui,sans-serif";
     ctx.fillStyle = own === null ? "#e6defc" : SIDE_COL[own];
     ctx.fillText(lName(l), t.start * CW - 24, rowY - (act ? 0 : 12));
     if (!act) { ctx.font = "700 15px 'Nunito',system-ui,sans-serif"; ctx.fillText(L("resting", "tạm nghỉ"), t.start * CW - 24, rowY + 18); }
@@ -939,7 +939,7 @@ function draw(now) {
         ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 11px 'Nunito',system-ui,sans-serif"; ctx.fillStyle = hexA(SIDE_COL[mover], 0.95);
         ctx.fillText("— " + pName(mover) + L(" to move", " đi") + " —", o.x + BW / 2, o.y + BH / 2);
       } else {
-        ctx.fillStyle = SIDE_COL[mover]; ctx.font = "800 60px 'Baloo 2',system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = SIDE_COL[mover]; ctx.font = "800 60px 'Bricolage Grotesque',system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(r.s.P[vw].ev.length + "–" + r.s.P[1 - vw].ev.length, o.x + BW / 2, o.y + BH / 2);
       }
       ctx.textBaseline = "middle"; ctx.textAlign = "center";
