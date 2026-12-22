@@ -40,6 +40,7 @@ const shape=(trig,op,more)=>find((r,c)=>r.abs.some(a=>a.trig===trig&&a.conds.len
   G=board();[p,o]=G.p;if(raw){c=card(raw.card_num);p.hand=[c];const top=o.deck[o.deck.length-1];await T.enterChar(p,c,{});check('investigate moves top card to bottom',o.deck.length===20&&o.deck[o.deck.length-1]!==top,raw.card_num)}
   raw=find(r=>r.abs.some(a=>a.trig==='disguise'&&a.conds.every(k=>k.c==='file')));
   if(raw){G=board();[p,o]=G.p;const mine=put(p,plain(2,1000,1)),foe=put(o,plain(3,2000,1),'sleep');const d=card(raw.card_num);d.ap=9000;p.hand=[d];G.sim=true;
+    G.force={kind:'cut',pl:0,v:'d'+d.uid}; /* this checks the rule, not the bot: left to itself, the bot sometimes passes */
     await T.contact(0,mine,foe);check('disguise swaps in and wins',p.scene.length===1&&p.scene[0].uid===d.uid&&!o.scene.includes(foe)&&p.deck[0].lv===2,raw.card_num+' '+p.scene.map(x=>x.n))}
   raw=find((r,c)=>r.abs.some(a=>a.trig==='hira'&&a.steps.length===1&&a.steps[0].op==='selfToPA'));
   if(raw){G=board();[p]=G.p;c=card(raw.card_num);const claimed=await T.hirameki(p,c);check('flash moves card to Partner area',claimed===true&&p.pa[0]===c,raw.card_num)}
