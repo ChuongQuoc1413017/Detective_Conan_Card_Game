@@ -643,10 +643,15 @@ function logText(code) {
 }
 
 /* ---------- the table panel (HTML) under the multiverse ---------- */
+/* the card's picture from the Card_List folder; if it is missing the card still reads fine as text */
+function cardPic(c, deckKey) {
+  var f = DECKS[deckKey].cards.find(function (x) { return x.k === c.k; });
+  return f && f.im ? '<span class="mv-pic"><img src="Card_List/' + f.im + '.webp" alt="" onerror="this.parentNode.remove()"></span>' : "";
+}
 function cardHtml(c, extra, deckKey) {
   var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st && c.st !== "active";
   var kw = (c.sw ? '<i title="Swift">⚡</i>' : "") + (c.as ? '<i title="Assault">💥</i>' : "") + (c.ci ? '<i title="Cut-in">✂️+' + c.ci / 1000 + "k</i>" : "") + (c.fr ? '<i title="Just entered">✨</i>' : "") + (c.tr ? '<i title="Time traveller">🌌</i>' : "");
-  return '<div class="mv-card' + (sleep ? " mv-sleep" : "") + '" style="--cc:' + col + '"><b>' + esc(c.n) + '</b><span class="mv-cs">' +
+  return '<div class="mv-card' + (sleep ? " mv-sleep" : "") + '" style="--cc:' + col + '">' + cardPic(c, deckKey) + '<b>' + esc(c.n) + '</b><span class="mv-cs">' +
     (c.t === "e" ? L("Event", "Sự kiện") + " · Lv " + c.lv + "<br>" + (c.ef === "draw" ? L("Draw 2", "Rút 2") : L("Remove 1 opposing character with AP ≤ 6000", "Loại 1 nhân vật đối thủ có AP ≤ 6000"))
       : "Lv " + c.lv + " · " + c.ap / 1000 + "k AP · 🔑" + c.lp) + "</span>" +
     (kw ? '<span class="mv-kw">' + kw + "</span>" : "") + (sleep ? '<span class="mv-zz" title="Asleep">💤</span>' : "") + (extra ? '<span class="mv-acts">' + extra + "</span>" : "") + "</div>";
@@ -826,7 +831,32 @@ function arrow(a, b, col, w) {
   ctx.restore();
 }
 function shortName(n) { if (n.length <= 11) return n; var w = n.split(" "); return w[0].length > 3 && w[0].length <= 11 ? w[0] : n.slice(0, 10) + "…"; }
+var PICS = {};
+/* the picture for a card on the map: null until it has loaded */
+function mapPic(c, deckKey) {
+  var id = deckKey + c.k, p = PICS[id];
+  if (p === undefined) {
+    var f = DECKS[deckKey].cards.find(function (q) { return q.k === c.k; });
+    p = PICS[id] = f && f.im && typeof Image === "function" ? new Image() : null;
+    if (p) { p.onload = function () { dirty = true; }; p.src = "Card_List/" + f.im + ".webp"; }
+  }
+  return p && p.complete && p.naturalWidth ? p : null;
+}
 function drawCard(c, x, y, w, h, deckKey) {
+  var pic = mapPic(c, deckKey);
+  if (pic) {
+    var asleep = c.st !== "active", iw = pic.naturalWidth, ih = pic.naturalHeight, sh = Math.min(ih, iw * (h - 13) / w);
+    ctx.save(); ctx.globalAlpha *= asleep ? 0.6 : 1;
+    rr(x, y, w, h, 5); ctx.save(); ctx.clip();
+    ctx.drawImage(pic, 0, ih * 0.1, iw, Math.min(sh, ih * 0.9), x, y, w, h - 13);
+    ctx.fillStyle = "#101c33"; ctx.fillRect(x, y + h - 13, w, 13); ctx.restore();
+    ctx.lineWidth = c.tr ? 2.5 : 1.5; ctx.strokeStyle = c.tr ? "#4fb6ff" : "rgba(255,255,255,.55)"; rr(x, y, w, h, 5); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 9px 'Nunito',system-ui,sans-serif";
+    ctx.fillText(c.ap / 1000 + "k · " + c.lp, x + w / 2, y + h - 6);
+    if (asleep) { ctx.font = "13px sans-serif"; ctx.fillText("💤", x + w - 10, y + 10); }
+    if (c.fr) { ctx.font = "11px sans-serif"; ctx.fillText("✨", x + 9, y + 10); }
+    ctx.restore(); return;
+  }
   var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st !== "active";
   ctx.save();
   ctx.globalAlpha *= sleep ? 0.55 : 1;

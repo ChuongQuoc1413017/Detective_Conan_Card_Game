@@ -4854,21 +4854,33 @@ function slot(c,o){
   var st=c.state==="sleep"?"Sleeping":c.state==="stun"?"Stunned":(c.fresh?"Just arrived":"Active");
   return '<button class="slot ch '+c.state+(c.fresh&&c.state==="active"?" fresh":"")+'" data-a="info" data-v="'+c.uid+'" data-u="'+c.uid+'">'+cimg(c.set,c.img,"sl",c.n)+'<b>'+c.n+'</b><span>AP '+apOf(c,o)+' · LP '+lpOf(c)+'</span><span class="s2">'+st+((c.under||[]).length?' · 📎'+c.under.length:'')+'</span></button>';
 }
+/* the strip between the two sides: whose turn it is and how close each player is to solving the case */
+function raceHTML(){
+  function side(p,cls,who){
+    var n=Math.min(p.ev.length,p.lv);
+    return '<div class="rc '+cls+(p.ev.length>=p.lv?' full':'')+'"><span class="dot dk-'+p.def.color+'"></span><span class="rcn">'+who+'<span class="rcd"> · '+(p.def.custom?p.def.name:nmz(p.def.name))+'</span></span><b>'+p.ev.length+' / '+p.lv+'</b><i class="rcb"><i style="width:'+(p.lv>0?Math.round(100*n/p.lv):100)+'%"></i></i></div>';
+  }
+  function nameOf(p,isMe){return G.hot?TT("Player "+(seatOf(p)+1),"Người chơi "+(seatOf(p)+1)):isMe?TT("You","Bạn"):TT("Opponent","Đối thủ")}
+  var t=G.over?TT("Game over","Hết ván"):G.turn<=0?TT("Opening hands","Bài mở đầu"):G.cur===0?(G.hot?nameOf(G.p[0],true):TT("Your turn","Lượt của bạn")):TT("Opponent's turn","Lượt đối thủ");
+  return '<div class="race">'+side(G.p[1],"rc-op",nameOf(G.p[1],false))+'<div class="rcv">'+t+'</div>'+side(G.p[0],"rc-me",nameOf(G.p[0],true))+'</div>';
+}
 function mat(p,isMe){
   var d=p.def,pt={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner],pips="";
   for(var k=0;k<p.lv;k++)pips+='<i class="'+(k<p.ev.length?"on":"")+'"></i>';
+  /* the first seven FILE cards: seven (with the partner after an Assist) open the solution phase */
+  var fpips="",fn=p.file.length+(p.partner==="file"?1:0);for(var f=0;f<7;f++)fpips+='<i class="'+(f<fn?"on":"")+'"></i>';
   var last=p.rem[p.rem.length-1];
   var who=G.hot?TT("Player "+(seatOf(p)+1),"Người chơi "+(seatOf(p)+1))+(isMe?TT(" (your turn)"," (tới lượt)"):""):(isMe?"You":"Opponent");
-  var h='<div class="mat '+(isMe?"mat-me":"mat-op")+'"><div class="mono matlabel">'+who+' · '+d.name+'</div>';
+  var h='<div class="mat '+(isMe?"mat-me":"mat-op")+(!G.over&&G.turn>0&&G.p[G.cur]===p?" turn":"")+'"><div class="mono matlabel">'+who+' · '+d.name+'</div>';
   h+='<div class="cell c-scene"><div class="mono">Scene</div><div class="slotrow">'+[0,1,2,3,4].map(function(n){return slot(p.scene[n],p)}).join("")+'</div></div>';
   h+='<div class="cell c-partner"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="zoomp" data-v="'+p.i+'" title="Enlarge">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</button><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span>'+(p.pa.length?'<span>'+TT("Partner area: ","Khu Cộng sự: ")+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
   h+='<div class="cell c-case"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="zoomk" data-v="'+p.i+'" title="Enlarge">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><b>'+d.caze.n+'</b><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></div>';
   h+='<div class="cell c-evidence"><div class="mono">Evidence area</div><div class="big">'+p.ev.length+' / '+p.lv+'</div><div class="pips">'+pips+'</div><span>Needed to solve the case</span>'+(p.ev.some(function(x){return x.up})?'<span>'+TT("Face up: ","Ngửa: ")+p.ev.filter(function(x){return x.up}).map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
-  h+='<div class="cell c-file"><div class="mono">FILE area</div><div class="big">'+p.file.length+(p.partner==="file"?" + 1":"")+'</div><span>Level cap '+cap(p)+(p.partner==="file"?" (partner counts)":"")+'</span>'+(p.partner==="file"?'<span class="filepartner">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</span>':'')+'</div>';
-  h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="big">'+p.deck.length+'</div><span>cards left</span></div>';
-  h+='<div class="cell c-remove"><div class="mono">Remove area</div><button type="button" class="chip" data-a="rem" data-v="'+p.i+'">'+p.rem.length+' card'+(p.rem.length===1?"":"s")+' · view list</button>'+(last?'<span class="lastrem">Latest: '+last.n+'</span>':'')+(isMe?'<button type="button" class="chip" data-a="log">Game log · view</button>':'')+'</div>';
+  h+='<div class="cell c-file"><div class="mono">FILE area</div><div class="big">'+p.file.length+(p.partner==="file"?" + 1":"")+'</div><div class="pips fpips" aria-hidden="true">'+fpips+'</div><span>Level cap '+cap(p)+(p.partner==="file"?" (partner counts)":"")+'</span>'+(p.partner==="file"?'<span class="filepartner">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</span>':'')+'</div>';
+  h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="pile'+(p.deck.length?'':' empty')+'"><div class="big">'+p.deck.length+'</div></div><span>cards left</span></div>';
+  h+='<div class="cell c-remove"><div class="mono">Remove area</div>'+(last&&last.img?'<span class="lastpic" aria-hidden="true">'+cimg(last.set,last.img,"lp","")+'</span>':'')+'<button type="button" class="chip" data-a="rem" data-v="'+p.i+'">'+p.rem.length+' card'+(p.rem.length===1?"":"s")+' · view list</button>'+(last?'<span class="lastrem">Latest: '+last.n+'</span>':'')+(isMe?'<button type="button" class="chip" data-a="log">Game log · view</button>':'')+'</div>';
   if(isMe)h+='<div class="cell c-hand"><div class="mono">Hand ('+p.hand.length+')</div><span class="swipehint">'+TT("Swipe for more cards · tap a picture to read the whole card","Vuốt để xem thêm · chạm vào hình để đọc cả lá")+'</span><div class="hand">'+p.hand.map(function(c){return handCard(c,p)}).join("")+'</div></div><div class="cell c-act'+(G.mull||G.ask?' busy':'')+'"><div class="mono">Your turn actions</div><div class="barstat">'+barStat()+'</div>'+controls(p)+'<div class="action-prompt-slot"></div>'+((G.over||G.act)?'<div class="barmenu"><button class="btn ghost" data-a="menu">'+(G.over?"Play again":"Back to deck choice")+'</button></div>':'')+'</div>';
-  else {var rev=OPP_HAND_REVEALED;h+='<div class="cell c-hand opp-hand'+(rev?' opp-revealed':'')+'"><div class="mono">Opponent hand ('+p.hand.length+')</div>'+(rev?'<span class="reveal-note">Revealed by card effect</span><button type="button" class="btn ghost finish-reveal" data-a="finishReveal">Finish reveal</button><div class="hand">'+p.hand.map(opponentHandCard).join("")+'</div>':'<div class="hand">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'">Hidden<br>card</div>'}).join("")+'</div><span>Hidden until a reveal effect resolves.</span>')+'</div>'; }
+  else {var rev=OPP_HAND_REVEALED;h+='<div class="cell c-hand opp-hand'+(rev?' opp-revealed':'')+'"><div class="mono">Opponent hand ('+p.hand.length+')</div>'+(rev?'<span class="reveal-note">Revealed by card effect</span><button type="button" class="btn ghost finish-reveal" data-a="finishReveal">Finish reveal</button><div class="hand">'+p.hand.map(opponentHandCard).join("")+'</div>':'<div class="hand">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div>')+'</div>'; }
   return h+'</div>';
 }
 function opponentHandCard(c){var head=c.t==="c"?'<b>'+c.n+'</b><span>Level '+c.lv+' · AP '+c.ap+' · LP '+c.lp+'</span>':'<b>'+c.n+'</b><span>Event · Level '+c.lv+'</span>';return '<div class="pc opp-card" data-v="'+c.uid+'" data-u="'+c.uid+'">'+cimg(c.set,c.img,"th",c.n)+head+'<small>'+c.txt+'</small></div>';}
@@ -4954,7 +4966,7 @@ function render0(){
   if(G.rv!==undefined&&G.rv!==null)h+=replayHTML();
   h+=coachHTML();
   if(G.recap&&G.recap.length)h+='<div class="note recap" style="margin:0"><b>'+(G.cur===1?"What the opponent is doing":"What the opponent did last turn")+'</b><ol class="tight" style="margin:6px 0">'+G.recap.map(function(l){return "<li>"+l+"</li>"}).join("")+'</ol><span>'+"Opponent evidence: "+G.recapStart[1]+" → "+op.ev.length+". Your evidence: "+G.recapStart[0]+" → "+me.ev.length+"."+'</span></div>';
-  h+=sayHTML()+mat(op,false)+mat(me,true);
+  h+=sayHTML()+'<div class="felt">'+mat(op,false)+raceHTML()+mat(me,true)+'</div>';
   h+='<div class="under">';
   h+='<div class="mid">';
   if(G.over){

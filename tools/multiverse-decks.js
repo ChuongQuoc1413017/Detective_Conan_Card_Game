@@ -6,10 +6,13 @@ const src = fs.readFileSync(path.join(__dirname, "..", "practice.js"), "utf8");
 let i = src.indexOf("DECKS={") + 6, d = 0, j = i;
 for (; j < src.length; j++) { const c = src[j]; if (c === "{") d++; else if (c === "}" && !--d) break; }
 const D = eval("(" + src.slice(i, j + 1) + ")"), out = {};
+/* which picture in Card_List belongs to each card (the same table practice.js uses) */
+const SETS = eval("(" + /var SETS=(\{.*?\});/.exec(src)[1] + ")");
+const pic = (k, i) => { const S = SETS[k]; return S[0] + "/" + S[1] + ("00" + (S[2] ? S[2][i] : i + 2)).slice(-3); };
 for (const k in D) {
   const x = D[k];
   out[k] = { name: x.name, color: x.color, partner: x.partner, caze: { n: x.caze.n, lv: x.caze.lv },
-    cards: x.cards.map(c => { const r = { k: c.k, n: c.n, lv: c.lv, x: c.x };
+    cards: x.cards.map((c, n) => { const r = { k: c.k, im: pic(k, n), n: c.n, lv: c.lv, x: c.x };
       if (c.t === "e") r.t = "e"; else { r.ap = c.ap; r.lp = c.lp; if (c.swift) r.sw = 1; if (c.assault) r.as = 1; if (c.cutin) r.ci = c.cutin; }
       return r; }) };
 }

@@ -878,11 +878,16 @@ function reveal(j, card) {
 function catName(id) { return [L("Suspect", "Nghi phạm"), L("Trick", "Mánh khóe"), L("Place", "Địa điểm")][E.cat(id)]; }
 
 /* ---------- drawing ---------- */
+/* the card's picture from the Card_List folder; if it is missing the card still reads fine as text */
+function cardPic(c, deckKey) {
+  var f = DECKS[deckKey].cards.find(function (x) { return x.k === c.k; });
+  return f && f.im ? '<span class="cl-pic"><img src="Card_List/' + f.im + '.webp" alt="" onerror="this.parentNode.remove()"></span>' : "";
+}
 function cardHtml(c, deckKey, extra, mini) {
   var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st && c.st !== "active";
   var kw = (c.sw ? '<i title="Swift">⚡</i>' : "") + (c.as ? '<i title="Assault">💥</i>' : "") + (c.ci ? '<i title="Cut-in">✂️+' + c.ci / 1000 + "k</i>" : "") + (c.fr ? '<i title="' + L("Just entered", "Vừa vào sân") + '">✨</i>' : "");
   var stats = c.t === "e" ? (c.ef === "draw" ? L("Event · draw 2", "Sự kiện · rút 2") : L("Event · remove ≤6000 AP", "Sự kiện · loại ≤6000 AP")) : c.ap + " AP · " + c.lp + " LP";
-  return '<div class="cl-card' + (mini ? " mini" : "") + (sleep ? " zz" : "") + '" style="--cc:' + col + '"><span class="cl-lv">' + c.lv + "</span><b>" + esc(c.n) + '</b><span class="cl-cs">' + stats + "</span>" + (kw ? '<span class="cl-kw">' + kw + "</span>" : "") + (sleep ? '<span class="cl-zz">💤</span>' : "") + (extra || "") + "</div>";
+  return '<div class="cl-card' + (mini ? " mini" : "") + (sleep ? " zz" : "") + '" style="--cc:' + col + '">' + cardPic(c, deckKey) + '<span class="cl-lv">' + c.lv + "</span><b>" + esc(c.n) + '</b><span class="cl-cs">' + stats + "</span>" + (kw ? '<span class="cl-kw">' + kw + "</span>" : "") + (sleep ? '<span class="cl-zz">💤</span>' : "") + (extra || "") + "</div>";
 }
 function btn(label, data, err, cls) {
   /* an unavailable button stays tappable and says why (phones have no hover tooltips) */
@@ -917,7 +922,7 @@ function renderRival(pi) {
     if (choosing && c.st !== "active") extra = '<div class="cl-acts">' + btn("🎯 " + L("Attack", "Tấn công"), "atk:" + pi + ":" + j, dry("attack", { c: ui.attackFrom, o: pi, t: j }), "warn") + "</div>";
     return cardHtml(c, P.key, extra, true);
   }).join("") : '<p class="cl-none">' + L("No characters yet", "Chưa có nhân vật") + "</p>") + "</div>";
-  h += '<div class="cl-backs" aria-label="' + esc(L("Clue cards", "Lá manh mối")) + '">' + P.clues.map(function () { return '<span class="cl-back">🗂️</span>'; }).join("") + "</div>";
+  h += '<div class="cl-backs" aria-label="' + esc(L("Clue cards", "Lá manh mối")) + '">' + P.clues.map(function () { return '<span class="cl-back"></span>'; }).join("") + "</div>";
   box.innerHTML = h;
   box.classList.toggle("on", G.s.turn === pi && !G.s.over);
   box.style.setProperty("--sc", SEAT_COL[pi]);
