@@ -59,7 +59,7 @@ Steps 1–6 show a progress bar; tap a dot to jump. The **EN / VI** buttons swit
 - **📈 Strategy guide:** turn clock, level curve, AP benchmarks, color comparison and a draw-odds tool (`strategy.html`, `assets/strategy.js`).
 - **🧮 Rule helpers:** level check (`turn.html`), case checker and AP calculator (`actions.html`).
 - **📖 Glossary:** game words are underlined across the site; tap one for its meaning and Japanese term.
-- **🔍 Detective School:** five short courses for kids (detective skills, body language, staying safe, polymath, creativity), each with activities and a printable certificate (`assets/school.js`).
+- **🔍 Detective School:** five short courses for kids (detective skills, body language, staying safe, polymath, creativity), 32 lessons in all, each with a worked example, an activity, a harder challenge and an offline mission, plus a printable certificate per course (`assets/school.js`, `assets/school-extra.js`).
 - **⭐ Quiz:** one question at a time, with explanations; best score saved.
 
 **Bot levels**

@@ -9,8 +9,8 @@ function T(x,y){if(Array.isArray(x))return LANG==="vi"?x[1]:x[0];return LANG==="
 function esc(v){return String(v==null?"":v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 var KEY="conanSchool";
-var ST={done:{},name:"",at:0};
-try{var sv=JSON.parse(localStorage.getItem(KEY)||"null");if(sv){ST.done=sv.done||{};ST.name=sv.name||"";ST.at=+sv.at||0;if(sv.pos)ST.pos=sv.pos;ST.track=+sv.track||0}}catch(e){}
+var ST={done:{},star:{},went:{},name:"",at:0},EX=window.SCHOOL_EXTRA||{};
+try{var sv=JSON.parse(localStorage.getItem(KEY)||"null");if(sv){ST.done=sv.done||{};ST.name=sv.name||"";ST.at=+sv.at||0;ST.star=sv.star||{};ST.went=sv.went||{};if(sv.pos)ST.pos=sv.pos;ST.track=+sv.track||0}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}}
 
 /* ---------- the lessons ---------- */
@@ -57,11 +57,18 @@ var LESSONS=[
    ["Guess: “Maybe the wind blew the paper away.” Fine to have, but test it.","Phỏng đoán: “Có lẽ gió thổi tờ giấy bay mất.” Cứ đoán, nhưng phải kiểm tra."],
    ["Never treat a person as guilty because of an opinion.","Đừng bao giờ coi ai đó có lỗi chỉ vì một ý kiến."]],
  act:"sort"},
+{id:"traps",ico:"🪤",title:["Thinking traps","Bẫy tư duy"],
+ intro:["Even clever people fool themselves. Our brains like quick answers, and once we have one we stop looking. If you know the common traps, you can catch yourself in time.","Ngay cả người thông minh cũng tự lừa mình. Não thích câu trả lời nhanh, và khi có rồi thì ngừng tìm. Biết những cái bẫy thường gặp, bạn sẽ kịp nhận ra mình đang mắc bẫy."],
+ points:[["Only seeing what fits: you notice clues that agree with you and forget the rest. Ask, “What would show I am wrong?”","Chỉ thấy điều khớp: bạn để ý manh mối đồng ý với mình và quên phần còn lại. Hãy hỏi: “Điều gì sẽ cho thấy mình sai?”"],
+   ["After is not because: the lights went out after you sneezed, but your sneeze did not do it.","Sau không phải là do: đèn tắt sau khi bạn hắt hơi, nhưng không phải do bạn hắt hơi."],
+   ["Sticking to the first story: the first thing you hear feels truest. Hear every side before you decide.","Bám vào câu chuyện đầu tiên: điều nghe trước luôn có vẻ đúng nhất. Hãy nghe mọi phía rồi mới kết luận."],
+   ["Following the crowd: ten people repeating one rumour is still one rumour.","Theo đám đông: mười người lặp lại một tin đồn thì vẫn chỉ là một tin đồn."]],
+ act:"traps"},
 {id:"logic",ico:"🧩",title:["Reasoning: test every idea","Suy luận: kiểm tra mọi ý tưởng"],
  intro:["Now put it together. Make a list of possible answers, then test each one against every clue. Cross out the ones that don't fit. When one answer fits everything, you have your solution.","Giờ hãy ghép mọi thứ lại. Liệt kê các đáp án có thể, rồi kiểm tra từng đáp án với mọi manh mối. Gạch bỏ đáp án không khớp. Khi chỉ còn một đáp án khớp với tất cả, bạn đã có lời giải."],
  points:[["List every possibility, even the surprising ones.","Liệt kê mọi khả năng, kể cả những khả năng bất ngờ."],
-   ["One clue that doesn't fit is enough to cross an idea out.","Chỉ một manh mối không khớp cũng đủ để gạch bỏ một ý tưởng."],
-   ["Holmes: when you have ruled out the impossible, whatever remains must be the truth.","Holmes: khi đã loại bỏ điều bất khả, điều còn lại chính là sự thật."],
+   ["One solid clue that doesn't fit can cross an idea out. Check that the clue is right first.","Một manh mối chắc chắn mà không khớp có thể gạch bỏ một ý tưởng. Hãy kiểm tra manh mối đó đúng đã."],
+   ["Holmes liked to rule out the impossible and keep what remains. It only works if your list was complete, so ask what you left out.","Holmes thích loại bỏ điều bất khả và giữ lại phần còn lại. Cách này chỉ đúng khi danh sách đầy đủ, nên hãy hỏi mình còn thiếu gì."],
    ["If nothing fits, you are missing a clue: go back and look again.","Nếu không gì khớp, bạn đang thiếu manh mối: hãy quay lại và tìm tiếp."]],
  act:"puzzle"},
 {id:"codes",ico:"🔐",title:["Codes and patterns","Mật mã và quy luật"],
@@ -77,7 +84,14 @@ var LESSONS=[
    ["Point to evidence for every step, not just to feelings.","Mỗi bước đều chỉ ra bằng chứng, không chỉ dựa vào cảm giác."],
    ["Be kind: the goal is to solve the problem, not to embarrass someone.","Tử tế: mục tiêu là giải quyết vấn đề, không phải làm ai đó xấu hổ."],
    ["Stay safe and respect privacy: ask permission, never snoop in private things, and tell a trusted adult if anything feels wrong.","An toàn và tôn trọng riêng tư: xin phép, không lục lọi đồ riêng tư, và báo người lớn tin cậy nếu thấy điều gì không ổn."]],
- act:"choices"}
+ act:"choices"},
+{id:"finalcase",ico:"🦉",title:["Final case: the missing clay owl","Vụ cuối: con cú đất sét biến mất"],
+ intro:["Now use everything at once. The clay owl has gone from the art room. Read the case file twice, then answer the four questions in order.","Giờ hãy dùng tất cả cùng lúc. Con cú đất sét đã biến mất khỏi phòng mỹ thuật. Đọc hồ sơ hai lần, rồi trả lời bốn câu hỏi theo thứ tự."],
+ points:[["Find the times: when was it last seen, and when was it first missed?","Tìm mốc giờ: lần cuối nhìn thấy là khi nào, và phát hiện mất khi nào?"],
+   ["Separate what is odd from what is expected.","Tách điều lạ khỏi điều bình thường."],
+   ["Test each person against the times and places.","Kiểm tra từng người với thời gian và nơi chốn."],
+   ["Choose a kind next step, even when you feel sure.","Chọn bước tiếp theo tử tế, kể cả khi bạn thấy chắc chắn."]],
+ act:"finalcase"}
 ];
 
 /* ---------- activities ---------- */
@@ -217,7 +231,7 @@ function mkSort(h,prompt,labels,items,msg){
 /* one or more questions with answer buttons; options are [English, Vietnamese, 1 if right] */
 function mkChoice(h,qs,msg){
   var a={h:h,qs:qs,ok:{}};
-  a.render=function(){a.ok={};return a.qs.map(function(q,qi){return '<div class="sc-q"><p><b>'+T(q[0])+'</b></p><div class="sc-list">'+q[1].map(function(o,oi){return '<button type="button" class="sc-pick" data-cq="'+qi+'" data-co="'+oi+'">'+T(o[0],o[1])+'</button>'}).join("")+'</div><p class="sc-why" data-why="'+qi+'"></p></div>'}).join("")+'<p class="sc-fb" id="chfb"></p>'};
+  a.render=function(){a.ok={};return (a.pre?a.pre():"")+a.qs.map(function(q,qi){return '<div class="sc-q"><p><b>'+T(q[0])+'</b></p><div class="sc-list">'+q[1].map(function(o,oi){return '<button type="button" class="sc-pick" data-cq="'+qi+'" data-co="'+oi+'">'+T(o[0],o[1])+'</button>'}).join("")+'</div><p class="sc-why" data-why="'+qi+'"></p></div>'}).join("")+'<p class="sc-fb" id="chfb"></p>'};
   a.click=function(t){var b=t.closest("[data-cq]");if(!b)return;var qi=+b.dataset.cq,q=a.qs[qi],o=q[1][+b.dataset.co];
     root.querySelectorAll('[data-cq="'+qi+'"]').forEach(function(x){x.classList.remove("good","bad")});b.classList.add(o[2]?"good":"bad");
     var why=root.querySelector('[data-why="'+qi+'"]');if(why)why.textContent=q[2]?(o[2]?"✅ ":"🤔 ")+T(q[2]):"";
@@ -239,6 +253,26 @@ function mkOrder(h,prompt,steps,okMsg,hint){
     var ok=a.order.every(function(v,i){return v===i});$("#tlfb").innerHTML=ok?"✅ "+T(okMsg):"🔎 "+T(hint);if(ok)pass();};
   return a;
 }
+
+ACT.traps=mkChoice(["Try it: name the trap","Thử nào: gọi tên cái bẫy"],[
+ [["“I wore my lucky socks and we won. The socks did it!”","“Mình đi đôi tất may mắn và đội mình thắng. Nhờ đôi tất đấy!”"],[["After is not because","Sau không phải là do",1],["Following the crowd","Theo đám đông",0],["Sticking to the first story","Bám vào câu chuyện đầu tiên",0]],["The win came after the socks, not because of them. Try the same socks in ten games and count.","Chiến thắng đến sau đôi tất, không phải do đôi tất. Hãy đi đôi đó trong mười trận rồi đếm."]],
+ [["Ly thinks Tom ate her snack. She writes down that he likes snacks, but not that he was away that day.","Ly nghĩ Tom ăn đồ ăn vặt của mình. Bạn ghi rằng Tom thích ăn vặt, nhưng không ghi hôm đó Tom vắng mặt."],[["Only seeing what fits","Chỉ thấy điều khớp",1],["After is not because","Sau không phải là do",0],["Following the crowd","Theo đám đông",0]],["The clue she left out would have cleared Tom. Write down the clues you don't like, too.","Manh mối bạn ấy bỏ qua sẽ chứng minh Tom vô can. Hãy ghi cả những manh mối bạn không thích."]],
+ [["“Everyone in class says the new teacher is strict, so she must be.”","“Cả lớp đều nói cô giáo mới rất nghiêm, vậy chắc là đúng.”"],[["Sticking to the first story","Bám vào câu chuyện đầu tiên",0],["After is not because","Sau không phải là do",0],["Following the crowd","Theo đám đông",1]],["Ask how many of them have actually met her. They may all have heard it from one person.","Hãy hỏi bao nhiêu bạn đã thật sự gặp cô. Có thể tất cả đều nghe từ một người."]]
+],["Trap spotted! The best detectives look for traps in their own thinking first.","Đã phát hiện bẫy! Thám tử giỏi nhất tìm bẫy trong suy nghĩ của chính mình trước."]);
+ACT.finalcase=mkChoice(["The case file","Hồ sơ vụ án"],[
+ [["1. When did the owl disappear?","1. Con cú biến mất khi nào?"],[["Before 12:00","Trước 12:00",0],["Between 12:00 and 12:40","Từ 12:00 đến 12:40",1],["After 12:40","Sau 12:40",0]],["Ms. Lan saw it at 12:00, and the shelf was empty at 12:40.","Cô Lan thấy nó lúc 12:00, và kệ trống lúc 12:40."]],
+ [["2. What does the green smear on the terrace door suggest?","2. Vệt sơn xanh trên cửa sân thượng gợi ý điều gì?"],[["Someone with wet paint on their hand opened that door.","Có người tay dính sơn ướt đã mở cánh cửa đó.",1],["The door was being painted.","Cánh cửa đang được sơn.",0],["The owl was thrown away.","Con cú đã bị vứt đi.",0]],["The owl's paint was still wet, so whoever carried it probably got paint on their hand.","Sơn trên con cú còn ướt, nên ai mang nó đi có lẽ bị dính sơn vào tay."]],
+ [["3. Who fits every clue?","3. Ai khớp với mọi manh mối?"],[["Mai, who had green hands","Mai, người có tay dính sơn xanh",0],["Bao, who was in the corridor","Bảo, người đứng ở hành lang",0],["Mr. Phuc, the caretaker","Bác Phúc, bác bảo vệ",1]],["The terrace was locked until 12:20 and only Mr. Phuc has the key. Mai was singing with the choir, and Bao could not open that door.","Sân thượng khóa đến 12:20 và chỉ bác Phúc có chìa. Mai đang hát trong dàn hợp xướng, còn Bảo không mở được cánh cửa đó."]],
+ [["4. What is the best next step?","4. Bước tiếp theo nào tốt nhất?"],[["Tell the class that Mr. Phuc took it.","Nói với cả lớp rằng bác Phúc đã lấy.",0],["Ask Mr. Phuc politely if he has seen the owl.","Lễ phép hỏi bác Phúc có thấy con cú không.",1],["Search his room while he is out.","Lục phòng bác khi bác đi vắng.",0]],["Knowing who moved it doesn't tell you why. Only a friendly question can.","Biết ai đã di chuyển nó chưa cho biết vì sao. Chỉ một câu hỏi thân thiện mới giúp được."]]
+],["Case solved! Mr. Phuc had read the note on the board, “Wet paint dries best in the sun”, and put the owl on the terrace table to help. You bring it in just before the rain, and Mai thanks you both.","Phá án thành công! Bác Phúc đã đọc dòng chữ trên bảng, “Sơn ướt khô nhanh nhất dưới nắng”, nên mang con cú ra bàn sân thượng để giúp. Bạn mang nó vào ngay trước cơn mưa, và Mai cảm ơn cả hai."]);
+ACT.finalcase.pre=function(){var f=[["12:00. Ms. Lan sees the owl on the shelf. Mai painted it green this morning, and the paint is still wet.","12:00. Cô Lan thấy con cú trên kệ. Mai đã sơn nó màu xanh lá sáng nay, và sơn còn ướt."],
+ ["12:40. The shelf is empty. The windows are closed.","12:40. Kệ trống. Cửa sổ đóng kín."],
+ ["There is a green smear on the handle of the terrace door.","Có vệt sơn xanh lá trên tay nắm cửa ra sân thượng."],
+ ["The terrace door was locked until 12:20. Only Mr. Phuc, the caretaker, has the key.","Cửa sân thượng khóa đến 12:20. Chỉ bác Phúc, bác bảo vệ, có chìa khóa."],
+ ["Mai has green paint on her hands. She was at choir from 12:00 to 1:00, and the choir teacher saw her.","Tay Mai dính sơn xanh. Bạn ấy tập hợp xướng từ 12:00 đến 1:00, và thầy dạy hát đã thấy."],
+ ["Bao ate his lunch in the corridor. He says he never went into the art room.","Bảo ăn trưa ở hành lang. Cậu nói mình không hề vào phòng mỹ thuật."],
+ ["On the board: “Wet paint dries best in the sun.” The forecast says rain at 1:00.","Trên bảng ghi: “Sơn ướt khô nhanh nhất dưới nắng.” Dự báo có mưa lúc 1:00."]];
+ return '<ul class="sc-file">'+f.map(function(x){return '<li>'+T(x)+'</li>'}).join("")+'</ul>'};
 
 /* ---------- section 2: body language ---------- */
 var BODY=[
@@ -273,7 +307,7 @@ var BODY=[
 ];
 ACT.faces=mkChoice(["Try it: what is this face saying?","Thử nào: khuôn mặt này nói gì?"],[
  [["Mia's eyebrows shoot up, her eyes open wide and her mouth makes an “O”.","Lông mày của Mia nhướn vọt lên, mắt mở to và miệng tròn chữ “O”."],[["😮 Surprised","😮 Ngạc nhiên",1],["😠 Angry","😠 Tức giận",0],["😴 Sleepy","😴 Buồn ngủ",0]],["Raised eyebrows plus an open mouth is the classic surprise face.","Lông mày nhướn cùng miệng mở là biểu cảm ngạc nhiên điển hình."]],
- [["Taro's cheeks lift and little crinkles appear beside his eyes.","Má của Taro nhô lên và đuôi mắt có những nếp nhăn nhỏ."],[["😊 Really happy","😊 Thật sự vui",1],["😐 Bored","😐 Chán",0],["😢 Sad","😢 Buồn",0]],["Eye crinkles usually come with a real, happy smile.","Nếp nhăn ở mắt thường đi kèm nụ cười vui thật sự."]],
+ [["Taro's cheeks lift and little crinkles appear beside his eyes.","Má của Taro nhô lên và đuôi mắt có những nếp nhăn nhỏ."],[["😊 Really happy","😊 Thật sự vui",1],["😐 Bored","😐 Chán",0],["😢 Sad","😢 Buồn",0]],["Eye crinkles often come with a happy smile. People can make them on purpose too, so it is a hint, not proof.","Nếp nhăn ở mắt thường đi kèm nụ cười vui. Người ta cũng có thể cố ý làm vậy, nên đó là gợi ý, không phải bằng chứng."]],
  [["Sara's mouth corners point down and she keeps looking at the floor.","Khóe miệng Sara trễ xuống và bạn ấy cứ nhìn xuống sàn."],[["😄 Excited","😄 Phấn khích",0],["😢 Sad, maybe needs a friend","😢 Buồn, có lẽ cần một người bạn",1],["😮 Surprised","😮 Ngạc nhiên",0]],["A kind detective might sit nearby and ask if Sara is okay.","Một thám tử tử tế có thể ngồi cạnh và hỏi Sara có ổn không."]]
 ],["You read faces well. Remember: when in doubt, ask kindly.","Bạn đọc nét mặt giỏi lắm. Hãy nhớ: khi chưa chắc, hãy hỏi một cách tử tế."]);
 ACT.gestures=mkChoice(["Try it: what might it mean?","Thử nào: điều đó có thể có nghĩa gì?"],[
@@ -327,8 +361,35 @@ var SAFE=[
    ["Never agree to meet someone from online without your grown-up.","Đừng bao giờ hẹn gặp người quen trên mạng khi không có người lớn của bạn."],
    ["If a message makes you uncomfortable, don't reply: take a screenshot and show a trusted adult.","Nếu tin nhắn khiến bạn khó chịu, đừng trả lời: chụp màn hình và đưa cho người lớn tin cậy xem."],
    ["Check before you believe: who made this site or video, and do other good sources agree?","Kiểm tra trước khi tin: ai làm ra trang web hay video này, và các nguồn đáng tin khác có nói giống vậy không?"]],
- act:"online"}
+ act:"online"},
+{id:"fakes",ico:"🎭",title:["Fake photos, voices and news","Ảnh, giọng nói và tin tức giả"],
+ intro:["Computers can now make photos, videos and voices that look and sound real. You cannot always spot a fake by staring at it. The good news: detectives check where a thing came from, and that still works.","Ngày nay máy tính có thể tạo ảnh, video và giọng nói trông như thật. Nhìn kỹ chưa chắc đã nhận ra đồ giả. Tin vui: thám tử kiểm tra nguồn gốc, và cách đó vẫn hiệu quả."],
+ points:[["Stop first: if a post makes you very angry, scared or excited, wait before you share it.","Dừng lại trước: nếu bài đăng khiến bạn rất giận, sợ hay phấn khích, hãy đợi đã rồi mới chia sẻ."],
+   ["Find the source: who posted it first, and how do they know?","Tìm nguồn: ai đăng đầu tiên, và sao họ biết?"],
+   ["Look elsewhere: do two other trustworthy sources say the same?","Tìm chỗ khác: có hai nguồn đáng tin nào nói giống vậy không?"],
+   ["Check people another way: call back on a number you already know.","Kiểm tra người gọi bằng cách khác: gọi lại số bạn đã biết từ trước."]],
+ act:"fakes"},
+{id:"bully",ico:"🫂",title:["Standing up to bullying","Đối mặt với bắt nạt"],
+ intro:["Bullying is hurting someone on purpose, again and again, when it is hard for them to stop it. It can be hitting, name-calling, leaving someone out, or cruel messages. It is never the fault of the person being hurt.","Bắt nạt là cố ý làm ai đó tổn thương, lặp đi lặp lại, khi người ấy khó tự ngăn lại. Có thể là đánh, gọi tên xấu, cho ra rìa, hay nhắn tin ác ý. Đó không bao giờ là lỗi của người bị hại."],
+ points:[["If it happens to you: walk towards other people, and tell a trusted adult the same day.","Nếu xảy ra với bạn: đi về phía có người khác, và kể với người lớn tin cậy ngay trong ngày."],
+   ["If you see it: don't laugh or film. Stand beside the person, get help, and ask afterwards if they are okay.","Nếu bạn chứng kiến: đừng cười hay quay phim. Đứng cạnh bạn ấy, gọi người giúp, và sau đó hỏi bạn ấy có ổn không."],
+   ["Keep evidence: dates, places, what happened, and screenshots of messages.","Giữ bằng chứng: ngày giờ, địa điểm, chuyện gì xảy ra, và ảnh chụp màn hình tin nhắn."],
+   ["You can call for help: in Vietnam, 111 is the free child protection line, day and night. Other countries have their own; find yours with a grown-up.","Bạn có thể gọi nhờ giúp: ở Việt Nam, 111 là tổng đài bảo vệ trẻ em miễn phí, cả ngày lẫn đêm. Nước khác có số riêng; hãy cùng người lớn tìm số của nước bạn."]],
+ act:"bully"}
 ];
+ACT.fakes=mkChoice(["Try it: check it like a detective","Thử nào: kiểm tra như thám tử"],[
+ [["A photo shows a shark swimming in your town's swimming pool. Hundreds of people have shared it.","Một bức ảnh cho thấy cá mập bơi trong hồ bơi ở thị trấn bạn. Hàng trăm người đã chia sẻ."],[["Hundreds of people can't be wrong.","Hàng trăm người thì không thể sai.",0],["Look for the pool's own page or local news.","Tìm trang của hồ bơi hoặc báo địa phương.",1],["Zoom in; if it looks sharp, it's real.","Phóng to; nếu nét thì là thật.",0]],["Shares count excitement, not truth. If it were real, the pool and the news would say so.","Lượt chia sẻ đo sự phấn khích, không đo sự thật. Nếu là thật, hồ bơi và báo chí đã đưa tin."]],
+ [["A game message says: “You won 10,000 coins! Log in here within 5 minutes.”","Tin nhắn trong trò chơi: “Bạn trúng 10.000 xu! Đăng nhập tại đây trong 5 phút.”"],[["Log in fast, before it ends.","Đăng nhập nhanh kẻo hết giờ.",0],["Close it, and open the game yourself to look.","Đóng lại, và tự mở trò chơi để xem.",1],["Send it to friends so they can win too.","Gửi cho bạn bè để họ cũng trúng.",0]],["A prize plus a countdown is a classic trick to steal passwords. Go in by your own door, not through their link.","Giải thưởng kèm đếm ngược là chiêu quen thuộc để lấy mật khẩu. Hãy vào bằng cửa của mình, đừng qua đường dẫn của họ."]],
+ [["A video shows a classmate saying something nasty. They say they never said it.","Một video cho thấy bạn cùng lớp nói điều xấu. Bạn ấy bảo mình chưa từng nói."],[["Share it so everyone can decide.","Chia sẻ để mọi người tự đánh giá.",0],["Don't share it, and show a trusted adult.","Không chia sẻ, và đưa người lớn tin cậy xem.",1],["Believe the video; videos can't be changed.","Tin video; video không thể bị sửa.",0]],["Videos can be faked or cut. Sharing it could hurt someone who did nothing.","Video có thể bị làm giả hoặc cắt ghép. Chia sẻ có thể làm hại người chẳng làm gì sai."]]
+],["You check before you share. That protects you, and everyone who trusts you.","Bạn kiểm tra trước khi chia sẻ. Điều đó bảo vệ bạn, và cả những người tin bạn."]);
+ACT.bully=mkSort(["Try it: does it help?","Thử nào: việc này có giúp không?"],["You see someone being bullied. Which actions help, and which make it worse?","Bạn thấy một người bị bắt nạt. Việc nào giúp ích, việc nào làm tệ hơn?"],[["Helps","Giúp ích"],["Makes it worse","Làm tệ hơn"]],[
+ ["Sitting next to the person who was left out","Ngồi cạnh bạn bị cho ra rìa",0],
+ ["Laughing so they don't pick on you","Cười theo để mình không bị nhắm tới",1],
+ ["Telling a teacher what you saw","Kể với thầy cô điều mình thấy",0],
+ ["Sending the video to a group chat","Gửi video vào nhóm chat",1],
+ ["Saying “Come on, let's go” and walking away with them","Nói “Mình đi thôi” và cùng bạn ấy rời đi",0],
+ ["Starting a fight with the bully","Lao vào đánh người bắt nạt",1]
+],["Yes. You don't have to be strong to help; you have to be there, and to tell someone.","Đúng vậy. Không cần khỏe mới giúp được; bạn chỉ cần có mặt, và kể cho người lớn."]);
 ACT.whocall=mkSort(["Try it: my case or a grown-up's case?","Thử nào: vụ của mình hay của người lớn?"],["Which of these can you look into yourself, and which should you hand to a grown-up straight away?","Việc nào bạn có thể tự tìm hiểu, việc nào phải báo ngay cho người lớn?"],[["I can solve it","Mình tự giải được"],["Tell a grown-up","Báo người lớn"]],[
  ["Who left a scarf in the classroom?","Ai để quên khăn quàng trong lớp?",0],
  ["Smoke is coming out of a neighbour's window.","Khói bốc ra từ cửa sổ nhà hàng xóm.",1],
@@ -396,8 +457,22 @@ var POLY=[
    ["Say “I can't do it… yet.” Brains grow with practice; mistakes help them grow.","Nói “Mình chưa làm được… nhưng sẽ làm được.” Não phát triển nhờ luyện tập; sai lầm giúp não lớn lên."],
    ["Talk about feelings with someone you trust. If you feel sad or worried for a long time, tell a grown-up.","Chia sẻ cảm xúc với người bạn tin tưởng. Nếu buồn hay lo lắng kéo dài, hãy nói với người lớn."],
    ["Make time for fun, friends, nature and doing nothing at all: rest is part of thinking.","Dành thời gian vui chơi, bạn bè, thiên nhiên và cả những lúc chẳng làm gì: nghỉ ngơi cũng là một phần của suy nghĩ."]],
- act:"calm"}
+ act:"calm"},
+{id:"fairtest",ico:"⚗️",title:["Test it: be a scientist","Kiểm chứng: làm nhà khoa học"],
+ intro:["Detectives explain what already happened. Scientists make things happen on purpose, so they can check an idea. A fair test changes just one thing and keeps everything else the same.","Thám tử giải thích điều đã xảy ra. Nhà khoa học chủ động tạo ra sự việc để kiểm tra ý tưởng. Một thí nghiệm công bằng chỉ thay đổi một thứ và giữ nguyên mọi thứ khác."],
+ points:[["Guess first and write it down, so you can't pretend later that you knew.","Đoán trước và ghi lại, để sau này không thể giả vờ là mình đã biết."],
+   ["Change one thing only. If two things change, you can't tell which one mattered.","Chỉ đổi một thứ. Nếu hai thứ cùng đổi, bạn không biết thứ nào có tác dụng."],
+   ["Measure with numbers: “12 seconds” is better than “quite fast”.","Đo bằng con số: “12 giây” tốt hơn “khá nhanh”."],
+   ["Repeat it. One result can be luck; five that agree are a clue.","Lặp lại. Một kết quả có thể do may; năm kết quả giống nhau là manh mối."]],
+ act:"fairtest"}
 ];
+ACT.fairtest=mkOrder(["Try it: does sugar dissolve faster in warm water?","Thử nào: đường có tan nhanh hơn trong nước ấm không?"],["Put the steps of this fair test in order.","Xếp các bước của thí nghiệm công bằng này theo thứ tự."],[
+ ["Write your guess: “Warm water will be faster.”","Ghi phỏng đoán: “Nước ấm sẽ nhanh hơn.”"],
+ ["Fill two identical glasses with the same amount of water, one cold and one warm.","Rót cùng lượng nước vào hai cốc giống nhau, một lạnh và một ấm."],
+ ["Add one spoon of sugar to each, and stir both the same way.","Cho mỗi cốc một thìa đường và khuấy như nhau."],
+ ["Time how long the sugar takes to disappear in each.","Bấm giờ xem đường tan hết trong mỗi cốc mất bao lâu."],
+ ["Do it all twice more, then compare with your guess.","Làm lại hai lần nữa, rồi so với phỏng đoán."]
+],["A fair test! Only the temperature was different, so only the temperature can explain the result.","Thí nghiệm công bằng! Chỉ nhiệt độ khác nhau, nên chỉ nhiệt độ mới giải thích được kết quả."],["Not quite. Hint: guess before you touch anything, and repeat only after you have measured once.","Chưa đúng. Gợi ý: đoán trước khi chạm vào thứ gì, và chỉ lặp lại sau khi đã đo một lần."]);
 ACT.polywhat=mkChoice(["Try it: which knowledge cracks the clue?","Thử nào: kiến thức nào giải được manh mối?"],[
  [["The visitor says he walked across the park, but his shoes have red clay on them, and the park only has grass and grey gravel.","Người khách nói đã đi bộ qua công viên, nhưng giày dính đất sét đỏ, trong khi công viên chỉ có cỏ và sỏi xám."],[["Science: soil and rocks","Khoa học: đất và đá",1],["Music","Âm nhạc",0],["Cooking","Nấu ăn",0]],["Knowing what different soils look like tells you where someone has really been.","Biết các loại đất trông thế nào giúp bạn biết người ta thật sự đã đi đâu."]],
  [["A secret note is written as notes on a music staff: do, re, mi…","Một mật thư được viết bằng nốt nhạc trên khuông: đô, rê, mi…"],[["Geography","Địa lý",0],["Music","Âm nhạc",1],["Sport","Thể thao",0]],["Reading music turns those notes into letters or numbers.","Biết đọc nhạc sẽ biến các nốt thành chữ cái hay con số."]],
@@ -545,6 +620,27 @@ var TRACKS=[
 /* ---------- page ---------- */
 if(ST.pos===undefined){ST.pos={detect:Math.min(ST.at||0,LESSONS.length)};}
 ST.track=Math.max(0,Math.min(TRACKS.length-1,+ST.track||0));
+/* the second layer of a lesson (assets/school-extra.js) */
+function example(l){var x=EX[l.id];return x?'<section class="sc-ex"><h3>'+T("See it in action","Xem ví dụ")+'</h3><p>'+T(x.ex)+'</p></section>':""}
+function challenge(l){
+  var x=EX[l.id];if(!x)return "";
+  var won=!!ST.star[l.id],went=!!ST.went[l.id];
+  return '<section class="sc-chal"><h3>'+T("Challenge","Thử thách")+' <span class="sc-star" id="chstar">'+(won?"⭐":"☆")+'</span></h3><p><b>'+T(x.q)+'</b></p><div class="sc-list">'+
+    shuffle(x.o.map(function(o,i){return i})).map(function(i){return '<button type="button" class="sc-pick" data-ch="'+i+'">'+T(x.o[i][0],x.o[i][1])+'</button>'}).join("")+'</div><p class="sc-why" id="chwhy" aria-live="polite"></p></section>'+
+    '<section class="sc-go"><h3>'+T("Mission away from the screen","Nhiệm vụ rời màn hình")+'</h3><p>'+T(x.go)+'</p><button type="button" class="btn ghost" data-went="1" aria-pressed="'+went+'">'+wentLabel(went)+'</button></section>';
+}
+function wentLabel(on){return on?T("✓ Mission done","✓ Đã làm xong"):T("I did it","Mình làm rồi")}
+function extraClick(t){
+  var l=lessons()[at()],x=l&&EX[l.id];if(!x)return false;
+  var g=t.closest("[data-went]");
+  if(g){if(ST.went[l.id])delete ST.went[l.id];else ST.went[l.id]=1;save();var on=!!ST.went[l.id];g.setAttribute("aria-pressed",String(on));g.textContent=wentLabel(on);return true}
+  var b=t.closest("[data-ch]");if(!b)return false;
+  var ok=!!x.o[+b.dataset.ch][2];b.classList.add(ok?"good":"bad");
+  $("#chwhy").textContent=ok?"✅ "+T(x.w):"🤔 "+T("Not that one. Read it again and try another answer.","Chưa đúng. Đọc lại rồi thử đáp án khác nhé.");
+  if(ok){root.querySelectorAll("[data-ch]").forEach(function(y){y.disabled=true});$("#chstar").textContent="⭐";if(!ST.star[l.id]){ST.star[l.id]=1;save();renderNav()}}
+  return true;
+}
+function starsIn(t){return t.lessons.filter(function(l){return ST.star[l.id]}).length}
 function track(){return TRACKS[ST.track]}
 function lessons(){return track().lessons}
 function at(){var p=ST.pos[track().id];return p===undefined?0:p}
@@ -552,22 +648,22 @@ function setAt(i){ST.pos[track().id]=Math.max(0,Math.min(lessons().length,i));sa
 function countIn(t){return t.lessons.filter(function(l){return ST.done[l.id]}).length}
 function count(){return countIn(track())}
 function pass(){var l=lessons()[at()];if(!l||ST.done[l.id])return;ST.done[l.id]=1;save();setTimeout(function(){renderNav();var b=$("#lessonDone");if(b)b.outerHTML=doneBadge()},50);if(window.ConanFX)ConanFX.toast('<span class="tb">'+l.ico+'</span><div><b>'+T("Lesson complete","Hoàn thành bài học")+'</b><br>'+T(l.title)+'</div>')}
-function doneBadge(){var l=lessons()[at()];return ST.done[l.id]?'<p class="sc-done" id="lessonDone">✅ '+T("Lesson complete","Đã hoàn thành bài học")+'</p>':'<p class="sc-todo" id="lessonDone">'+T("Finish the activity to complete this lesson.","Hoàn thành hoạt động để xong bài học này.")+'</p>'}
+function doneBadge(){var l=lessons()[at()];return ST.done[l.id]?'<p class="sc-done" id="lessonDone">✅ '+T("Lesson complete","Đã hoàn thành bài học")+'</p>':'<p class="sc-todo" id="lessonDone">'+T("Finish “Try it” to complete this lesson.","Hoàn thành phần “Thử nào” để xong bài học này.")+'</p>'}
 function tabs(){
   return '<div class="sc-tracks" role="tablist">'+TRACKS.map(function(t,i){var n=countIn(t),all=n===t.lessons.length;return '<button type="button" role="tab" class="sc-track'+(i===ST.track?' on':'')+(all?' done':'')+'" data-track="'+i+'" aria-selected="'+(i===ST.track)+'"><span class="sc-track-ico">'+(all?'🏅':t.ico)+'</span><span><b>'+T(t.title)+'</b><small>'+T(t.sub)+'</small><small class="sc-track-n">'+n+' / '+t.lessons.length+'</small></span></button>'}).join("")+'</div>';
 }
 function renderNav(){
   var L=lessons(),n=count(),nav=$("#scnav");if(!nav)return;
   var tb=$("#sctabs");if(tb)tb.innerHTML=tabs();
-  nav.innerHTML='<div class="sc-prog"><span class="mono">'+T(track().title)+' · '+n+' / '+L.length+'</span><div class="dbar"><i style="width:'+Math.round(100*n/L.length)+'%"></i></div></div><div class="sc-steps">'+
-    L.map(function(l,i){return '<button type="button" class="sc-step'+(i===at()?' on':'')+(ST.done[l.id]?' done':'')+'" data-go="'+i+'" aria-current="'+(i===at()?'step':'false')+'"><span>'+(ST.done[l.id]?'✅':l.ico)+'</span><small>'+(i+1)+'. '+T(l.title)+'</small></button>'}).join("")+
+  nav.innerHTML='<div class="sc-prog"><span class="mono">'+T(track().title)+' · '+n+' / '+L.length+' · ⭐ '+starsIn(track())+'</span><div class="dbar"><i style="width:'+Math.round(100*n/L.length)+'%"></i></div></div><div class="sc-steps">'+
+    L.map(function(l,i){return '<button type="button" class="sc-step'+(i===at()?' on':'')+(ST.done[l.id]?' done':'')+'" data-go="'+i+'" aria-current="'+(i===at()?'step':'false')+'"><span>'+(ST.done[l.id]?'✅':l.ico)+'</span><small>'+(i+1)+'. '+T(l.title)+(ST.star[l.id]?' ⭐':'')+'</small></button>'}).join("")+
     '<button type="button" class="sc-step'+(at()===L.length?' on':'')+'" data-go="'+L.length+'"><span>🎓</span><small>'+T("Certificate","Chứng nhận")+'</small></button></div>';
 }
 function certificate(){
   var t=track(),L=t.lessons,n=count(),all=n===L.length;
   return '<div class="panel sc-lesson"><span class="mono">'+T(t.title)+' · '+T("final step","bước cuối")+'</span><h2>🎓 '+T(t.cert)+' '+T("certificate","· chứng nhận")+'</h2>'+
     (all?'<p>'+T("You finished every lesson in this section. Type your name to make your certificate, then print it or save it as a PDF.","Bạn đã học xong mọi bài trong phần này. Nhập tên để tạo chứng nhận, rồi in ra hoặc lưu thành PDF.")+'</p><label class="sc-name">'+T("Your name","Tên của bạn")+' <input type="text" id="certname" maxlength="40" value="'+esc(ST.name)+'"></label>'+
-      '<div class="sc-cert" id="cert"><div class="sc-cert-in"><span class="sc-cert-ico">'+t.ico+'</span><small>'+T("Detective School · Conan TCG primer","Trường thám tử · Trang học Conan TCG")+'</small><h3>'+T(t.cert)+'</h3><p>'+T("This certifies that","Chứng nhận rằng")+'</p><b class="sc-cert-name" id="certshow">'+esc(ST.name||T("Your name","Tên của bạn"))+'</b><p>'+T("has completed every lesson of “"+t.title[0]+"”: ","đã hoàn thành mọi bài học của phần “"+t.title[1]+"”: ")+L.map(function(l){return T(l.title).toLowerCase()}).join(", ")+'.</p><small>'+new Date().toLocaleDateString(LANG==="vi"?"vi-VN":"en-GB")+'</small></div></div><div class="pbtns"><button type="button" class="btn" data-print="1">🖨️ '+T("Print or save as PDF","In hoặc lưu PDF")+'</button>'+(ST.track<TRACKS.length-1?'<button type="button" class="btn ghost" data-track="'+(ST.track+1)+'">'+T("Next section: ","Phần tiếp: ")+T(TRACKS[ST.track+1].title)+' ▶</button>':'')+'</div>'
+      '<div class="sc-cert" id="cert"><div class="sc-cert-in"><span class="sc-cert-ico">'+t.ico+'</span><small>'+T("Detective School · Conan TCG primer","Trường thám tử · Trang học Conan TCG")+'</small><h3>'+T(t.cert)+'</h3><p>'+T("This certifies that","Chứng nhận rằng")+'</p><b class="sc-cert-name" id="certshow">'+esc(ST.name||T("Your name","Tên của bạn"))+'</b><p>'+T("has completed every lesson of “"+t.title[0]+"”, with ","đã hoàn thành mọi bài học của phần “"+t.title[1]+"”, gồm ")+L.length+T(" lessons and "," bài học và ")+starsIn(t)+T(" challenge stars"," sao thử thách")+'.</p><small>'+new Date().toLocaleDateString(LANG==="vi"?"vi-VN":"en-GB")+'</small></div></div><div class="pbtns"><button type="button" class="btn" data-print="1">🖨️ '+T("Print or save as PDF","In hoặc lưu PDF")+'</button>'+(ST.track<TRACKS.length-1?'<button type="button" class="btn ghost" data-track="'+(ST.track+1)+'">'+T("Next section: ","Phần tiếp: ")+T(TRACKS[ST.track+1].title)+' ▶</button>':'')+'</div>'
     :'<p>'+T("Finish all "+L.length+" lessons in this section to unlock your certificate. You have done "+n+".","Hoàn thành cả "+L.length+" bài trong phần này để mở khóa chứng nhận. Bạn đã xong "+n+" bài.")+'</p><div class="pbtns"><button type="button" class="btn" data-go="'+L.findIndex(function(l){return !ST.done[l.id]})+'">'+T("Continue ▶","Tiếp tục ▶")+'</button></div>')+'</div>';
 }
 function render(){
@@ -576,8 +672,8 @@ function render(){
   else{
     var l=L[i],a=ACT[l.act];
     h+='<article class="panel sc-lesson"><span class="mono">'+T(track().title)+' · '+T("Lesson ","Bài ")+(i+1)+' / '+L.length+'</span><h2>'+l.ico+' '+T(l.title)+'</h2><p class="sc-intro">'+T(l.intro)+'</p>'+
-      '<div class="sc-points">'+l.points.map(function(p,k){return '<div class="sc-point"><span>'+(k+1)+'</span><p>'+T(p)+'</p></div>'}).join("")+'</div>'+
-      '<section class="sc-act"><h3>🕹️ '+T(a.h)+'</h3>'+a.render()+'</section>'+doneBadge()+
+      '<div class="sc-points">'+l.points.map(function(p,k){return '<div class="sc-point"><span>'+(k+1)+'</span><p>'+T(p)+'</p></div>'}).join("")+'</div>'+example(l)+
+      '<section class="sc-act"><h3>'+T(a.h)+'</h3>'+a.render()+'</section>'+doneBadge()+challenge(l)+
       '<div class="pbtns sc-pager">'+(i?'<button type="button" class="btn ghost" data-go="'+(i-1)+'">◀ '+T("Previous","Bài trước")+'</button>':'')+'<button type="button" class="btn" data-go="'+(i+1)+'">'+(i+1<L.length?T("Next lesson ▶","Bài tiếp ▶"):T("Certificate 🎓","Chứng nhận 🎓"))+'</button></div></article>';
   }
   root.innerHTML=h+'</div>';
@@ -593,6 +689,7 @@ root.addEventListener("click",function(e){
   var g=e.target.closest("[data-go]");
   if(g&&!g.disabled){setAt(+g.dataset.go);render();top();return}
   if(e.target.closest("[data-print]")){document.body.classList.add("printcert");window.print();setTimeout(function(){document.body.classList.remove("printcert")},500);return}
+  if(extraClick(e.target))return;
   var L=lessons();if(at()<L.length){var a=ACT[L[at()].act];if(a.click)a.click(e.target)}
 });
 document.addEventListener("conan-lang",function(e){LANG=e.detail&&e.detail.lang==="vi"?"vi":"en";render()});

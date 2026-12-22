@@ -141,3 +141,23 @@ footer.site .legal{max-width:none;margin:24px 0 0;padding-top:16px;border-top:1p
 
 /* the drifting clues stay in the background */
 .mo-gutter{opacity:.4;filter:sepia(1) saturate(.6)}
+
+/* ---------- Detective School lessons ---------- */
+.sc-lesson{gap:22px;padding:clamp(16px,3vw,32px)}
+.sc-lesson h3{font-size:1.2rem}
+.sc-intro{max-width:64ch}
+.sc-ex,.sc-chal,.sc-go{display:grid;gap:10px}
+.sc-ex{background:var(--surface2);border-radius:14px;padding:18px 20px}
+.sc-ex p,.sc-go p{margin:0;max-width:68ch;line-height:1.65}
+.sc-act{border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--gold-bg);padding:18px 20px}
+.sc-chal{padding-top:20px;border-top:1px solid var(--line)}
+.sc-chal p{margin:0;max-width:68ch}
+.sc-star{font-size:1.1rem}
+.sc-chal .sc-why,.sc-act .sc-why{font-size:.96rem;color:var(--fg);min-height:1.4em}
+.sc-go{padding-top:20px;border-top:1px solid var(--line);justify-items:start}
+.sc-go .btn[aria-pressed="true"]{background:var(--good-bg);border-color:var(--good);color:var(--good)}
+.sc-pick{border-width:1px;padding:11px 14px}
+.sc-pick:hover:not(:disabled){border-color:var(--accent)}
+.sc-pick:disabled{cursor:default}
+.sc-step,.sc-track{border-width:1px}
+.sc-file{margin:0;padding:16px 20px 16px 36px;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:grid;gap:6px}
