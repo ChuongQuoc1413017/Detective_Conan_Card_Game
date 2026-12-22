@@ -461,7 +461,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = E; retur
 if (typeof document === "undefined" || !document.getElementById("mvStage")) return;
 
 /* ============================== PAGE UI ============================== */
-var DECKS = window.MV_DECKS;
+var DECKS = window.MV_DECKS, FX = window.ConanFX, K = window.ArenaKit;
 var LANG = (function () { try { var s = localStorage.getItem("conanLang"); if (s === "vi" || s === "en") return s; } catch (e) {} return String(navigator.language || "en").toLowerCase().indexOf("vi") === 0 ? "vi" : "en"; })();
 function L(en, vi) { return LANG === "vi" ? vi : en; }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
@@ -486,7 +486,7 @@ function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
 
 var cv = $("mvCanvas"), ctx = cv.getContext("2d"), stage = $("mvStage");
 var G = null, cam = { x: 0, y: 0, z: 1 }, camT = null, dirty = true, DPR = 1, VW = 0, VH = 0;
-var focus = null, ui = { attackFrom: null, travelFrom: null, travelT: [], switchFor: null };
+var focus = null, ui = { attackFrom: null, travelFrom: null, travelT: [], switchFor: null, sel: null };
 var BW = 300, BH = 214, GX = 130, GY = 96, CW = BW + GX, RH = BH + GY;
 
 function deckName(k) { return LANG === "vi" ? DECK_VI[k] || DECKS[k].name : DECKS[k].name; }
@@ -503,26 +503,35 @@ function viewer() { return G.mode === "bot" ? G.human : owner(); }
 function isHumanTurn() { return !G.s.over && (G.mode === "duo" || owner() === G.human); }
 
 /* ---------- game flow ---------- */
-function newGame() {
+/* opened: the game made when the page loads is only a picture of the map; nobody moves until you press Play */
+function newGame(opened) {
   var mode = $("mvMode").value, mine = $("mvDeck").value, theirs = $("mvOpp").value;
   if (theirs === "random") { var ks = Object.keys(DECKS).filter(function (k) { return k !== mine; }); theirs = ks[Math.floor(Math.random() * ks.length)]; }
   var f = $("mvFirst").value, first = f === "me" ? 0 : f === "them" ? 1 : Math.floor(Math.random() * 2);
   G = { s: E.newGame(DECKS, mine, theirs, first), mode: mode, human: 0, level: $("mvLevel").value, undo: [], moves: [], prevMoves: [], log: [], busy: false, branched: false };
-  $("mvOver").hidden = true; clearUi(); focus = null;
-  startTurn(true);
+  $("mvOver").hidden = true; clearUi(); focus = null; K.forget();
+  startTurn(true, opened !== true);
 }
-function clearUi() { ui = { attackFrom: null, travelFrom: null, travelT: [], switchFor: null }; }
-function startTurn(first) {
+function openTable() { $("mvPlay").classList.remove("idle"); K.enter($("mvPlay"), { pages: pages, onLeave: function () { $("mvPlay").classList.add("idle"); $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); }
+/* the pages the ☰ menu offers during a game */
+function pages() {
+  function part(sel) { return function () { return document.querySelector(sel).outerHTML; }; }
+  return [{ l: L("Case log", "Nhật ký vụ án"), h: part("#mvLog") }, { l: L("Symbols", "Ký hiệu"), h: part(".mv-legend") }, { l: L("How to play", "Cách chơi"), h: part(".mv-rules") }];
+}
+function clearUi() { ui = { attackFrom: null, travelFrom: null, travelT: [], switchFor: null, sel: null }; }
+function startTurn(first, live) {
   var pi = E.toMove(G.s);
   G.undo = []; G.moves = []; G.branched = false; clearUi();
   G.busy = G.mode === "bot" && pi !== G.human;
   G.log.push({ pi: pi, n: turnOf(E.present(G.s)), lines: [] });
   var req = E.required(G.s, pi);
   focus = req.length ? { l: req[0].l, p: req[0].p } : null;
-  focusPlayable(!first); if (first) snapCam();
+  focusPlayable(!first && !(K.on() && isHumanTurn())); if (first) snapCam();
   render();
   if (G.mode === "duo" && !first) flash(L("Pass the device to ", "Đưa máy cho ") + pName(pi) + " 🔁", true);
-  if (!isHumanTurn()) setTimeout(runBot, 650);
+  if (first && !live) { G.busy = true; return; }
+  if (K.on()) FX.banner(G.mode === "duo" || pi !== G.human ? esc(pName(pi)) : L("Your turn", "Lượt của bạn"), L("Turn ", "Lượt ") + turnOf(E.present(G.s)), pi === viewer() ? "me" : "op");
+  if (!isHumanTurn()) setTimeout(runBot, FX.on() ? FX.dur(1000) : 650);
 }
 function commit(st, line, mv) {
   G.undo.push({ s: G.s, moves: G.moves.slice(), lines: G.log[G.log.length - 1].lines.slice(), focus: focus, branched: G.branched });
@@ -540,12 +549,27 @@ function commit(st, line, mv) {
   }
   render();
 }
-function doAct(name, a) {
+async function doAct(name, a) {
   if (!focus || !isHumanTurn() || G.busy) return;
-  var before = E.rec(G.s, focus.l, focus.p).s.log.length, r = E.act(G.s, focus.l, name, a);
+  var me = G, before = E.rec(G.s, focus.l, focus.p).s.log.length, r = E.act(G.s, focus.l, name, a);
   if (r.err) { flash(errText(r.err)); return; }
   var added = E.rec(r.st, focus.l, focus.p).s.log.slice(before);
+  if (name === "attack") { G.busy = true; await strikeFor(added, owner()); if (G !== me) return; G.busy = false; }
   commit(r.st, where(focus.l, focus.p) + " " + added.map(logText).join(" · "));
+  tellContact(added);
+}
+/* shows an attack on the table that is on screen: the attacker rushes at its target, or at the guard who steps in */
+async function strikeFor(added, pi) {
+  var x = added.filter(function (q) { return q.split(":")[1] === "attack"; })[0]; if (!x || !FX.on() || !K.on()) return;
+  var p = x.split(":"), side = pi === viewer() ? "me" : "op", foe = side === "me" ? "op" : "me";
+  function find(sd, n, asleep) { return [].filter.call($("mvTable").querySelectorAll(".mat-" + sd + " .slot.ch"), function (e) { return e.querySelector("b").textContent === n && e.classList.contains("sleep") === asleep; })[0]; }
+  var a = find(side, p[2], false), b = p[4] === "guard" ? find(foe, p[5], false) : p[3] === "case" ? $("mvTable").querySelector(".mat-" + foe + " .tstrip") : find(foe, p[3], true);
+  if (a && b) await FX.strike(a, b);
+}
+/* guards and Cut-ins are chosen automatically, so say how the Contact went */
+function tellContact(added) {
+  var c = added.filter(function (x) { return /^(cutin|contact)$/.test(x.split(":")[1]); });
+  if (c.length) flash(c.map(logText).join(" · "), /:ko$/.test(c[c.length - 1]) === (+c[c.length - 1].charAt(1) === viewer()));
 }
 function doEnd() {
   if (!focus || !isHumanTurn() || G.busy) return;
@@ -579,18 +603,28 @@ function submit() {
   if (!canSubmit()) { flash(L("First end your turn on every glowing table at the present line.", "Hãy kết thúc lượt trên mọi bàn sáng ở vạch hiện tại trước.")); return; }
   G.prevMoves = G.moves.slice(); startTurn(false);
 }
-function runBot() {
+async function runBot() {
   if (G.s.over || isHumanTurn()) { G.busy = false; render(); return; }
   G.busy = true; render();
-  var pi = owner(), guard = 0;
-  (function step() {
-    if (G.s.over) return;
+  var me = G, pi = owner(), guard = 0;
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  while (!G.s.over) {
     var req = E.required(G.s, pi);
     if (!req.length || guard++ > 20) { G.busy = false; G.prevMoves = G.moves.slice(); startTurn(false); return; }
     var l = req[0].l, p = req[0].p, before = E.rec(G.s, l, p).s.log.length;
+    focus = { l: l, p: p }; focusBoard(l, p); render(); await wait(req.length > 2 ? 250 : 500); if (G !== me) return;
     var r = E.botBoard(G.s, l, G.level, !G.branched);
+    /* play its moves out one at a time (a reshuffled deck may differ for a moment; the real result follows) */
+    var acts = r.steps.filter(function (x) { return x.k === "act"; }), pause = Math.min(480, 2600 / Math.max(1, acts.length * req.length));
+    for (var i = 0; i < acts.length; i++) {
+      var n0 = E.rec(G.s, l, p).s.log.length, q = E.act(G.s, l, acts[i].name, acts[i].a); if (q.err) break;
+      var ad = E.rec(q.st, l, p).s.log.slice(n0);
+      await strikeFor(ad, pi); if (G !== me) return;
+      if (q.st.over) break;
+      G.s = q.st; render(); tellContact(ad); await wait(pause); if (G !== me) return;
+    }
     var added = E.rec(r.st, l, p).s.log.slice(before);
-    G.s = r.st; focus = { l: l, p: p };
+    G.s = r.st;
     var tr = r.steps.filter(function (x) { return x.k === "travel"; })[0];
     var line = where(l, p) + " " + (added.length ? added.map(logText).join(" · ") : L("ended the turn", "kết thúc lượt"));
     if (tr) {
@@ -603,8 +637,8 @@ function runBot() {
     if (G.s.over) { finish(); return; }
     focusBoard(l, p + 1);
     render();
-    setTimeout(step, 1000);
-  })();
+    await wait(450); if (G !== me) return;
+  }
 }
 function finish() {
   G.busy = false; clearUi();
@@ -617,6 +651,7 @@ function finish() {
   box.querySelector("h3").textContent = title; box.querySelector("p").textContent = text; box.hidden = false;
   focus = { l: o.l, p: o.p }; focusBoard(o.l, o.p);
   render();
+  if (K.on()) FX.sound(meWon ? "win" : "lose");
 }
 
 /* turns an engine log code into words */
@@ -642,119 +677,143 @@ function logText(code) {
   return code;
 }
 
-/* ---------- the table panel (HTML) under the multiverse ---------- */
-/* the card's picture from the Card_List folder; if it is missing the card still reads fine as text */
-function cardPic(c, deckKey) {
-  var f = DECKS[deckKey].cards.find(function (x) { return x.k === c.k; });
-  return f && f.im ? '<span class="mv-pic"><img src="Card_List/' + f.im + '.webp" alt="" onerror="this.parentNode.remove()"></span>' : "";
+/* ---------- the selected table and the panel with your moves ---------- */
+function picOf(c, deckKey) { var f = DECKS[deckKey].cards.find(function (x) { return x.k === c.k; }); return f && f.im; }
+function evText(c) { return c.ef === "draw" ? L("Draw 2", "Rút 2") : L("Remove ≤6000", "Loại ≤6000"); }
+function cardText(c) {
+  return L("Level ", "Cấp ") + c.lv + " · " + (c.t === "e" ? L("Event: ", "Sự kiện: ") + (c.ef === "draw" ? L("draw 2 cards", "rút 2 lá") : L("remove their strongest character with AP 6000 or less", "loại nhân vật mạnh nhất của họ có AP từ 6000 trở xuống")) : "AP " + c.ap + " · LP " + c.lp) +
+    (c.sw ? " · ⚡ " + L("Swift", "Nhanh nhẹn") : "") + (c.as ? " · 💥 " + L("Assault", "Đột kích") : "") + (c.ci ? " · ✂️ Cut-in +" + c.ci : "") + (c.tr ? " · 🌌 " + L("time traveller", "người du hành thời gian") : "");
 }
-function cardHtml(c, extra, deckKey) {
-  var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st && c.st !== "active";
-  var kw = (c.sw ? '<i title="Swift">⚡</i>' : "") + (c.as ? '<i title="Assault">💥</i>' : "") + (c.ci ? '<i title="Cut-in">✂️+' + c.ci / 1000 + "k</i>" : "") + (c.fr ? '<i title="Just entered">✨</i>' : "") + (c.tr ? '<i title="Time traveller">🌌</i>' : "");
-  return '<div class="mv-card' + (sleep ? " mv-sleep" : "") + '" style="--cc:' + col + '">' + cardPic(c, deckKey) + '<b>' + esc(c.n) + '</b><span class="mv-cs">' +
-    (c.t === "e" ? L("Event", "Sự kiện") + " · Lv " + c.lv + "<br>" + (c.ef === "draw" ? L("Draw 2", "Rút 2") : L("Remove 1 opposing character with AP ≤ 6000", "Loại 1 nhân vật đối thủ có AP ≤ 6000"))
-      : "Lv " + c.lv + " · " + c.ap / 1000 + "k AP · 🔑" + c.lp) + "</span>" +
-    (kw ? '<span class="mv-kw">' + kw + "</span>" : "") + (sleep ? '<span class="mv-zz" title="Asleep">💤</span>' : "") + (extra ? '<span class="mv-acts">' + extra + "</span>" : "") + "</div>";
-}
-function statsHtml(P, pi) {
-  return '<div class="mv-stats" style="--sc:' + SIDE_COL[pi] + '"><b>' + esc(pName(pi)) + " · " + esc(deckName(P.key)) + "</b>" +
-    '<span title="Evidence / case level">🔎 ' + P.ev.length + "/" + P.lv + '</span><span title="FILE">📂 ' + E.fileCount(P) + '</span><span title="Hand">✋ ' + P.hand.length + '</span><span title="Deck">🂠 ' + P.deck.length + "</span>" +
-    "<span>" + (P.pt === "active" ? L("🤝 partner ready", "🤝 cộng sự sẵn sàng") : P.pt === "file" ? L("📁 partner in FILE", "📁 cộng sự ở FILE") : L("😴 partner asleep", "😴 cộng sự ngủ")) + "</span>" +
-    "<span>" + (P.ph === "solution" ? L("🔓 solution phase", "🔓 giai đoạn giải đáp") : L("🔒 case phase", "🔒 giai đoạn vụ án")) + "</span></div>";
-}
+function tagOf(c) { return (c.st !== "active" ? "💤" : c.fr ? "✨" : "") + (c.sw ? "⚡" : "") + (c.as ? "💥" : "") + (c.tr ? "🌌" : ""); }
 function btn(label, data, err, cls) {
-  return '<button type="button" class="mv-b ' + (cls || "") + '" data-a="' + esc(data) + '"' + (err ? ' disabled title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
+  /* an unavailable button stays tappable and says why */
+  return '<button type="button" class="btn ' + (cls || "ghost") + (err ? " off" : "") + '" data-a="' + esc(data) + '"' + (err ? ' aria-disabled="true" title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
 }
 function dryErr(name, a) { return E.act(G.s, focus.l, name, a, true).err; }
-function renderPanel() {
-  var box = $("mvTable");
-  if (!G || !focus || !E.rec(G.s, focus.l, focus.p)) { box.innerHTML = '<p class="mv-pempty">' + L("Tap a table in the multiverse to look at it.", "Chạm một bàn trong đa vũ trụ để xem.") + "</p>"; return; }
-  var r = E.rec(G.s, focus.l, focus.p), t = G.s.tl[focus.l], isEnd = E.endPly(t) === focus.p, mover = E.who(G.s, focus.p);
-  var mine = isHumanTurn() && !G.busy && isEnd && mover === owner() && !G.s.over;
-  var b = r.s, vw = viewer(), me = b.P[vw], op = b.P[1 - vw], h = "";
-  h += '<div class="mv-phead"><span class="mv-where" style="--tc:' + SIDE_COL[mover] + '">' + lName(focus.l) + " · " + L("Turn ", "Lượt ") + turnOf(focus.p) + " · " + esc(pName(mover)) + L(" to move", " đi") + "</span>" +
-    (mine ? '<span class="mv-yours">' + L("Your table: play your Main phase here, then end the turn.", "Bàn của bạn: chơi giai đoạn Chính ở đây, rồi kết thúc lượt.") + "</span>"
-      : !isEnd ? '<span class="mv-past">' + L("🕰️ The past: you can look, not touch. A character can travel back to the start of this turn to split off a new timeline.", "🕰️ Quá khứ: chỉ xem, không chạm. Một nhân vật có thể quay về đầu lượt này để tách ra dòng thời gian mới.") + "</span>"
-      : '<span class="mv-past">' + L("Waiting for ", "Đang chờ ") + esc(pName(mover)) + "</span>") +
-    (!mine && isHumanTurn() && !G.busy && nextTable() ? btn("▶ " + L("Go to a table you can play", "Tới bàn bạn chơi được"), "goto", "", "go mv-goto") : "") + "</div>";
-  /* the other player */
-  h += statsHtml(op, 1 - vw);
-  h += '<div class="mv-row">' + (op.scene.length ? op.scene.map(function (c, j) {
-    var ex = mine && ui.attackFrom !== null ? btn("⚔ " + L("Attack this", "Tấn công"), "atk:" + j, dryErr("attack", { c: ui.attackFrom, t: j }), "warn") : "";
-    return cardHtml(c, ex, op.key);
-  }).join("") : '<p class="mv-none">' + L("No characters in their Scene", "Hiện trường của họ trống") + "</p>") + "</div>";
-  if (mine && ui.attackFrom !== null) h += '<div class="mv-choose">' + L("⚔ Pick a sleeping character above, or ", "⚔ Chọn một nhân vật đang ngủ ở trên, hoặc ") + btn("📂 " + L("their case (take 1 evidence)", "vụ án của họ (lấy 1 chứng cứ)"), "atk:case", dryErr("attack", { c: ui.attackFrom, t: "case" }), "warn") + " " + btn(L("Cancel", "Hủy"), "cancel") + "</div>";
-  h += '<div class="mv-mid"></div>';
-  /* your side */
-  h += '<div class="mv-row">' + (me.scene.length ? me.scene.map(function (c, i) {
-    var ex = "";
-    if (mine && ui.switchFor !== null) ex = btn("🔁 " + L("Switch out", "Đổi ra"), "sw:" + i, "", "warn");
-    else if (mine) {
-      var aErr = c.st !== "active" ? "asleep" : !E.canAct(c) ? "freshact" : me.hint ? "hinting" : "";
-      var noTgt = !op.ev.length && !op.scene.some(function (x) { return x.st !== "active"; });
-      ex = btn("🔎 " + L("Deduce", "Suy luận") + " +" + Math.max(0, c.lp), "ded:" + i, dryErr("deduce", { c: i })) +
-        btn("⚔ " + L("Action", "Hành động"), "atkfrom:" + i, aErr || (noTgt ? "notarget" : "")) +
-        btn("🌌 " + L("Travel", "Du hành"), "trv:" + i, aErr || (E.travelTargets(G.s, focus.l, i).length ? "" : "notravel"), "go");
-    }
-    return cardHtml(c, ex, me.key);
-  }).join("") : '<p class="mv-none">' + L("No characters in your Scene", "Hiện trường của bạn trống") + "</p>") + "</div>";
-  h += statsHtml(me, vw);
-  if (mine && ui.switchFor !== null) h += '<div class="mv-choose">' + L("🔁 Scene is full: pick a character above to switch out. ", "🔁 Hiện trường đầy: chọn một nhân vật ở trên để đổi ra. ") + btn(L("Cancel", "Hủy"), "cancel") + "</div>";
-  if (mine && ui.travelFrom !== null) h += '<div class="mv-choose go">' + L("🌌 Now tap a table in the multiverse: 🟢 another present table (it joins you there) or 🔵 a past table (a new timeline starts from that turn). Leaving ends your turn on this table. ", "🌌 Giờ chạm một bàn trong đa vũ trụ: 🟢 bàn hiện tại khác (nhân vật tham gia ở đó) hoặc 🔵 bàn quá khứ (dòng thời gian mới bắt đầu từ lượt đó). Rời đi sẽ kết thúc lượt của bạn ở bàn này. ") + btn(L("Cancel", "Hủy"), "cancel") + "</div>";
-  /* hand */
-  h += '<div class="mv-handh">✋ ' + L("Your hand on this table", "Bài trên tay bạn ở bàn này") + (me.hint ? " · 💡 " + L("Next Hint: play a card of level ≤ " + E.fileCount(me) + ", or skip", "Gợi ý kế tiếp: đánh một lá cấp ≤ " + E.fileCount(me) + ", hoặc bỏ qua") : "") + '</div><div class="mv-row mv-hand">' + (me.hand.length ? me.hand.map(function (c, i) {
-    var e = mine ? dryErr("play", { h: i }) : ""; if (e === "full") e = "";
-    return cardHtml(c, mine ? btn("▶ " + L("Play", "Đánh"), "play:" + i, e) : "", me.key);
-  }).join("") : '<p class="mv-none">' + L("Empty hand", "Tay trống") + "</p>") + "</div>";
-  if (mine) {
-    h += '<div class="mv-tbar">' +
-      (me.hint ? btn("⏭ " + L("Skip the Next Hint play", "Bỏ qua lượt đánh Gợi ý"), "skip", "") : btn("💡 " + L("Next Hint", "Gợi ý kế tiếp"), "hint", dryErr("hint", {}))) +
-      btn("🤝 " + L("Partner deduces", "Cộng sự suy luận") + " +" + me.plp, "ded:pt", dryErr("deduce", { c: "pt" })) +
-      btn("📂 " + L("Assist", "Hỗ trợ"), "assist", dryErr("assist", {})) +
-      btn("🏆 " + L("Case Solved!", "Phá án!"), "solve", dryErr("solve", {}), "gold") +
-      btn("⏭ " + L("End turn on this table", "Kết thúc lượt ở bàn này"), "end", me.hint ? "hinting" : "", "go") + "</div>";
-  }
-  if (b.log.length) h += '<p class="mv-blog">📝 ' + b.log.slice(-6).map(logText).map(esc).join(" · ") + "</p>";
-  box.innerHTML = h;
+/* one player's strip: partner, evidence, FILE, deck and hand */
+function strip(P, pi, side, pick) {
+  var pt = P.pt === "active" ? L("partner ready", "cộng sự sẵn sàng") : P.pt === "file" ? L("partner in FILE", "cộng sự ở FILE") : L("partner asleep", "cộng sự ngủ");
+  return '<div class="tstrip' + (pick ? " pickable" : "") + '"' + (pick ? ' data-a="atk:case" role="button" tabindex="0"' : "") + '><span class="tpt pos-' + P.pt + '" title="' + esc(DECKS[P.key].partner.n + " · " + pt) + '">' + K.pic(K.PARTNER[P.key]) + "</span>" +
+    '<span class="tname"><b>' + esc(pName(pi)) + "</b><small>" + esc(deckName(P.key)) + " · " + pt + "</small></span>" +
+    '<span class="tev"><b class="big" data-n="' + pi + '" data-c="' + P.ev.length + '">' + P.ev.length + " / " + P.lv + "</b>" + K.pips(P.ev.length, P.lv) + "</span>" +
+    '<span class="tnum" title="FILE"><b>' + E.fileCount(P) + "</b>FILE</span>" + '<span class="tnum" data-zone="deck' + pi + '"><b>' + P.deck.length + "</b>" + L("Deck", "Bộ bài") + "</span>" +
+    (side === "op" ? '<span class="tnum" data-zone="hand' + pi + '"><b>' + P.hand.length + "</b>" + L("Hand", "Tay") + "</span>" : "") +
+    '<span class="tph' + (P.ph === "solution" ? " hotx" : "") + '">' + (P.ph === "solution" ? L("Solution phase", "Giai đoạn giải đáp") : L("Case phase", "Giai đoạn vụ án")) + "</span></div>";
 }
-$("mvTable").addEventListener("click", function (e) {
-  var bt = e.target.closest("button[data-a]"); if (!bt || bt.disabled || !G) return;
-  var a = bt.getAttribute("data-a"), k = a.split(":")[0], v = a.split(":")[1];
-  if (k === "cancel") { clearUi(); render(); return; }
-  if (k === "goto") { var nt = nextTable(); if (nt) { focus = nt; focusBoard(nt.l, nt.p); render(); } return; }
-  if (k === "play") {
-    var P = E.rec(G.s, focus.l, focus.p).s.P[owner()];
-    if (P.hand[+v].t === "c" && P.scene.length >= 5) { clearUi(); ui.switchFor = +v; render(); return; }
-    doAct("play", { h: +v }); return;
+function tableState() {
+  var r = G && focus && E.rec(G.s, focus.l, focus.p); if (!r) return null;
+  var isEnd = E.endPly(G.s.tl[focus.l]) === focus.p, mover = E.who(G.s, focus.p), vw = viewer();
+  return { b: r.s, isEnd: isEnd, mover: mover, vw: vw, me: r.s.P[vw], op: r.s.P[1 - vw], mine: isHumanTurn() && !G.busy && isEnd && mover === owner() && !G.s.over };
+}
+function renderPanel() {
+  var box = $("mvTable"), T = tableState();
+  if (!T) { box.innerHTML = ""; return; }
+  K.redraw(box, focus.l + ":" + T.vw, function () { box.innerHTML = tableHtml(T); });
+  $("mvActs").innerHTML = actsHtml(T);
+  $("mvBtns").innerHTML = T.mine ?
+    (T.me.hint ? btn(L("Skip this play", "Bỏ qua"), "skip", "") : btn(L("Next Hint", "Gợi ý kế tiếp"), "hint", dryErr("hint", {}))) +
+    btn(L("Partner", "Cộng sự") + " +" + T.me.plp, "ded:pt", dryErr("deduce", { c: "pt" })) + btn(L("Assist", "Hỗ trợ"), "assist", dryErr("assist", {})) +
+    btn(L("Case Solved", "Phá án"), "solve", dryErr("solve", {}), dryErr("solve", {}) ? "ghost" : "gold") + btn(L("End turn here", "Hết lượt ở bàn này"), "end", T.me.hint ? "hinting" : "", canSubmit() ? "ghost" : "gold")
+    : isHumanTurn() && !G.busy && nextTable() ? btn(L("Go to a table you can play", "Tới bàn bạn chơi được"), "goto", "", "gold") : G.s.over ? btn(L("Play again", "Chơi lại"), "again", "", "gold") : "";
+}
+function tableHtml(T) {
+  var me = T.me, op = T.op, vw = T.vw, mine = T.mine, atk = mine && ui.attackFrom !== null, turn = T.isEnd && !G.s.over ? T.mover : -1, n = me.hand.length;
+  return '<div class="mat mat-op' + (turn === 1 - vw ? " turn" : "") + '">' + strip(op, 1 - vw, "op", atk && !dryErr("attack", { c: ui.attackFrom, t: "case" })) +
+    K.scene(op.scene.map(function (c, j) {
+      return K.card({ u: c.u, z: "s" + (1 - vw), from: "hand" + (1 - vw), a: atk && !dryErr("attack", { c: ui.attackFrom, t: j }) ? "atk:" + j : "look:o" + j, pick: atk && !dryErr("attack", { c: ui.attackFrom, t: j }), title: cardText(c), name: c.n, im: picOf(c, op.key), ap: c.ap, lp: c.lp, sleep: c.st !== "active", fresh: c.fr, tag: tagOf(c) });
+    })) + "</div>" +
+    '<div class="race"><span class="mv-where" style="--tc:' + SIDE_COL[T.mover] + '">' + lName(focus.l) + " · " + L("Turn ", "Lượt ") + turnOf(focus.p) + "</span>" + '<span class="rcv">' + (T.isEnd ? esc(pName(T.mover)) + L(" to move", " đi") : L("The past", "Quá khứ")) + "</span></div>" +
+    '<div class="mat mat-me' + (turn === vw ? " turn" : "") + '">' +
+    K.scene(me.scene.map(function (c, i) {
+      var sw = mine && ui.switchFor !== null, can = mine && !me.hint && (E.canAct(c) || !dryErr("deduce", { c: i }));
+      return K.card({ u: c.u, z: "s" + vw, a: sw ? "sw:" + i : "look:s" + i, pick: sw, sel: ui.sel === "s" + i || ui.attackFrom === i || ui.travelFrom === i, ready: can && ui.attackFrom === null, title: cardText(c), name: c.n, im: picOf(c, me.key), ap: c.ap, lp: c.lp, sleep: c.st !== "active", fresh: c.fr, tag: tagOf(c) });
+    })) + strip(me, vw, "me") +
+    K.hand(me.hand.map(function (c, i) {
+      var e = mine ? dryErr("play", { h: i }) : "x"; if (e === "full") e = "";
+      return K.handCard({ u: c.u, z: "h" + vw, from: "deck" + vw, a: "hand:" + i, title: cardText(c), name: c.n, im: picOf(c, me.key), ap: c.ap, lp: c.lp, lv: c.lv, ev: c.t === "e" ? evText(c) : "", i: i, n: n, ok: mine && !e, no: mine && !!e, sel: ui.sel === "h" + i || ui.switchFor === i });
+    })) + "</div>";
+}
+/* what the panel says: the question that is open, the card you picked, or this table's last moves */
+function actsHtml(T) {
+  var me = T.me, op = T.op, cancel = btn(L("Cancel", "Hủy"), "cancel");
+  function ask(t, x) { return '<div class="prompt tb-ask"><b>' + t + '</b><div class="pbtns">' + x + "</div></div>"; }
+  if (T.mine && ui.attackFrom !== null) return ask(esc(me.scene[ui.attackFrom].n) + L(": attack what?", ": tấn công gì?"),
+    cancel + btn(L("Their case: take 1 evidence", "Vụ án của họ: lấy 1 chứng cứ"), "atk:case", dryErr("attack", { c: ui.attackFrom, t: "case" })) +
+    op.scene.map(function (c, j) { return c.st === "active" ? "" : btn(esc(c.n) + " (AP " + c.ap + ")", "atk:" + j, dryErr("attack", { c: ui.attackFrom, t: j })); }).join(""));
+  if (T.mine && ui.travelFrom !== null) return ask(L("Pick a table on the map", "Chọn một bàn trên bản đồ"), "</div><p>" + L("🟢 another present table: it joins you there. 🔵 a past table: a new timeline starts from that turn. Leaving ends your turn on this table.", "🟢 bàn hiện tại khác: nhân vật tham gia ở đó. 🔵 bàn quá khứ: dòng thời gian mới bắt đầu từ lượt đó. Rời đi sẽ kết thúc lượt ở bàn này.") + '</p><div class="pbtns">' + cancel);
+  if (T.mine && ui.switchFor !== null) return ask(L("Your Scene is full: who leaves?", "Hiện trường đã đầy: ai rời đi?"), me.scene.map(function (c, i) { return btn(esc(c.n) + " (AP " + c.ap + ")", "sw:" + i, ""); }).join("") + cancel);
+  var z = ui.sel && ui.sel.charAt(0), i = ui.sel && +ui.sel.slice(1), c = z === "s" ? me.scene[i] : z === "h" ? me.hand[i] : z === "o" ? op.scene[i] : null;
+  if (c) {
+    var x = "";
+    if (T.mine && z === "h") { var e = dryErr("play", { h: i }); x = e && e !== "full" ? "" : btn(L("Play this card", "Đánh lá này"), "play:" + i, "", "gold"); if (!x) x = '<p class="why">' + esc(errText(e)) + "</p>"; }
+    if (T.mine && z === "s") {
+      var aErr = c.st !== "active" ? "asleep" : !E.canAct(c) ? "freshact" : me.hint ? "hinting" : "", none = !op.ev.length && !op.scene.some(function (y) { return y.st !== "active"; });
+      x = btn(L("Deduce", "Suy luận") + " +" + Math.max(0, c.lp), "ded:" + i, dryErr("deduce", { c: i })) + btn(L("Attack", "Tấn công"), "atkfrom:" + i, aErr || (none ? "notarget" : "")) + btn("🌌 " + L("Travel", "Du hành"), "trv:" + i, aErr || (E.travelTargets(G.s, focus.l, i).length ? "" : "notravel"));
+    }
+    return '<div class="prompt tb-ask"><b>' + esc(c.n) + "</b><p>" + cardText(c) + '</p><div class="pbtns">' + x + btn(L("Close", "Đóng"), "cancel") + "</div></div>";
   }
+  var h = !T.isEnd ? '<p class="why">' + L("The past: you can look, not touch. A character can travel back to the start of this turn to split off a new timeline.", "Quá khứ: chỉ xem, không chạm. Một nhân vật có thể quay về đầu lượt này để tách ra dòng thời gian mới.") + "</p>" : "";
+  if (me.hint) h += "<p>💡 " + L("Next Hint: play a card of level " + E.fileCount(me) + " or lower, or skip.", "Gợi ý kế tiếp: đánh một lá cấp " + E.fileCount(me) + " trở xuống, hoặc bỏ qua.") + "</p>";
+  if (T.b.log.length) h += '<div class="recap"><b>' + L("On this table", "Ở bàn này") + '</b><ol class="tight">' + T.b.log.slice(-6).map(function (q) { return "<li>" + esc(logText(q)) + "</li>"; }).join("") + "</ol></div>";
+  return h;
+}
+$("mvPlay").addEventListener("click", function (e) {
+  var bt = e.target.closest("[data-a]"); if (!bt || !G || bt.closest(".ar-sheet")) return;
+  if (bt.getAttribute("aria-disabled") === "true") { flash(bt.title); return; }
+  var a = bt.getAttribute("data-a"), k = a.split(":")[0], v = a.split(":")[1], T = tableState();
+  if (!T) return;
+  if (k === "again") { $("mvAgain").click(); return; }
+  if (k === "cancel") { var back = ui.travelFrom !== null; clearUi(); render(); if (back) focusPlayable(false); return; }
+  if (k === "goto") { var nt = nextTable(); if (nt) { clearUi(); focus = nt; focusBoard(nt.l, nt.p); render(); } return; }
+  if (k === "look") { var was = ui.sel; clearUi(); ui.sel = was === v ? null : v; render(); return; }
+  /* a touch reads the card first; a mouse click plays it (its tooltip has the details) */
+  if (k === "hand") { var er = T.mine ? dryErr("play", { h: +v }) : "x"; if (e.pointerType === "touch" || (er && er !== "full")) { var w2 = ui.sel; clearUi(); ui.sel = w2 === "h" + v ? null : "h" + v; render(); } else playHand(+v); return; }
+  if (k === "play") { playHand(+v); return; }
   if (k === "sw") { var hh = ui.switchFor; clearUi(); doAct("play", { h: hh, sw: +v }); return; }
   if (k === "ded") { doAct("deduce", { c: v === "pt" ? "pt" : +v }); return; }
   if (k === "atkfrom") { clearUi(); ui.attackFrom = +v; render(); return; }
   if (k === "atk") { var f = ui.attackFrom; clearUi(); doAct("attack", { c: f, t: v === "case" ? "case" : +v }); return; }
-  if (k === "trv") {
-    clearUi(); ui.travelFrom = +v; ui.travelT = E.travelTargets(G.s, focus.l, +v);
-    var bb = bbox(ui.travelT.concat([focus])); fitTo(bb, 60, 1.2);
-    render(); stage.scrollIntoView({ behavior: "smooth", block: "center" }); return;
-  }
+  if (k === "trv") { clearUi(); ui.travelFrom = +v; ui.travelT = E.travelTargets(G.s, focus.l, +v); render(); fitTrip(); return; }
   if (k === "hint" || k === "skip" || k === "assist" || k === "solve") { doAct(k, {}); return; }
   if (k === "end") doEnd();
+});
+function fitTrip() { fitTo(bbox(ui.travelT.concat([focus])), 60, 1.2); }
+function playHand(i) {
+  var T = tableState(), c = T && T.me.hand[i]; if (!c || !T.mine) return;
+  clearUi();
+  if (c.t === "c" && T.me.scene.length >= 5 && !(dryErr("play", { h: i }) && dryErr("play", { h: i }) !== "full")) { ui.switchFor = i; render(); return; }
+  doAct("play", { h: i });
+}
+K.drag($("mvPlay"), function (el) {
+  var T = tableState(); if (!T || !T.mine || ui.travelFrom !== null) return null;
+  var u = +el.dataset.u, box = $("mvTable");
+  if (el.classList.contains("pc")) {
+    var h = T.me.hand.findIndex(function (c) { return c.u === u; }), e = dryErr("play", { h: h });
+    return { hand: true, ok: !e || e === "full", zone: box.querySelector(".mat-me .c-scene"), drop: function () { playHand(h); } };
+  }
+  var i = T.me.scene.findIndex(function (c) { return c.u === u; }), t = [];
+  function go(x) { return function () { clearUi(); doAct("attack", { c: i, t: x }); }; }
+  T.op.scene.forEach(function (c, j) { if (!dryErr("attack", { c: i, t: j })) t.push({ el: box.querySelector('.mat-op [data-u="' + c.u + '"]'), run: go(j) }); });
+  if (!dryErr("attack", { c: i, t: "case" })) t.push({ el: box.querySelector(".mat-op .tstrip"), run: go("case") });
+  if (!dryErr("deduce", { c: i })) t.push({ el: box.querySelector(".mat-me .tstrip"), run: function () { clearUi(); doAct("deduce", { c: i }); } });
+  return { targets: t };
 });
 
 /* ---------- HUD ---------- */
 var flashT = null;
 function flash(msg, good) { var f = $("mvFlash"); f.textContent = msg; f.className = "mv-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3000); }
-function render() { hud(); renderPanel(); renderLog(); dirty = true; }
+function render() { $("mvPlay").classList.toggle("trip", ui.travelFrom !== null); hud(); renderPanel(); renderLog(); dirty = true; }
 function hud() {
   if (!G) return;
   var pi = owner(), chip = $("mvTurn");
   chip.style.setProperty("--tc", SIDE_COL[pi]);
-  chip.innerHTML = '<span class="mv-dot"></span><b>' + esc(pName(pi)) + "</b> · " + esc(deckName(G.s.tl[0].boards[0].s.P[pi].key)) + ' <span class="mv-sub">' + L("Present: Turn ", "Hiện tại: Lượt ") + G.log[G.log.length - 1].n + " · " + L("Timelines: ", "Dòng thời gian: ") + (G.s.maxL - G.s.minL + 1) + "</span>";
+  chip.innerHTML = '<span class="mv-dot"></span><b>' + esc(pName(pi)) + "</b> " + '<span class="mv-sub">' + L("Present: Turn ", "Hiện tại: Lượt ") + G.log[G.log.length - 1].n + " · " + L("Timelines: ", "Dòng thời gian: ") + (G.s.maxL - G.s.minL + 1) + "</span>";
   var st = $("mvStatus"), msg, cls = "", req = G.s.over ? [] : E.required(G.s, pi);
-  if (G.s.over) msg = L("Game over. Press New game to play again.", "Hết ván. Bấm Ván mới để chơi lại.");
+  if (G.s.over) msg = L("Game over. Look around the map, or play again.", "Hết ván. Xem lại bản đồ, hoặc chơi ván mới.");
   else if (G.busy || !isHumanTurn()) msg = L("🤖 The bot is playing its tables…", "🤖 Bot đang chơi các bàn của nó…");
   else if (ui.travelFrom !== null) msg = L("🌌 Tap where to travel: 🟢 another present table · 🔵 a past table (splits a new timeline).", "🌌 Chạm nơi muốn du hành: 🟢 bàn hiện tại khác · 🔵 bàn quá khứ (tách dòng thời gian mới).");
   else if (canSubmit()) { msg = L("✔ The present has moved on. Press Submit, or keep playing other glowing tables.", "✔ Hiện tại đã qua. Bấm Nộp lượt, hoặc chơi tiếp các bàn sáng khác."); cls = "good"; }
-  else msg = L("Play your turn on every glowing table at the present line, and end the turn there (" + req.length + " left). Tables are below the map.", "Chơi lượt của bạn trên mọi bàn sáng ở vạch hiện tại và kết thúc lượt ở đó (còn " + req.length + "). Bàn chơi nằm bên dưới bản đồ.");
+  else msg = L("Play your turn on every glowing table at the present line, and end the turn there (" + req.length + " left).", "Chơi lượt của bạn trên mọi bàn sáng ở vạch hiện tại và kết thúc lượt ở đó (còn " + req.length + ").");
   st.textContent = msg; st.className = "mv-status " + cls;
   var human = isHumanTurn() && !G.busy;
   $("mvSubmit").disabled = !(human && canSubmit());
@@ -1003,7 +1062,7 @@ function resize() {
   var r = cv.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2.5);
   var oldW = VW;
   VW = r.width; VH = r.height; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); dirty = true;
-  if (G && oldW && Math.abs(VW - oldW) > 40) { focusPlayable(false); snapCam(); }
+  if (G && oldW && Math.abs(VW - oldW) > 40) { if (ui.travelFrom !== null) fitTrip(); else focusPlayable(false); snapCam(); }
 }
 function loop(now) {
   if (camT) {
@@ -1053,7 +1112,7 @@ cv.addEventListener("pointerup", function (e) {
     if (h && ui.travelFrom !== null) {
       var d = ui.travelT.filter(function (x) { return x.l === h.l && x.p === h.p; })[0];
       if (d) doTravel(d); else flash(L("It can't travel there. Pick a 🟢 or 🔵 table.", "Không du hành tới đó được. Chọn bàn 🟢 hoặc 🔵."));
-    } else if (h) { focus = h; render(); }
+    } else if (h) { clearUi(); focus = h; render(); if (!K.on()) $("mvNew").focus(); }
   }
   drag = null; cv.classList.remove("grabbing");
 });
@@ -1068,6 +1127,7 @@ document.addEventListener("keydown", function (e) {
   if (!G || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === "z" && (e.ctrlKey || e.metaKey)) { undo(); e.preventDefault(); }
   else if (e.key === "Escape") { clearUi(); render(); }
+  else if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('.tstrip[data-a]')) { e.preventDefault(); e.target.click(); }
 });
 
 $("mvSubmit").addEventListener("click", submit);
@@ -1076,9 +1136,12 @@ $("mvPresent").addEventListener("click", function () { focusPlayable(false); });
 $("mvFit").addEventListener("click", function () { if (G) fitAll(); });
 $("mvZoomIn").addEventListener("click", function () { camT = { x: cam.x, y: cam.y, z: Math.min(3, cam.z * 1.35) }; });
 $("mvZoomOut").addEventListener("click", function () { camT = { x: cam.x, y: cam.y, z: Math.max(0.12, cam.z / 1.35) }; });
-$("mvNew").addEventListener("click", newGame);
-$("mvAgain").addEventListener("click", newGame);
-$("mvFull").addEventListener("click", function () { if (document.fullscreenElement) document.exitFullscreen(); else { var fs = $("mvPlay"); if (fs.requestFullscreen) fs.requestFullscreen().catch(function () {}); } });
+function play() { openTable(); newGame(); snapCam(); }
+$("mvNew").addEventListener("click", play);
+$("mvAgain").addEventListener("click", play);
+$("mvResume").addEventListener("click", function () { openTable(); render(); });
+$("mvLook").addEventListener("click", function () { $("mvOver").hidden = true; });
+$("mvFull").addEventListener("click", function () { var d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () {}); });
 document.addEventListener("fullscreenchange", function () { setTimeout(function () { resize(); focusPlayable(false); }, 60); });
 $("mvMode").addEventListener("change", function () { $("mvLevelWrap").hidden = $("mvMode").value !== "bot"; });
 document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillDeckSelects(); if (G) render(); });
@@ -1093,7 +1156,7 @@ function fillDeckSelects() {
 fillDeckSelects(); $("mvDeck").value = "conan"; $("mvOpp").value = "random";
 if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener("resize", resize);
 resize();
-newGame();
+newGame(true);
 requestAnimationFrame(loop);
 /* for checking from the browser console: MV.game() is the live game, MV.redraw() draws once and returns the time it took in ms */
 window.MV = { E: E, game: function () { return G; }, redraw: function () { var t0 = performance.now(); draw(); return performance.now() - t0; } };

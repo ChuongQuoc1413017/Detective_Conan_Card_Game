@@ -15,10 +15,11 @@
 <meta name="theme-color" content="#8f5a36">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/multiverse.css">
 <link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/pro.css">
 <link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="assets/arena.css">
+<link rel="stylesheet" href="assets/multiverse.css">
 </head>
 <body data-title="Detective of the Multiverse · Conan TCG" data-title-vi="Thám tử Đa vũ trụ · Conan TCG">
 <a class="skip" href="#main" data-vi="Đến nội dung chính">Skip to content</a>
@@ -44,15 +45,15 @@
   <div class="field"><label for="mvOpp" data-vi="Bộ bài đối thủ">Opponent's deck</label><select id="mvOpp"></select></div>
   <div class="field"><label for="mvFirst" data-vi="Ai đi trước">Who goes first</label><select id="mvFirst"><option value="random" data-vi="🎲 Ngẫu nhiên">🎲 Random</option><option value="me" data-vi="Người chơi 1 / Bạn">Player 1 / You</option><option value="them" data-vi="Đối thủ">Opponent</option></select></div>
   <div class="field" id="mvLevelWrap"><label for="mvLevel" data-vi="Bot">Bot</label><select id="mvLevel"><option value="easy" data-vi="😊 Dễ">😊 Easy</option><option value="normal" selected data-vi="🧠 Thường">🧠 Normal</option></select></div>
-  <button type="button" class="btn" id="mvNew" data-vi="🔄 Ván mới">🔄 New game</button>
 </div>
 
-<div class="mv-play" id="mvPlay">
+<div class="mv-play idle" id="mvPlay">
 <div class="mv-stage" id="mvStage">
-  <canvas id="mvCanvas" aria-label="Map of card tables across time and timelines. Drag to move around, scroll or pinch to zoom, tap a table to open it below."></canvas>
+  <canvas id="mvCanvas" aria-label="Map of card tables across time and timelines. Drag to move around, scroll or pinch to zoom, tap a table to open it."></canvas>
   <div class="mv-top">
     <div class="mv-turn" id="mvTurn" aria-live="polite"></div>
     <div class="mv-tools">
+      <button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button>
       <button type="button" id="mvZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
       <button type="button" id="mvZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
       <button type="button" id="mvPresent" data-vi="🎯 Hiện tại">🎯 Present</button>
@@ -61,20 +62,18 @@
     </div>
   </div>
   <div class="mv-tip" id="mvTip" hidden></div>
-  <div class="mv-flash" id="mvFlash" role="alert" hidden></div>
-  <div class="mv-bottom">
-    <p class="mv-status" id="mvStatus" aria-live="polite"></p>
-    <div class="mv-actions">
-      <button type="button" class="mv-btn ghost" id="mvUndo" data-vi="↶ Hoàn tác">↶ Undo</button>
-      <button type="button" class="mv-btn go" id="mvSubmit" data-vi="✔ Nộp lượt">✔ Submit</button>
-    </div>
-  </div>
-  <div class="mv-over" id="mvOver" hidden><div class="mv-card-over"><h3></h3><p></p><button type="button" class="mv-btn go" id="mvAgain" data-vi="🔄 Chơi lại">🔄 Play again</button></div></div>
+  <div class="mv-start"><button type="button" class="btn" id="mvNew" data-vi="▶ Chơi">▶ Play</button><button type="button" class="btn ghost" id="mvResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button></div>
 </div>
-<p class="mv-hint" data-vi="🖱️ Kéo để di chuyển · Cuộn hoặc chụm hai ngón để phóng to · Chạm một bàn để mở nó bên dưới · Ctrl+Z hoàn tác">🖱️ Drag to look around · Scroll or pinch to zoom · Tap a table to open it below · Ctrl+Z undoes</p>
-
-<section class="mv-tablewrap" aria-label="Selected table"><div id="mvTable" class="mv-table"></div></section>
+<section id="mvTable" class="mvt" aria-label="Selected table"></section>
+<section class="mvp" aria-label="Your moves">
+  <div class="act-scroll"><p class="mv-status" id="mvStatus" aria-live="polite"></p><div id="mvActs"></div></div>
+  <div class="pbtns" id="mvBtns"></div>
+  <div class="pbtns mv-send"><button type="button" class="btn ghost" id="mvUndo" data-vi="↶ Hoàn tác">↶ Undo</button><button type="button" class="btn" id="mvSubmit" data-vi="✔ Nộp lượt">✔ Submit</button></div>
+</section>
+<div class="mv-flash" id="mvFlash" role="alert" hidden></div>
+<div class="mv-over" id="mvOver" hidden><div class="mv-card-over"><h3></h3><p></p><div class="pbtns"><button type="button" class="btn" id="mvAgain" data-vi="🔄 Chơi lại">🔄 Play again</button><button type="button" class="btn ghost" id="mvLook" data-vi="Xem bàn chơi">Look at the tables</button></div></div></div>
 </div>
+<p class="mv-hint" data-vi="Ván đấu mở toàn màn hình. Trên bản đồ: kéo để di chuyển, cuộn hoặc chụm hai ngón để phóng to, chạm một bàn để mở. Kéo lá bài từ tay lên bàn để đánh, kéo nhân vật vào mục tiêu để tấn công. Ctrl+Z hoàn tác.">The game fills your screen. On the map: drag to look around, scroll or pinch to zoom, tap a table to open it. Drag a card from your hand onto the table to play it, or a character onto a target to attack. Ctrl+Z undoes.</p>
 
 <div class="mv-cols">
   <div class="panel">
@@ -128,6 +127,8 @@
 <script src="assets/motion.js"></script>
 <script src="assets/bot-brain.js"></script>
 <script src="assets/bot-weights.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/arena-kit.js"></script>
 <script src="assets/multiverse-decks.js"></script>
 <script src="assets/multiverse.js"></script>
 </body>

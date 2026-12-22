@@ -67,7 +67,7 @@ var io=new IntersectionObserver(function(list){
 function reveal(sel,look){
   var n=0;
   $$(sel).forEach(function(el){
-    if(el.__mo||el.closest("#pgame,#school,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
+    if(el.__mo||el.closest("#pgame,#school,#mvPlay,#clStage,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
     el.__mo=look;
     var r=el.getBoundingClientRect();
     if(r.height&&r.top<innerHeight*.94)play(el,n++);

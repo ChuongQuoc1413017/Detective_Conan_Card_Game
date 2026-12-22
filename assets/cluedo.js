@@ -295,6 +295,7 @@ var E = (function () {
       if (dry) return "";
       c.st = "sleep";
       var g = pickGuard(st, oi, apOf(P, c));
+      if (st.fx) st.fx.push({ a: c.u, pi: pi, o: oi, t: g ? g.u : tgt ? tgt.u : "case" });
       say(st, "🎯 " + c.n + " (" + nm(st, pi) + ") goes after " + (tgt ? tgt.n : nm(st, oi) + "'s evidence") + (g ? " · " + g.n + " guards!" : "."),
         "🎯 " + c.n + " (" + nmv(st, pi) + ") nhắm vào " + (tgt ? tgt.n : "chứng cứ của " + nmv(st, oi)) + (g ? " · " + g.n + " đỡ đòn!" : "."));
       if (g) { g.st = "sleep"; contact(st, pi, oi, c, g); return ""; }
@@ -717,7 +718,9 @@ var ERR = {
 };
 function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
 
-var G = null, ui = { attackFrom: null, switchFor: null }, notes = {};
+var FX = window.ConanFX, K = window.ArenaKit;
+function noUi() { return { attackFrom: null, switchFor: null, sel: null }; }
+var G = null, ui = noUi(), notes = {};
 var HUMAN = 0;
 function seatName(pi) { return SEAT[pi][li()]; }
 function pLabel(pi) { return pi === HUMAN ? L("You", "Bạn") : "🤖 " + seatName(pi); }
@@ -744,22 +747,40 @@ function fillSelects() {
   sel.value = cur;
 }
 function newGame() {
-  $("clStage").classList.remove("idle"); document.body.classList.add("cl-playing");
+  openTable(); K.forget();
   var mine = $("clDeck").value, rest = Object.keys(DECKS).filter(function (k) { return k !== mine; });
   for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
   var f = $("clFirst").value, first = f === "me" ? 0 : Math.floor(Math.random() * 4), lv = $("clLevel").value;
   var st = E.newGame(DECKS, [mine, rest[0], rest[1], rest[2]], first, [null, lv, lv, lv]);
   G = { s: st, busy: false, pending: null, seen: 0 };
-  notes = {}; ui = { attackFrom: null, switchFor: null };
+  notes = {}; ui = noUi();
   closeModal(); $("clOver").hidden = true;
   render();
   nextTurn();
 }
+function openTable() { $("clStage").classList.remove("idle"); K.enter($("clStage"), { pages: pages, onLeave: function () { $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); }
+/* the pages the ☰ menu offers during a game */
+function pages() {
+  return [{ l: L("Case log", "Nhật ký vụ án"), h: function () { return '<ol class="cl-log">' + logRows().slice(-80).reverse().map(logLi).join("") + "</ol>"; } },
+    { l: L("Your clue cards", "Lá manh mối của bạn"), h: function () { return cluesHtml(); } },
+    { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".cl-rules").outerHTML; } }];
+}
+/* plays the attacks that just happened on the table still on screen, then the redraw shows the result */
+async function strikes() {
+  var list = (G.s.fx || []).splice(0), me = G;
+  for (var i = 0; i < list.length && i < 4; i++) {
+    var x = list[i], T = $("clTable"), a = T.querySelector('[data-u="' + x.a + '"]'), b = x.t === "case" ? T.querySelector('[data-n="' + x.o + '"]') : T.querySelector('[data-u="' + x.t + '"]');
+    if (a && b && K.on()) await FX.strike(a, b);
+    if (G !== me) return;
+  }
+}
 function nextTurn() {
+  G.s.fx = [];
   render();
   if (G.s.over) return finish();
+  if (G.s.turn === HUMAN) FX.banner(L("Your turn", "Lượt của bạn"), L("Round ", "Vòng ") + G.s.round, "me");
   if (G.s.turn !== HUMAN) { G.busy = true; render(); setTimeout(runBot, 700); }
-  else { G.busy = false; render(); if (!isPhone()) flash(L("Your turn! 🚶 Pick a glowing room to move to.", "Đến lượt bạn! 🚶 Chọn một phòng đang sáng để đi tới."), true); }
+  else { G.busy = false; render(); }
 }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 async function runBot() {
@@ -768,7 +789,7 @@ async function runBot() {
   var sol = E.solution(st, pi);
   E.botMove(st, pi); render(); await sleep(650); if (G !== me) return;
   if (sol || E.rl.on(st, pi)) { E.botAccuse(st, pi); render(); if (st.over) return finish(); }
-  E.botCards(st, pi); render(); await sleep(650); if (!alive()) return st.over && G === me ? finish() : void 0;
+  E.botCards(st, pi); await strikes(); if (G !== me) return; render(); await sleep(650); if (!alive()) return st.over && G === me ? finish() : void 0;
   while (!E.canSuggest(st, pi)) {
     var pk = E.botPick(st, pi), sg = E.startSuggest(st, pi, pk.s, pk.t, pk.p); render(); await sleep(700); if (G !== me) return;
     if (sg.j === HUMAN) {
@@ -787,17 +808,22 @@ async function runBot() {
 }
 
 /* ---------- human actions ---------- */
-function doAct(name, a) {
+async function doAct(name, a) {
   if (!G || G.busy || G.s.turn !== HUMAN) return;
-  var err = E.act(G.s, HUMAN, name, a);
+  var n = G.s.log.length ? G.s.log[G.s.log.length - 1].n : 0, me = G, err = E.act(G.s, HUMAN, name, a);
   if (err) { flash(errText(err)); return; }
-  ui = { attackFrom: null, switchFor: null };
+  if (name === "attack") {
+    G.busy = true; await strikes(); if (G !== me) return; G.busy = false;
+    /* guards and Cut-ins are automatic: say how it went */
+    var won = G.s.log.filter(function (x) { return x.n > n && x.to < 0; }).slice(-1)[0]; if (won) flash(LANG === "vi" ? won.vi : won.en, true);
+  }
+  ui = noUi();
   render();
   if (G.s.over) finish();
 }
 function doEnd() {
   if (!G || G.busy || G.s.turn !== HUMAN || G.s.over) return;
-  ui = { attackFrom: null, switchFor: null };
+  ui = noUi();
   E.endTurn(G.s); nextTurn();
 }
 
@@ -873,25 +899,20 @@ $("clModal").addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("clModal").hidden && !showResolve) closeModal(); });
 function reveal(j, card) {
   openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal"><div class="cl-clue big c' + E.cat(card) + '">' + clueIcon(card) + "<b>" + esc(E.clueInfo(card).n[li()]) + "</b><small>" + catName(card) + "</small></div></div><p>" +
-    L("So it is <b>not</b> in the case file. Your notebook below is updated.", "Vậy lá này <b>không</b> nằm trong hồ sơ vụ án. Sổ tay bên dưới đã được cập nhật.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
+    L("So it is <b>not</b> in the case file. Your notebook is updated.", "Vậy lá này <b>không</b> nằm trong hồ sơ vụ án. Sổ tay đã được cập nhật.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
 }
 function catName(id) { return [L("Suspect", "Nghi phạm"), L("Trick", "Mánh khóe"), L("Place", "Địa điểm")][E.cat(id)]; }
 
 /* ---------- drawing ---------- */
-/* the card's picture from the Card_List folder; if it is missing the card still reads fine as text */
-function cardPic(c, deckKey) {
-  var f = DECKS[deckKey].cards.find(function (x) { return x.k === c.k; });
-  return f && f.im ? '<span class="cl-pic"><img src="Card_List/' + f.im + '.webp" alt="" onerror="this.parentNode.remove()"></span>' : "";
+function picOf(c, deckKey) { var f = DECKS[deckKey].cards.find(function (x) { return x.k === c.k; }); return f && f.im; }
+function cardText(c, P) {
+  return L("Level ", "Cấp ") + c.lv + " · " + (c.t === "e" ? L("Event: ", "Sự kiện: ") + (c.ef === "draw" ? L("draw 2 cards", "rút 2 lá") : L("remove a rival's strongest character with AP 6000 or less", "loại nhân vật đối thủ mạnh nhất có AP từ 6000 trở xuống")) : "AP " + (c.ap + (P && c.st ? P.buff || 0 : 0)) + " · LP " + c.lp) +
+    (c.sw ? " · ⚡ " + L("Swift", "Nhanh nhẹn") : "") + (c.as ? " · 💥 " + L("Assault", "Đột kích") : "") + (c.ci ? " · ✂️ Cut-in +" + c.ci : "");
 }
-function cardHtml(c, deckKey, extra, mini) {
-  var col = CARD_COL[DECKS[deckKey].color] || "#888", sleep = c.st && c.st !== "active";
-  var kw = (c.sw ? '<i title="Swift">⚡</i>' : "") + (c.as ? '<i title="Assault">💥</i>' : "") + (c.ci ? '<i title="Cut-in">✂️+' + c.ci / 1000 + "k</i>" : "") + (c.fr ? '<i title="' + L("Just entered", "Vừa vào sân") + '">✨</i>' : "");
-  var stats = c.t === "e" ? (c.ef === "draw" ? L("Event · draw 2", "Sự kiện · rút 2") : L("Event · remove ≤6000 AP", "Sự kiện · loại ≤6000 AP")) : c.ap + " AP · " + c.lp + " LP";
-  return '<div class="cl-card' + (mini ? " mini" : "") + (sleep ? " zz" : "") + '" style="--cc:' + col + '">' + cardPic(c, deckKey) + '<span class="cl-lv">' + c.lv + "</span><b>" + esc(c.n) + '</b><span class="cl-cs">' + stats + "</span>" + (kw ? '<span class="cl-kw">' + kw + "</span>" : "") + (sleep ? '<span class="cl-zz">💤</span>' : "") + (extra || "") + "</div>";
-}
+function tagOf(c) { return (c.st !== "active" ? "💤" : c.fr ? "✨" : "") + (c.sw ? "⚡" : "") + (c.as ? "💥" : ""); }
 function btn(label, data, err, cls) {
   /* an unavailable button stays tappable and says why (phones have no hover tooltips) */
-  return '<button type="button" class="cl-b ' + (cls || "") + (err ? " off" : "") + '" data-a="' + data + '"' + (err ? ' aria-disabled="true" title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
+  return '<button type="button" class="btn ' + (cls || "ghost") + (err ? " off" : "") + '" data-a="' + data + '"' + (err ? ' aria-disabled="true" title="' + esc(errText(err)) + '"' : "") + ">" + label + "</button>";
 }
 function myTurn() { return G && !G.s.over && !G.busy && G.s.turn === HUMAN; }
 function dry(name, a) { return myTurn() ? E.act(G.s, HUMAN, name, a, true) : "notturn"; }
@@ -905,75 +926,95 @@ function statLine(pi) {
     (P.buff ? '<span title="' + L("Agasa's gadgets", "Bảo bối Agasa") + '">🔧+1k</span>' : "") +
     (P.accused ? '<span class="cl-flag" title="' + L("wrong accusation", "đã buộc tội sai") + '">❌</span>' : "") + (P.out ? '<span class="cl-flag">📭 ' + L("out", "đã rời") + "</span>" : "");
 }
+/* face, name and evidence of one player */
 function seatHead(pi) {
-  var P = G.s.P[pi], on = G.s.turn === pi && !G.s.over;
-  return '<div class="cl-shead">' + face(P.key, "big", SEAT_COL[pi], pLabel(pi)) + '<div><b>' + esc(pLabel(pi)) + "</b><span class=\"cl-dk\"> · " + esc(deckName(P.key)) + "</span>" +
-    (on ? ' <span class="cl-now">' + (pi === HUMAN ? L("your turn", "lượt bạn") : L("thinking…", "đang nghĩ…")) + "</span>" : "") + '<div class="cl-stats">' + statLine(pi) + "</div></div></div>";
+  var P = G.s.P[pi], on = G.s.turn === pi && !G.s.over, c = ui.attackFrom, hit = pi !== HUMAN && c !== null && !P.out && !dry("attack", { c: c, o: pi, t: "case" });
+  return '<div class="cl-shead">' + face(P.key, "big", SEAT_COL[pi], pLabel(pi)) + "<div><b>" + esc(pi === HUMAN ? pLabel(pi) : seatName(pi)) + '</b><span class="cl-dk"> · ' + esc(deckName(P.key)) + "</span>" +
+    (on && pi !== HUMAN ? ' <span class="cl-now">…</span>' : "") + "</div></div>" +
+    '<div class="cl-evi' + (hit ? " pickable" : "") + '"' + (hit ? ' data-a="atk:' + pi + ':case" role="button" tabindex="0"' : "") + '><b class="big" data-n="' + pi + '" data-c="' + P.ev.length + '">' + P.ev.length + " / " + P.lv + "</b>" + K.pips(P.ev.length, P.lv) + "</div>" +
+    '<div class="cl-stats" data-zone="deck' + pi + '">' + statLine(pi) + "</div>";
 }
 function renderRival(pi) {
-  var P = G.s.P[pi], box = $(["", "clW", "clN", "clE"][pi]), choosing = ui.attackFrom !== null;
-  var h = seatHead(pi);
-  if (choosing && !P.out) {
-    var e = dry("attack", { c: ui.attackFrom, o: pi, t: "case" });
-    h += '<div class="cl-tgt">' + btn("🎯 <span class=\"cl-lg\">" + L("Take evidence", "Lấy chứng cứ") + " (🔎" + P.ev.length + ")</span><span class=\"cl-sh\">" + L("Take", "Lấy") + " 🔎" + P.ev.length + "</span>", "atk:" + pi + ":case", e, "warn") + "</div>";
-  }
-  h += '<div class="cl-scene">' + (P.scene.length ? P.scene.map(function (c, j) {
-    var extra = "";
-    if (choosing && c.st !== "active") extra = '<div class="cl-acts">' + btn("🎯 " + L("Attack", "Tấn công"), "atk:" + pi + ":" + j, dry("attack", { c: ui.attackFrom, o: pi, t: j }), "warn") + "</div>";
-    return cardHtml(c, P.key, extra, true);
-  }).join("") : '<p class="cl-none">' + L("No characters yet", "Chưa có nhân vật") + "</p>") + "</div>";
-  h += '<div class="cl-backs" aria-label="' + esc(L("Clue cards", "Lá manh mối")) + '">' + P.clues.map(function () { return '<span class="cl-back"></span>'; }).join("") + "</div>";
-  box.innerHTML = h;
+  var P = G.s.P[pi], box = $(["", "clW", "clN", "clE"][pi]), c0 = ui.attackFrom;
+  box.style.setProperty("--sc", SEAT_COL[pi]); box.style.setProperty("--side-c", SEAT_COL[pi]);
   box.classList.toggle("on", G.s.turn === pi && !G.s.over);
-  box.style.setProperty("--sc", SEAT_COL[pi]);
+  box.innerHTML = '<div class="cl-who" data-zone="hand' + pi + '">' + seatHead(pi) + "</div>" + '<div class="cl-rs5">' + P.scene.map(function (c, j) {
+    var pick = c0 !== null && !dry("attack", { c: c0, o: pi, t: j });
+    return K.card({ u: c.u, z: "s" + pi, from: "hand" + pi, a: pick ? "atk:" + pi + ":" + j : "look:" + pi + ":" + j, pick: pick, title: c.n + " · " + cardText(c, P), name: c.n, im: picOf(c, P.key), ap: c.ap + (P.buff || 0), lp: c.lp, sleep: c.st !== "active", fresh: c.fr });
+  }).join("") + "</div>";
 }
 function renderBoard() {
   var st = G.s, here = st.pos[HUMAN], can = myTurn() && !st.P[HUMAN].moved, h = "";
   for (var cell = 0; cell < 9; cell++) {
     var hq = cell === E.HQ, R = hq ? null : E.ROOMS[E.GRID[cell]], go = can && E.adj(here).indexOf(cell) > -1;
     var pawns = "";
-    for (var pi = 0; pi < 4; pi++) if (st.pos[pi] === cell) pawns += face(st.P[pi].key, "sm" + (st.turn === pi ? " turn" : ""), SEAT_COL[pi], pLabel(pi));
+    for (var pi = 0; pi < 4; pi++) if (st.pos[pi] === cell) pawns += '<span class="cl-pw" data-u="w' + pi + '" data-z="b">' + face(st.P[pi].key, "sm" + (st.turn === pi ? " turn" : ""), SEAT_COL[pi], pLabel(pi)) + "</span>";
     var mark = hq ? "" : noteMark(E.placeAt(cell));
-    h += '<div class="cl-room' + (hq ? " hq" : "") + (go ? " go" : "") + (cell === here ? " here" : "") + '" data-room="' + cell + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
+    h += '<div class="cl-room' + (hq ? " hq" : "") + (go ? " go" : "") + (cell === here ? " here" : "") + '" data-room="' + cell + '" title="' + esc(hq ? L("Accuse here", "Buộc tội ở đây") : R.d[li()]) + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
       '<div class="cl-rt"><span class="cl-re">' + (hq ? "🚓" : R.e) + "</span><b>" + (hq ? L("Police HQ", "Sở cảnh sát") : esc(R.n[li()])) + "</b>" + mark + "</div>" +
-      '<p class="cl-rd">' + (hq ? L("📣 Accuse here · 📁 the case file", "📣 Buộc tội ở đây · 📁 hồ sơ vụ án") : esc(R.d[li()])) + "</p>" + '<p class="cl-rs">' + (hq ? L("📣 accuse", "📣 buộc tội") : esc(R.s[li()])) + "</p>" +
+      '<p class="cl-rs">' + (hq ? L("📣 accuse", "📣 buộc tội") : esc(R.s[li()])) + "</p>" +
       (hq ? '<div class="cl-env" title="' + esc(L("Case file: 1 suspect, 1 trick, 1 place", "Hồ sơ vụ án: 1 nghi phạm, 1 mánh, 1 địa điểm")) + '">✉️ ❓❓❓</div>' : "") +
-      '<div class="cl-pawns">' + pawns + "</div>" + (go ? '<span class="cl-gotag">🚶 ' + L("Move here", "Đi tới") + "</span>" : "") + "</div>";
+      '<div class="cl-pawns">' + pawns + "</div></div>";
   }
   $("clBoard").innerHTML = h;
 }
-function renderMe() {
-  var st = G.s, P = st.P[HUMAN], mine = myTurn(), h = seatHead(HUMAN);
-  /* partner, case */
-  h += '<div class="cl-row cl-ptrow"><div class="cl-pt"><b>🤝 ' + esc(DECKS[P.key].partner.n) + "</b> <span>" + (P.pt === "active" ? L("ready", "sẵn sàng") : P.pt === "file" ? L("in FILE (assisting)", "ở FILE (hỗ trợ)") : L("asleep", "đang ngủ")) + "</span>" +
-    (mine ? '<div class="cl-acts">' + btn("🧠 " + L("Deduce", "Suy luận") + " +" + P.plp, "ded:pt", dry("deduce", { c: "pt" })) + btn("🤝 " + L("Assist", "Hỗ trợ"), "assist", dry("assist", {})) + "</div>" : "") + "</div>" +
-    '<div class="cl-pt"><b>📜 ' + esc(DECKS[P.key].caze.n) + "</b> <span>" + L("needs ", "cần ") + P.lv + " 🔎 · " + (P.ph === "case" ? L("🔒 Assist at " + E.RULES.solFile + " FILE", "🔒 Hỗ trợ khi đủ " + E.RULES.solFile + " FILE") : L("🔓 solution phase", "🔓 giai đoạn giải đáp")) + "</span>" +
-    (mine ? '<div class="cl-acts">' + btn("🏆 " + L("Case Solved!", "Phá án!"), "solve", dry("solve", {}), "gold") + "</div>" : "") + "</div></div>";
-  if (ui.attackFrom !== null) h += '<div class="cl-choose">🎯 ' + L("Pick a target in a rival's area: their evidence, or a sleeping character.", "Chọn mục tiêu ở khu đối thủ: chứng cứ của họ, hoặc một nhân vật đang ngủ.") + ' <button type="button" class="cl-b ghost" data-a="cancel">' + L("Cancel", "Hủy") + "</button></div>";
-  if (ui.switchFor !== null) h += '<div class="cl-choose">🔁 ' + L("Scene is full: pick a character to switch out.", "Hiện trường đã đầy: chọn một nhân vật để đổi ra.") + ' <button type="button" class="cl-b ghost" data-a="cancel">' + L("Cancel", "Hủy") + "</button></div>";
-  h += '<div class="cl-lbl">🎬 ' + L("Your Scene", "Hiện trường của bạn") + '</div><div class="cl-row">' + (P.scene.length ? P.scene.map(function (c, i) {
-    var acts = "";
-    if (mine && ui.switchFor !== null) acts = btn("🔁 " + L("Switch out", "Đổi ra"), "sw:" + i, "", "warn");
-    else if (mine && ui.attackFrom === null) acts = btn("🧠 +" + c.lp, "ded:" + i, dry("deduce", { c: i })) + btn("⚔️ " + L("Action", "Hành động"), "atkfrom:" + i, dry("attack", { c: i }), "warn");
-    return cardHtml(c, P.key, acts ? '<div class="cl-acts">' + acts + "</div>" : "");
-  }).join("") : '<p class="cl-none">' + L("Play a character from your hand.", "Đánh một nhân vật từ tay.") + "</p>") + "</div>";
-  h += '<div class="cl-lbl">✋ ' + L("Your hand", "Bài trên tay") + " · " + L("play 1 card a turn, level ≤ FILE (", "đánh 1 lá mỗi lượt, cấp ≤ FILE (") + E.fileCount(P) + ')</div><div class="cl-row cl-hand">' + (P.hand.length ? P.hand.map(function (c, i) {
-    var full = c.t === "c" && P.scene.length >= 5, e = dry("play", full ? { h: i, sw: 0 } : { h: i });
-    return cardHtml(c, P.key, mine ? '<div class="cl-acts">' + btn("▶ " + L("Play", "Đánh"), "play:" + i, e, "go") + "</div>" : "");
-  }).join("") : '<p class="cl-none">' + L("Empty", "Trống") + "</p>") + "</div>";
-  h += '<div class="cl-lbl">🗂️ ' + L("Your clue cards (not in the case file)", "Lá manh mối của bạn (không nằm trong hồ sơ vụ án)") + '</div><div class="cl-row">' + P.clues.map(function (c) {
+function cluesHtml() {
+  return '<p>' + L("You hold these, so they are not in the case file.", "Bạn giữ các lá này, nên chúng không nằm trong hồ sơ vụ án.") + '</p><div class="cl-reveal">' + G.s.P[HUMAN].clues.map(function (c) {
     return '<div class="cl-clue c' + E.cat(c) + '">' + clueIcon(c) + "<b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></div>";
   }).join("") + "</div>";
-  var sgE = mine ? E.canSuggest(st, HUMAN) : "notturn", acE = dry("accuse", { s: 0, t: 6, p: 12 });
-  h += '<div class="cl-tbar">' + btn("🗣️ " + L("Suggest", "Đưa giả thuyết") + "", "suggest", sgE, "go") + btn("📣 " + L("Accuse", "Buộc tội"), "accuse", acE, "warn") + btn("⏭️ " + L("End turn", "Kết thúc lượt"), "end", mine ? "" : "notturn", "gold") + "</div>";
+}
+/* your seat, your Scene and your hand */
+function renderMe() {
+  var st = G.s, P = st.P[HUMAN], mine = myTurn(), n = P.hand.length, sw = mine && ui.switchFor !== null;
+  var h = '<div class="cl-seat cl-me' + (st.turn === HUMAN && !st.over ? " on" : "") + '" style="--sc:' + SEAT_COL[HUMAN] + ';--side-c:' + SEAT_COL[HUMAN] + '">' + seatHead(HUMAN) +
+    '<button type="button" class="cl-mine" data-a="clues" title="' + L("Your clue cards", "Lá manh mối của bạn") + '">' + P.clues.map(clueIcon).join("") + "</button></div>";
+  h += K.scene(P.scene.map(function (c, i) {
+    var can = mine && (!dry("deduce", { c: i }) || !dry("attack", { c: i }));
+    return K.card({ u: c.u, z: "s" + HUMAN, a: sw ? "sw:" + i : "look:0:" + i, pick: sw, sel: ui.sel === "s" + i || ui.attackFrom === i, ready: can && ui.attackFrom === null, title: c.n + " · " + cardText(c, P), name: c.n, im: picOf(c, P.key), ap: c.ap + (P.buff || 0), lp: c.lp, sleep: c.st !== "active", fresh: c.fr, tag: tagOf(c) });
+  }));
+  h += K.hand(P.hand.map(function (c, i) {
+    var e = playErr(i);
+    return K.handCard({ u: c.u, z: "h", from: "deck" + HUMAN, a: "hand:" + i, title: c.n + " · " + cardText(c), name: c.n, im: picOf(c, P.key), ap: c.ap, lp: c.lp, lv: c.lv, ev: c.t === "e" ? (c.ef === "draw" ? L("Draw 2", "Rút 2") : L("Remove ≤6000", "Loại ≤6000")) : "", i: i, n: n, ok: !e, no: mine && !!e, sel: ui.sel === "h" + i || ui.switchFor === i });
+  }));
   $("clS").innerHTML = h;
-  $("clS").classList.toggle("on", st.turn === HUMAN && !st.over);
-  $("clS").style.setProperty("--sc", SEAT_COL[HUMAN]);
+  $("clS").classList.toggle("turn", st.turn === HUMAN && !st.over);
+}
+function playErr(i) { var P = G.s.P[HUMAN], c = P.hand[i]; return dry("play", c && c.t === "c" && P.scene.length >= 5 ? { h: i, sw: 0 } : { h: i }); }
+/* the panel: an open question or the card you picked, otherwise your notebook; the turn buttons below */
+function renderActs() {
+  var st = G.s, P = st.P[HUMAN], mine = myTurn(), cancel = btn(L("Cancel", "Hủy"), "cancel"), h = "";
+  function ask(t, x, p) { return '<div class="prompt tb-ask"><b>' + t + "</b>" + (p ? "<p>" + p + "</p>" : "") + '<div class="pbtns">' + x + "</div></div>"; }
+  if (mine && ui.attackFrom !== null) {
+    var x = "";
+    [1, 2, 3].forEach(function (o) {
+      if (!dry("attack", { c: ui.attackFrom, o: o, t: "case" })) x += btn(seatName(o) + ": " + L("1 evidence", "1 chứng cứ"), "atk:" + o + ":case");
+      st.P[o].scene.forEach(function (c, j) { if (!dry("attack", { c: ui.attackFrom, o: o, t: j })) x += btn(seatName(o) + ": " + esc(c.n) + " (AP " + (c.ap + (st.P[o].buff || 0)) + ")", "atk:" + o + ":" + j); });
+    });
+    h = ask(esc(P.scene[ui.attackFrom].n) + L(": go after what?", ": nhắm vào gì?"), cancel + x);
+  } else if (mine && ui.switchFor !== null) h = ask(L("Your Scene is full: who leaves?", "Hiện trường đã đầy: ai rời đi?"), P.scene.map(function (c, i) { return btn(esc(c.n) + " (AP " + c.ap + ")", "sw:" + i); }).join("") + cancel);
+  else if (ui.sel) {
+    var z = ui.sel.charAt(0), a = ui.sel.slice(1).split(":"), Q = z === "o" ? st.P[+a[0]] : P, i = +a[a.length - 1], c = z === "h" ? P.hand[i] : Q.scene[i], y = "";
+    if (!c) ui.sel = null;
+    else {
+      if (mine && z === "h") { var e = playErr(i); y = e ? '<p class="why">' + esc(errText(e)) + "</p>" : btn(L("Play this card", "Đánh lá này"), "play:" + i, "", "gold"); }
+      if (mine && z === "s") y = btn(L("Deduce", "Suy luận") + " +" + Math.max(0, c.lp), "ded:" + i, dry("deduce", { c: i })) + btn(L("Attack", "Tấn công"), "atkfrom:" + i, dry("attack", { c: i }));
+      h = ask(esc(c.n), y + btn(L("Close", "Đóng"), "cancel"), cardText(c, Q));
+    }
+  }
+  var top = $("clActs").scrollTop, was = $("clActs").querySelector(".tb-ask");
+  $("clActs").innerHTML = h || '<div class="cl-pnotes">' + notesHtml() + "</div>";
+  $("clActs").scrollTop = !h && !was ? top : 0;
+  $("clPanel").classList.toggle("asks", !!h);
+  var sg = mine ? E.canSuggest(st, HUMAN) : "notturn", so = dry("solve", {}), ac = dry("accuse", { s: 0, t: 6, p: 12 });
+  $("clBtns").innerHTML = st.over ? btn(L("Play again", "Chơi lại"), "again", "", "gold") :
+    btn(L("Partner", "Cộng sự") + " +" + P.plp, "ded:pt", dry("deduce", { c: "pt" })) + btn(L("Assist", "Hỗ trợ"), "assist", dry("assist", {})) + btn(L("Case Solved", "Phá án"), "solve", so, so ? "ghost" : "gold") +
+    btn(L("Suggest", "Giả thuyết"), "suggest", sg, sg ? "ghost" : "gold") + btn(L("Accuse", "Buộc tội"), "accuse", ac) + btn(L("Log", "Nhật ký"), "sheet:log") + btn(L("Notebook", "Sổ tay"), "sheet:notes", "", "ghost cl-onlyphone") +
+    btn(L("End turn", "Hết lượt"), "end", mine ? "" : "notturn", "gold");
 }
 function statusText() {
   var st = G.s, P = st.P[HUMAN];
   if (st.over) return "🏁 " + L("Game over.", "Ván đã kết thúc.");
-  if (st.turn !== HUMAN) return "⏳ " + seatName(st.turn) + L(" is playing…", " đang chơi…");
+  if (st.turn !== HUMAN) { var last = logRows().slice(-1)[0]; return last && last.pi === st.turn ? (LANG === "vi" ? last.vi : last.en) : "⏳ " + seatName(st.turn) + L(" is playing…", " đang chơi…"); }
   if (!P.moved) return "🚶 " + L("Your turn: move to a glowing room (or skip moving and play cards).", "Lượt bạn: đi tới một phòng đang sáng (hoặc ở yên và đánh bài).");
   if (P.leads > 0 && !E.canSuggest(st, HUMAN)) return "🗣️ " + L("You have a lead: press Suggest to question your rivals.", "Bạn có manh mối: bấm Đưa giả thuyết để hỏi các đối thủ.");
   if (st.pos[HUMAN] === E.HQ && !P.accused) return "📣 " + L("You're at the Police HQ: accuse when you're sure!", "Bạn đang ở Sở cảnh sát: buộc tội khi đã chắc chắn!");
@@ -1006,26 +1047,12 @@ function renderLog() {
 }
 function render() {
   if (!G) return;
-  [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); renderNotes(); renderLog(); renderDock(); renderSheet();
+  K.redraw($("clTable"), "table", function () { [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); });
+  renderActs(); renderNotes(); renderLog(); renderSheet();
   $("clStatus").textContent = statusText();
-  var t = G.s.turn; $("clTurn").innerHTML = face(G.s.P[t].key, "xs", SEAT_COL[t], pLabel(t)) + " " + esc(pLabel(t)) + " · " + L("Round ", "Vòng ") + G.s.round;
+  var t = G.s.turn; $("clTurn").innerHTML = face(G.s.P[t].key, "xs", SEAT_COL[t], pLabel(t)) + " " + esc(t === HUMAN ? L("Your turn", "Lượt của bạn") : seatName(t)) + " · " + L("Round ", "Vòng ") + G.s.round;
 }
-/* ---------- phones: a dock fixed to the bottom of the screen, and the notebook and log as sheets ---------- */
-function isPhone() { return window.matchMedia("(max-width: 600px)").matches; }
-function renderDock() {
-  var st = G.s, P = st.P[HUMAN], mine = myTurn(), msg = statusText(), h = "";
-  if (ui.attackFrom !== null) msg = "🎯 " + L("Tap a target in a rival's seat above.", "Chạm một mục tiêu ở chỗ đối thủ phía trên.");
-  else if (ui.switchFor !== null) msg = "🔁 " + L("Scene is full: tap a character to switch out.", "Hiện trường đã đầy: chạm một nhân vật để đổi ra.");
-  h += '<div class="cl-dstat">' + face(st.P[st.turn].key, "xs", SEAT_COL[st.turn], pLabel(st.turn)) + '<span class="cl-dmsg">' + esc(msg) + '</span><span class="cl-dev" title="' + L("your evidence / needed", "chứng cứ của bạn / cần") + '">🔎 ' + P.ev.length + "/" + P.lv + "</span></div>";
-  var sgE = mine ? E.canSuggest(st, HUMAN) : "notturn", acE = dry("accuse", { s: 0, t: 6, p: 12 });
-  h += '<div class="cl-dbtns">';
-  if (ui.attackFrom !== null || ui.switchFor !== null) h += btn("✖ " + L("Cancel", "Hủy"), "cancel", "", "ghost wide");
-  else h += btn("🗣️<span>" + L("Suggest", "Giả thuyết") + "</span>", "suggest", sgE, "go") + btn("📣<span>" + L("Accuse", "Buộc tội") + "</span>", "accuse", acE, "warn");
-  h += btn("📓<span>" + L("Notes", "Sổ tay") + "</span>", "sheet:notes", "", "ghost") + btn("📜<span>" + L("Log", "Nhật ký") + "</span>", "sheet:log", "", "ghost") +
-    btn("⏭️<span>" + L("End turn", "Hết lượt") + "</span>", "end", mine ? "" : "notturn", "gold") + "</div>";
-  $("clDock").innerHTML = h;
-  $("clDock").hidden = false;
-}
+/* ---------- the notebook and log as windows ---------- */
 var sheet = null;
 function openSheet(kind) { sheet = kind; renderSheet(true); }
 function renderSheet(first) {
@@ -1044,16 +1071,22 @@ function finish() {
   box.querySelector("h3").textContent = me ? L("🏆 You win!", "🏆 Bạn thắng!") : "🕵️ " + seatName(o.w) + L(" wins", " thắng");
   box.querySelector("p").innerHTML = esc((me ? L("You won ", "Bạn thắng ") : seatName(o.w) + L(" won ", " thắng ")) + why + ".") + "<br>" + L("The case file held:", "Hồ sơ vụ án gồm:") +
     '<span class="cl-reveal">' + cf.map(function (c) { return '<span class="cl-clue c' + E.cat(c) + '">' + clueIcon(c) + "<b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></span>"; }).join("") + "</span>";
-  box.hidden = false;
+  box.hidden = false; $("clFlash").hidden = true;
+  if (K.on()) FX.sound(me ? "win" : "lose");
 }
 var flashT = null;
 function flash(msg, good) { var f = $("clFlash"); f.textContent = msg; f.className = "cl-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3200); }
 
 /* ---------- events ---------- */
+function playHand(i) {
+  var P = G.s.P[HUMAN], c = P.hand[i], e = playErr(i); if (e) { flash(errText(e)); return; }
+  if (c.t === "c" && P.scene.length >= 5) { ui = noUi(); ui.switchFor = i; render(); }
+  else doAct("play", { h: i });
+}
 function onTableClick(e) {
   var mv = e.target.closest("[data-move]");
   if (mv) { doAct("move", { cell: +mv.getAttribute("data-move") }); return; }
-  var b = e.target.closest("button[data-a]");
+  var b = e.target.closest("[data-a]");
   if (!b) {
     /* tapping a room you can't walk to tells you what it does */
     var rm = e.target.closest("[data-room]");
@@ -1064,36 +1097,56 @@ function onTableClick(e) {
   if (b.getAttribute("aria-disabled") === "true") { if (b.title && !(G && G.busy)) flash(b.title); return; }
   if (!G) return;
   var a = b.getAttribute("data-a").split(":"), k = a[0];
-  if (k === "cancel") { ui = { attackFrom: null, switchFor: null }; render(); }
+  if (k === "cancel") { ui = noUi(); render(); }
   else if (k === "ded") doAct("deduce", { c: a[1] === "pt" ? "pt" : +a[1] });
   else if (k === "assist") doAct("assist", {});
   else if (k === "solve") doAct("solve", {});
-  else if (k === "atkfrom") { ui = { attackFrom: +a[1], switchFor: null }; render(); if (isPhone()) $("clTable").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else if (k === "atkfrom") { ui = noUi(); ui.attackFrom = +a[1]; render(); }
+  else if (k === "look") { var id = +a[1] === HUMAN ? "s" + a[2] : "o" + a[1] + ":" + a[2], was = ui.sel; ui = noUi(); ui.sel = was === id ? null : id; render(); }
+  /* a touch reads the card first; a mouse click plays it (its tooltip has the details) */
+  else if (k === "hand") { if (e.pointerType === "touch" || playErr(+a[1])) { var w = ui.sel; ui = noUi(); ui.sel = w === "h" + a[1] ? null : "h" + a[1]; render(); } else playHand(+a[1]); }
+  else if (k === "clues") K.sheet('<b class="ar-h">' + L("Your clue cards", "Lá manh mối của bạn") + "</b>" + cluesHtml());
+  else if (k === "again") startPlay();
   else if (k === "sheet") openSheet(a[1]);
   else if (k === "atk") doAct("attack", { c: ui.attackFrom, o: +a[1], t: a[2] === "case" ? "case" : +a[2] });
-  else if (k === "play") {
-    var P = G.s.P[HUMAN], c = P.hand[+a[1]];
-    if (c && c.t === "c" && P.scene.length >= 5) { ui = { attackFrom: null, switchFor: +a[1] }; render(); if (isPhone()) $("clS").scrollIntoView({ behavior: "smooth", block: "start" }); }
-    else doAct("play", { h: +a[1] });
-  }
+  else if (k === "play") playHand(+a[1]);
   else if (k === "sw") doAct("play", { h: ui.switchFor, sw: +a[1] });
   else if (k === "suggest") openSuggest();
   else if (k === "accuse") openAccuse();
   else if (k === "end") doEnd();
 }
 $("clTable").addEventListener("click", onTableClick);
-$("clDock").addEventListener("click", onTableClick);
 $("clTable").addEventListener("keydown", function (e) {
   var mv = e.target.closest && e.target.closest("[data-move]");
   if (mv && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); doAct("move", { cell: +mv.getAttribute("data-move") }); }
+  else if ((e.key === "Enter" || e.key === " ") && e.target.matches(".cl-evi[data-a]")) { e.preventDefault(); e.target.click(); }
 });
-function toggleNote(k) { var cyc = ["", "?", "✗", "✔"], cur = cyc.indexOf(notes[k] || ""); notes[k] = cyc[(cur + 1) % cyc.length]; renderNotes(); }
-$("clNotes").addEventListener("click", function (e) {
-  var b = e.target.closest("[data-note]"); if (!b || b.disabled) return;
-  toggleNote(b.getAttribute("data-note"));
+K.drag($("clTable"), function (el) {
+  if (!myTurn()) return null;
+  var u = +el.dataset.u, st = G.s, P = st.P[HUMAN], T = $("clTable");
+  if (el.classList.contains("pc")) {
+    var h = P.hand.findIndex(function (c) { return c.u === u; });
+    return { hand: true, ok: !playErr(h), zone: T.querySelector(".mat-me .c-scene"), drop: function () { playHand(h); } };
+  }
+  var i = P.scene.findIndex(function (c) { return c.u === u; }), t = [];
+  function go(o, x) { return function () { ui = noUi(); doAct("attack", { c: i, o: o, t: x }); }; }
+  [1, 2, 3].forEach(function (o) {
+    if (!dry("attack", { c: i, o: o, t: "case" })) t.push({ el: T.querySelector('[data-n="' + o + '"]').parentNode, run: go(o, "case") });
+    st.P[o].scene.forEach(function (c, j) { if (!dry("attack", { c: i, o: o, t: j })) t.push({ el: T.querySelector('[data-u="' + c.u + '"]'), run: go(o, j) }); });
+  });
+  if (!dry("deduce", { c: i })) t.push({ el: T.querySelector(".cl-me"), run: function () { ui = noUi(); doAct("deduce", { c: i }); } });
+  return { targets: t };
 });
-function startPlay() { G = null; newGame(); if (isPhone()) $("clStage").scrollIntoView({ behavior: "smooth", block: "start" }); }
-$("clNew").addEventListener("click", startPlay);
+function toggleNote(k) { var cyc = ["", "?", "✗", "✔"], cur = cyc.indexOf(notes[k] || ""); notes[k] = cyc[(cur + 1) % cyc.length]; renderNotes(); if (G) renderActs(); }
+["clNotes", "clActs"].forEach(function (id) {
+  $(id).addEventListener("click", function (e) {
+    var b = e.target.closest("[data-note]"); if (!b || b.disabled) return;
+    toggleNote(b.getAttribute("data-note"));
+  });
+});
+function startPlay() { G = null; newGame(); }
+$("clResume").addEventListener("click", function () { openTable(); render(); });
+$("clLook").addEventListener("click", function () { $("clOver").hidden = true; });
 $("clPlay").addEventListener("click", startPlay);
 /* the start screen: tap a face to pick your detective; the game begins only when you press Play */
 function renderPicks() {
@@ -1112,4 +1165,6 @@ $("clAgain").addEventListener("click", function () { G = null; newGame(); });
 document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillSelects(); renderPicks(); if (G) render(); });
 fillSelects();
 renderPicks();
+/* for checking from the browser console: CL.game() is the live game */
+window.CL = { E: E, game: function () { return G; } };
 })();

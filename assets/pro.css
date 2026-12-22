@@ -161,3 +161,191 @@ footer.site .legal{max-width:none;margin:24px 0 0;padding-top:16px;border-top:1p
 .sc-pick:disabled{cursor:default}
 .sc-step,.sc-track{border-width:1px}
 .sc-file{margin:0;padding:16px 20px 16px 36px;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:grid;gap:6px}
+
+/* ========== Compact layout: less empty space, so more of each page fits on one screen ========== */
+body{line-height:1.5}
+p{margin-bottom:.55em;max-width:84ch}
+main.wrap{margin-top:12px;padding:8px clamp(14px,3vw,30px) 18px}
+main h2{margin-top:20px}
+h2{font-size:clamp(1.2rem,2.4vw,1.5rem)}
+section{padding:12px 0 2px}
+section>h2{margin-bottom:6px}
+section>.mono{float:right;margin:5px 0 0 12px;font-size:.66rem}
+.panel{padding:14px 16px}
+.cols{gap:10px}
+.cols:has(>.ctype){grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+.note,.goalwarn{max-width:none}
+.note{padding:8px 12px;margin:8px 0;font-size:.88rem;line-height:1.45}
+.btn{padding:8px 15px}
+.why{line-height:1.4}
+details.more>summary{padding-top:8px;padding-bottom:8px}
+details.more{margin-top:10px}
+.pager{margin-top:12px}
+nav.top{padding:6px 16px 13px}
+.brand img,nav.top .brand img{height:38px;width:102px}
+/* title and its sentence share a line */
+.pagehead,.steppath+.pagehead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px;padding:10px 0 2px}
+.pagehead h1{font-size:clamp(1.5rem,3.2vw,2rem)}
+.pagehead p{flex:1 1 340px;max-width:none;margin:0;font-size:.96rem;line-height:1.4}
+/* the learning path is one slim line */
+.steppath{display:flex;align-items:center;gap:14px;margin:6px 0 0}
+.sp-head{margin:0;white-space:nowrap;font-size:.7rem}
+.steppath ol{flex:1;gap:6px}
+.steppath li+li::before{display:none}
+.steppath a{display:flex;align-items:center;justify-content:center;gap:6px}
+.sp-dot,.sp-now .sp-dot{width:23px;height:23px;margin:0;font-size:.72rem;border-width:1.5px}
+.sp-now .sp-dot{box-shadow:none}
+.sp-lbl{font-size:.78rem}
+@media (max-width:560px){.steppath ol{gap:2px}.sp-dot,.sp-now .sp-dot{width:21px;height:21px}.steppath li:not(.sp-now) .sp-lbl{display:none}.steppath ol{display:flex;justify-content:space-between}}
+/* footer: links in rows instead of long columns */
+footer.site{margin-top:12px;padding:16px clamp(14px,3vw,30px) 14px}
+.footcols{gap:10px 26px;grid-template-columns:1.3fr 1fr 1fr 1fr}
+footer.site p{margin:0 0 4px;font-size:.84rem;line-height:1.4}
+footer.site .footname{font-size:1.02rem}
+.footcols h2{font-size:.86rem;margin:0 0 3px}
+.footcols ul{display:flex;flex-wrap:wrap;gap:0 14px}
+.footcols li a{padding:2px 0;font-size:.86rem}
+footer.site .legal{margin-top:8px;padding-top:8px;font-size:.74rem;line-height:1.4}
+@media (max-width:760px){.footcols{grid-template-columns:minmax(0,1fr)}.footcols li a{padding:5px 0}}
+
+/* home */
+.lead{padding:14px 0 6px;gap:28px}
+.lead h1{font-size:clamp(1.8rem,4vw,2.7rem)}
+.lead p{font-size:1.02rem;margin-top:10px}
+.lead .fine{font-size:.86rem;margin-top:10px}
+.cta{margin-top:14px}.cta .btn{padding:10px 20px;font-size:1rem}
+.casefile{padding:14px 18px;border-radius:14px}
+.casefile .cf-top b{font-size:1.15rem}.evrow{gap:6px;margin:6px 0 10px;max-width:310px}.evrow i{border-width:2px}
+.cf-end{padding:7px 12px;font-size:.95rem}
+.goal{margin-top:8px;gap:10px}.goal>div{display:flex;gap:12px;padding:12px 14px}
+.goal span{font-size:.88rem;line-height:1.4}.goal .gw{margin-top:6px}
+.tile .ico,.goal div>.ico{margin:1px 0 0;flex:none}.ico svg{width:26px;height:26px}
+.goalwarn{margin-top:10px;padding:8px 12px;font-size:.9rem}.goalwarn+h2{margin-top:18px}
+.tiles{gap:10px;margin:8px 0 2px}
+.tile,.tile-bonus{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 8px;align-content:start;padding:12px 14px}
+.tile .ico{grid-row:1/3}.tile>:not(.ico){grid-column:2}
+.tile b{font-size:1rem;margin:0}.tile .d{font-size:.86rem;line-height:1.35}
+.tile .bonustag{position:static;justify-self:start}
+.homestats{margin:12px 0 0}
+.cotd{gap:10px;margin:8px 0 6px}.cotd-head{padding:6px 14px}.cotd-body{grid-template-columns:128px minmax(0,1fr);gap:16px;padding:0 14px}
+.cotd-info{gap:7px}.cotd-info h3{font-size:1.2rem}.cotd-stat{padding:3px 9px}.cotd-text{padding:6px 12px}.cotd-text p{font-size:.86rem;line-height:1.45}.cotd-foot{padding:7px 14px}
+@media (max-width:620px){.cotd-body{grid-template-columns:96px minmax(0,1fr)}.cotd-img{width:auto}.cotd-text{grid-column:1/-1}}
+
+/* learning pages */
+@media (min-width:861px){
+  #board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 14px}
+  #board>*{grid-column:1/-1}#board>.mono{grid-row:1;justify-self:end;margin:6px 0 0}#board>h2{grid-row:1}
+  #board>#boardGrid{grid-column:1}#board>#areaInfo{grid-column:2;margin:0}
+}
+.phases li{padding-top:7px;padding-bottom:7px}.phases{gap:5px}
+.area{min-height:62px;padding:9px 11px}
+.gl{grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:7px;margin-top:8px}
+.gl div{padding:7px 11px}.gl b{font-size:.92rem}.gl p{font-size:.82rem;line-height:1.4}
+.funfact{gap:12px;margin-top:12px!important;padding:10px 14px}
+
+/* strategy: one topic at a time */
+.topictabs{margin:8px 0 0;gap:5px}.topictabs .tab{font-size:.8rem;padding:5px 10px}
+.data th,.data td{padding:6px 10px}.tscroll{margin:8px 0}
+.prose h3{margin:12px 0 3px;font-size:1.05rem}.prose p,.prose li{max-width:88ch}
+.oddsbars{height:130px;margin-top:10px}
+
+/* deck builder: filters in one row; on a computer the card list scrolls beside your deck */
+.builder{margin-top:8px;gap:14px}
+.filters{grid-template-columns:1.5fr 1.7fr 1fr 1fr 1fr auto;gap:8px;padding:9px 12px}.filters .wide{grid-column:auto}
+.filters label{font-size:.8rem;gap:2px}.filters select,.filters input{padding:6px 9px;border-width:1px;border-radius:9px}.filters .btn{padding:7px 14px}
+.browse{padding-top:0}.browse>.why{margin:6px 0 0;font-size:.8rem;display:inline-block;margin-right:14px}
+.cardgrid{gap:8px;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));margin-top:6px}
+.cc{padding:6px;font-size:.8rem;gap:2px}.cc .btn{padding:5px 8px;font-size:.82rem}
+.deckpanel{top:74px;max-height:calc(100vh - 84px)}
+.deckpanel h3{margin:8px 0 2px;font-size:.92rem}.deckpanel .btn{padding:6px 11px;font-size:.86rem}
+@media (min-width:981px){
+  main.deckpage .browse{display:flex;flex-direction:column;height:max(460px,calc(100vh - 150px))}
+  main.deckpage .browse>.why{align-self:flex-start}
+  main.deckpage .cardgrid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:2px 6px 6px 2px;scrollbar-width:thin}
+  main.deckpage .browse>p:last-child{margin:6px 0 0}
+  main.deckpage .deckpanel{position:static;height:max(460px,calc(100vh - 150px));max-height:none}
+}
+@media (max-width:980px){.filters{grid-template-columns:repeat(4,minmax(0,1fr))}.filters .wide{grid-column:span 2}}
+@media (max-width:560px){.filters{grid-template-columns:repeat(3,minmax(0,1fr))}.filters .wide{grid-column:1/-1}.filters #freset{grid-column:1/-1}.cardgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.cc{font-size:.72rem}}
+
+/* Detective School */
+.school{gap:10px;margin-top:10px}.bonusnote{margin:6px 0 0}
+.sc-lesson{gap:12px;padding:14px 18px}.sc-ex,.sc-act{padding:11px 14px}.sc-ex p,.sc-go p,.sc-chal p,.sc-intro{line-height:1.5;max-width:96ch}
+.sc-chal,.sc-go{padding-top:12px}.sc-ex,.sc-chal,.sc-go{gap:6px}.sc-pick{padding:8px 12px}
+
+/* the two bonus modes ("main" first: their own style sheets come after this one) */
+main .mv-play.idle .mv-stage{height:min(42vh,330px);min-height:250px}
+main .mv-setup,main .cl-setup{margin:8px 0;gap:8px}main .mv-setup select,main .cl-setup select{padding:6px 9px}
+/* the faces below already choose your deck */
+main .cl-setup .field:first-child{display:none}
+main .cl-stage.idle{padding:0}main .cl-stage .cl-start{padding:12px 14px 14px}
+main .cl-start h2{font-size:1.25rem;margin:0 0 3px}main .cl-start p{margin-bottom:9px;font-size:.88rem;max-width:none}
+main .cl-picks{margin-bottom:10px;gap:8px}main .cl-pick1{padding:8px 6px}main .cl-play{padding:7px 34px;font-size:1.1rem}
+/* log, symbols and notebook: the ☰ menu and the panel show them during a game */
+main>.mv-cols,main>.cl-cols{display:none}
+main .mv-rules,main .cl-rules{gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+main .mv-rules p,main .cl-rules p{font-size:.86rem;line-height:1.42}main .mv-h,main .cl-h{margin:12px 0 6px;font-size:1.2rem}
+main .mv-rules h3,main .cl-rules h3{margin-bottom:3px;font-size:1rem}main>.mv-hint{margin-top:8px;font-size:.84rem}
+
+/* demo */
+.demogrid{gap:14px}.dside{padding:9px 12px}.dside+.dside{margin-top:12px!important}
+
+/* ========== Play page: choosing a deck ========== */
+#practice{padding:4px 0 0}
+.pwide{margin-top:6px}
+.pmenu{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.pmenu>*{grid-column:1/-1;margin:0}
+.pmenu h2{margin:0;font-size:1.15rem}.pmenu h3{margin:0;font-size:.96rem}.pmenu p{margin:0;max-width:none}
+.pm-pick{grid-column:span 4;display:flex;flex-direction:column;gap:10px;min-width:0}
+.pm-opp{grid-column:span 2;display:flex;flex-direction:column;gap:9px}
+.pm-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.pm-head h2{margin-right:auto}
+.pm-head .btn,.pm-head .chip{padding:5px 11px;font:600 .8rem var(--font-body);border-radius:99px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg);margin:0;text-decoration:none}
+.pm-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.pm-tiles:has(>:nth-child(8)){grid-template-columns:repeat(8,minmax(0,1fr))}
+.pm-tile{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;padding:4px;border:0;border-radius:10px;background:none;color:var(--fg);font:inherit;text-align:center;text-decoration:none;cursor:pointer;transition:background .15s}
+.pm-tile b{font:700 .78rem/1.15 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere}
+.pm-art{display:block;aspect-ratio:63/88;border-radius:7px;overflow:hidden;background:var(--dk,var(--surface2));box-shadow:0 3px 8px rgba(40,20,8,.28);transition:transform .18s cubic-bezier(.2,.8,.3,1),box-shadow .18s}
+.pm-art img{width:100%;height:100%;object-fit:cover;display:block}
+.pm-tile:hover .pm-art,.pm-tile:focus-visible .pm-art{transform:translateY(-4px)}
+.pm-tile[aria-pressed="true"]{background:var(--gold-bg)}
+.pm-tile[aria-pressed="true"] .pm-art{box-shadow:0 0 0 3px var(--accent),0 6px 14px rgba(40,20,8,.35)}
+.pm-build .pm-art{display:grid;place-items:center;background:none;border:2px dashed var(--brown-line);box-shadow:none;font-size:1.8rem;color:var(--muted)}
+.pm-about{display:grid;gap:3px;padding:9px 13px;border-radius:10px;background:var(--surface2);box-shadow:inset 4px 0 0 var(--dk,var(--accent));font-size:.9rem;line-height:1.4;min-height:5.6em;align-content:center;flex:1}
+.pm-seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:10px;background:var(--surface2)}
+.pm-seg button{padding:6px 4px;border:0;border-radius:8px;background:none;font-weight:700;font-size:.88rem;cursor:pointer}
+.pm-seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 4px rgba(40,20,8,.25)}
+.pm-field{display:grid;gap:2px;font-size:.8rem;font-weight:700}
+.pm-field select{padding:7px 9px;font-size:.9rem;font-weight:600;border-radius:9px}
+.pmenu .why{font-size:.8rem}
+.pm-go{display:grid;gap:6px;margin-top:auto}
+.pm-play{padding:12px;font:800 1.12rem var(--font-display)}
+.pm-go .ghost{font-size:.86rem;padding:7px 10px}
+.pmenu .daily,.pmenu .pm-puz{grid-column:span 3;display:flex;flex-direction:column;gap:7px;padding:10px 14px}
+.pmenu .pbtns{gap:6px}.pm-puz .btn,.dailyside .btn{padding:6px 11px;font-size:.84rem}
+.dailyside{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.dailyside .btn{margin-left:auto}
+.streak b{font-family:var(--font-display);opacity:.6}.streak.lit b{opacity:1;color:var(--accent)}.streak small{color:var(--muted)}
+.pmenu details.more{margin:0}
+@media (max-width:860px){
+  .pm-pick,.pm-opp,.pmenu .daily,.pmenu .pm-puz{grid-column:1/-1}
+  .pm-tiles,.pm-tiles:has(>:nth-child(8)){grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+  /* one column, and Play stays within reach at the bottom of the screen */
+  .pmenu{display:flex;flex-direction:column}.pm-opp{display:contents}
+  .pm-opp>h2{margin-top:2px}.pm-go{position:sticky;bottom:8px;z-index:4;display:flex;margin:0}
+  .pm-play{flex:1.5;box-shadow:0 6px 18px rgba(40,20,8,.4)}.pm-go .ghost{flex:1;padding:4px 6px;font-size:.78rem;line-height:1.15;box-shadow:0 6px 18px rgba(40,20,8,.25)}
+}
+@media (max-width:480px){
+  .panel{padding:11px 12px}.pmenu{gap:8px}.pm-tiles,.pm-tiles:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px}.pm-tile b{font-size:.63rem;overflow-wrap:normal}.pm-head .btn,.pm-head .chip{font-size:.72rem;padding:5px 8px}.pm-play{font-size:1rem;padding:11px 6px}.pm-about{min-height:0;font-size:.85rem}
+  .pagehead p{flex-basis:100%}
+}
+/* phones */
+@media (max-width:520px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .tile,.tile-bonus{grid-template-columns:minmax(0,1fr);padding:10px 11px}.tile .ico,.tile>:not(.ico){grid-column:1;grid-row:auto}.tile .ico{margin:0 0 4px}.ico svg{width:22px;height:22px}
+  .tile b{font-size:.92rem}.tile .d{font-size:.78rem}
+  .cta .btn{flex:1 1 40%;padding:10px 8px}.casefile{display:none}
+  .goal{gap:7px}.gl{gap:5px}.gl div{padding:6px 10px}
+  .topictabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.topictabs .tab{flex:none}
+  .pagehead p{font-size:.88rem}section>.mono{display:none}
+  .sc-lesson{padding:11px 12px}
+  footer.site .footabout p:nth-child(2){display:none}
+}

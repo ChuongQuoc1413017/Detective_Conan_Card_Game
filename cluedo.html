@@ -15,10 +15,11 @@
 <meta name="theme-color" content="#8f5a36">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/cluedo.css">
 <link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/pro.css">
 <link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="assets/arena.css">
+<link rel="stylesheet" href="assets/cluedo.css">
 </head>
 <body data-title="Cluedo Edition · Conan TCG" data-title-vi="Phiên bản Cluedo · Conan TCG">
 <a class="skip" href="#main" data-vi="Đến nội dung chính">Skip to content</a>
@@ -42,7 +43,6 @@
   <div class="field"><label for="clDeck" data-vi="Bộ bài của bạn (bạn cũng là nghi phạm này)">Your deck (you are also this suspect)</label><select id="clDeck"></select></div>
   <div class="field"><label for="clLevel" data-vi="Bot">Bots</label><select id="clLevel"><option value="easy" data-vi="😊 Dễ">😊 Easy</option><option value="normal" selected data-vi="🧠 Thường">🧠 Normal</option></select></div>
   <div class="field"><label for="clFirst" data-vi="Ai đi trước">Who goes first</label><select id="clFirst"><option value="random" data-vi="🎲 Ngẫu nhiên">🎲 Random</option><option value="me" data-vi="Bạn">You</option></select></div>
-  <button type="button" class="btn" id="clNew"><span class="cl-on" data-vi="🔄 Ván mới">🔄 New game</span></button>
 </div>
 
 <div class="cl-stage idle" id="clStage">
@@ -50,20 +50,24 @@
     <h2 data-vi="🕵️ Chọn thám tử của bạn">🕵️ Choose your detective</h2>
     <p data-vi="Bạn chơi bộ bài của nhân vật này, và họ cũng là một nghi phạm. Ba bot lấy ba nhân vật khác. Sẵn sàng thì bấm <b>▶ Chơi</b>.">You play this character's deck, and they are also one of the suspects. The three bots take three of the others. Press <b>▶ Play</b> when you're ready.</p>
     <div class="cl-picks" id="clPicks" role="radiogroup" aria-label="Your detective"></div>
-    <button type="button" class="cl-b go cl-play" id="clPlay"><span data-vi="▶ Chơi">▶ Play</span></button>
+    <button type="button" class="cl-b go cl-play" id="clPlay"><span data-vi="▶ Chơi">▶ Play</span></button> <button type="button" class="cl-b ghost cl-play" id="clResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button>
   </div>
-  <div class="cl-topbar"><div class="cl-turn" id="clTurn" aria-live="polite"></div><p class="cl-status" id="clStatus" aria-live="polite"></p></div>
   <div class="cl-flash" id="clFlash" role="status" hidden></div>
   <div class="cl-table" id="clTable">
-    <section class="cl-seat cl-n" id="clN" aria-label="North"></section>
-    <section class="cl-seat cl-w" id="clW" aria-label="West"></section>
-    <div class="cl-boardwrap"><div class="cl-board" id="clBoard" aria-label="Beika Town board"></div><p class="cl-bcap" data-vi="🗺️ Phố Beika · đi 1 ô mỗi lượt (lên, xuống, trái, phải)">🗺️ Beika Town · move 1 room a turn (up, down, left, right)</p></div>
-    <section class="cl-seat cl-e" id="clE" aria-label="East"></section>
-    <section class="cl-seat cl-s" id="clS" aria-label="South (you)"></section>
+    <section class="cl-seat mat-op cl-n" id="clN" aria-label="North"></section>
+    <section class="cl-seat mat-op cl-w" id="clW" aria-label="West"></section>
+    <div class="cl-board" id="clBoard" aria-label="Beika Town board"></div>
+    <section class="cl-seat mat-op cl-e" id="clE" aria-label="East"></section>
+    <div class="mat mat-me" id="clS"></div>
+    <section class="clp" id="clPanel" aria-label="Your moves">
+      <div class="clp-top"><button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><div class="cl-turn" id="clTurn" aria-live="polite"></div></div>
+      <p class="cl-status" id="clStatus" aria-live="polite"></p>
+      <div class="act-scroll" id="clActs"></div>
+      <div class="pbtns" id="clBtns"></div>
+    </section>
   </div>
-  <div class="cl-over" id="clOver" hidden><div class="cl-overbox"><h3></h3><p></p><button type="button" class="cl-b go" id="clAgain" data-vi="🔄 Chơi lại">🔄 Play again</button></div></div>
+  <div class="cl-over" id="clOver" hidden><div class="cl-overbox"><h3></h3><p></p><button type="button" class="cl-b go" id="clAgain" data-vi="🔄 Chơi lại">🔄 Play again</button> <button type="button" class="cl-b ghost" id="clLook" data-vi="Xem bàn chơi">Look at the table</button></div></div>
 </div>
-<div class="cl-dock" id="clDock" hidden aria-label="Your moves"></div>
 <div class="cl-modal" id="clModal" hidden role="dialog" aria-modal="true"><div class="cl-mbox"></div></div>
 
 <div class="cl-cols">
@@ -112,6 +116,8 @@
 <script src="assets/motion.js"></script>
 <script src="assets/bot-brain.js"></script>
 <script src="assets/bot-weights.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/arena-kit.js"></script>
 <script src="assets/multiverse-decks.js"></script>
 <script src="assets/cluedo.js"></script>
 </body>

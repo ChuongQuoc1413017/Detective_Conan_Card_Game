@@ -76,6 +76,63 @@ function ring(r,kind){
   layer().appendChild(e);
   e.animate([{transform:"scale(.8)",opacity:0},{transform:"scale(1.04)",opacity:1,offset:0.3},{transform:"scale(1)",opacity:0}],{duration:dur(1100),easing:"ease-out"}).onfinish=function(){e.remove()};
 }
+/* ---------- the arena table ---------- */
+function put(cls,css){var e=document.createElement("div");e.className=cls;if(css)e.style.cssText=css;layer().appendChild(e);return e}
+/* sparks flying out of a spot; kind "ko" adds torn pieces of card */
+function burst(r,kind){
+  if(!on()||!r)return;
+  var c=center(r),n=kind==="ko"?18:12;
+  for(var i=0;i<n;i++){
+    var piece=kind==="ko"&&i%2,s=piece?8+Math.random()*12:4+Math.random()*6,a=Math.PI*2*i/n+Math.random()*.5,d=(kind==="ko"?90:55)*(.5+Math.random()*.8);
+    var e=put("fx-spark"+(piece?" piece":""),"left:"+(c.x-s/2)+"px;top:"+(c.y-s/2)+"px;width:"+s+"px;height:"+(piece?s*1.4:s)+"px");
+    (function(e){e.animate([{transform:"none",opacity:1},{transform:"translate("+Math.cos(a)*d+"px,"+(Math.sin(a)*d+(piece?40:0))+"px) rotate("+(Math.random()*540-270)+"deg) scale("+(piece?.7:.1)+")",opacity:0}],{duration:dur(piece?800:520),easing:"cubic-bezier(.1,.7,.3,1)"}).onfinish=function(){e.remove()}})(e);
+  }
+  var f=put("fx-flash","left:"+(c.x-r.h*.7)+"px;top:"+(c.y-r.h*.7)+"px;width:"+r.h*1.4+"px;height:"+r.h*1.4+"px");
+  f.animate([{transform:"scale(.2)",opacity:1},{transform:"scale(1)",opacity:0}],{duration:dur(380),easing:"ease-out"}).onfinish=function(){f.remove()};
+}
+function shake(el){if(on()&&el)el.animate([{transform:"none"},{transform:"translate(-6px,2px) rotate(-1.5deg)"},{transform:"translate(6px,-2px) rotate(1.5deg)"},{transform:"translate(-3px,1px)"},{transform:"none"}],{duration:dur(320)})}
+/* a character arriving in the Scene: dust ring once its glide has ended */
+function land(el){
+  if(!on()||!el)return;
+  setTimeout(function(){
+    var r=el.isConnected&&rectOf(el);if(!r)return;
+    var e=put("fx-land","left:"+r.x+"px;top:"+r.y+"px;width:"+r.w+"px;height:"+r.h+"px");
+    e.animate([{transform:"scale(.95)",opacity:.95},{transform:"scale(1.3)",opacity:0}],{duration:dur(520),easing:"ease-out"}).onfinish=function(){e.remove()};
+  },dur(340));
+}
+function turn(el,a,b){if(!on())return;var s=function(d){return "rotate("+d+"deg)"+(d===90?" scale(.7)":"")};el.animate([{transform:s(a)},{transform:s(b)}],{duration:dur(340),easing:"cubic-bezier(.3,1.4,.5,1)"})}
+/* an attack: pull back, rush at the target; resolves at the moment of impact */
+function strike(a,b){
+  if(!on())return Promise.resolve();
+  var x=rectOf(a),y=rectOf(b),p=center(x),q=center(y),dx=q.x-p.x,dy=q.y-p.y,T=dur(560);
+  a.style.zIndex=20;a.style.position="relative";
+  a.animate([{transform:"none",easing:"ease-out"},{transform:"translate("+-dx*.08+"px,"+-dy*.08+"px) scale(1.08)",offset:.35,easing:"cubic-bezier(.7,0,1,.6)"},{transform:"translate("+dx*.8+"px,"+dy*.8+"px) scale(1.05)",offset:.65,easing:"ease-out"},{transform:"none"}],{duration:T}).onfinish=function(){a.style.zIndex="";a.style.position=""};
+  return wait(T*.65).then(function(){burst(y);shake(b);sound("clash");return wait(T*.35)});
+}
+/* lights of evidence travelling to the evidence area */
+function orbs(from,to,n){
+  if(!on()||!from||!to)return;var p=center(from),q=center(to);
+  for(var i=0;i<Math.min(n,5);i++)(function(i){
+    var e=put("fx-orb","left:"+(p.x-9)+"px;top:"+(p.y-9)+"px"),dx=q.x-p.x,dy=q.y-p.y,k=(i%2?1:-1)*40;
+    e.animate([{transform:"scale(.2)",opacity:0},{transform:"translate("+(dx*.45+k)+"px,"+(dy*.45-30)+"px) scale(1.25)",opacity:1,offset:.5},{transform:"translate("+dx+"px,"+dy+"px) scale(.5)",opacity:.9}],{duration:dur(700),delay:dur(110*i),easing:"ease-in-out",fill:"backwards"}).onfinish=function(){e.remove()};
+  })(i);
+}
+/* a curved arrow over the table, from one point to another */
+function arrow(a,b){
+  var d=document.createElement("div");d.className="ar-arrow";d.setAttribute("aria-hidden","true");
+  var dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,bend=Math.min(60,L*.18),cx=(a.x+b.x)/2-dy/L*bend,cy=(a.y+b.y)/2+dx/L*bend,g=Math.atan2(b.y-cy,b.x-cx),pt=function(r,t){return (b.x+Math.cos(g+t)*r).toFixed(1)+" "+(b.y+Math.sin(g+t)*r).toFixed(1)};
+  var path="M"+a.x+" "+a.y+" Q"+cx+" "+cy+" "+pt(-12,0);
+  d.innerHTML='<svg width="100%" height="100%"><path class="a1" d="'+path+'"/><path class="a2" d="'+path+'"/><path class="a3" d="M'+pt(4,0)+' L'+pt(-24,.5)+' L'+pt(-17,0)+' L'+pt(-24,-.5)+' Z"/></svg>';
+  return d;
+}
+function banner(text,sub,cls){
+  if(!on())return;
+  layer().querySelectorAll(".fx-banner").forEach(function(x){x.remove()});
+  var e=put("fx-banner "+cls);e.innerHTML="<b>"+text+"</b><small>"+sub+"</small>";
+  e.firstChild.animate([{transform:"translateX(-18vw)"},{transform:"none",offset:.3},{transform:"none",offset:.7},{transform:"translateX(18vw)"}],{duration:dur(1200),easing:"ease-out"});
+  e.animate([{opacity:0,transform:"scaleY(.3)"},{opacity:1,transform:"none",offset:.18},{opacity:1,transform:"none",offset:.75},{opacity:0,transform:"scaleY(.3)"}],{duration:dur(1200),fill:"forwards"}).onfinish=function(){e.remove()};
+  sound("turn");
+}
 /* a Contact: both cards slide in, AP counts up to the final total, the loser shakes and fades */
 function clash(o){
   if(!on())return Promise.resolve();
@@ -169,5 +226,5 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,clash:clash,celebrate:celebrate,toast:toast,sound:sound,shine:shine};
+window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,toast:toast,sound:sound,shine:shine};
 })();

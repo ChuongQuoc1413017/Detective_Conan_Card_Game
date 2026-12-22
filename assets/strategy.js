@@ -1,4 +1,27 @@
 /* Strategy page: the chance of having drawn at least one of your matching cards by each turn. */
+/* The six topics become tabs, so each fits about one screen. Without this script the page simply shows them all. */
+(function(){
+"use strict";
+var secs=[].slice.call(document.querySelectorAll("main.prose>section"));if(secs.length<2)return;
+var bar=document.createElement("div");bar.className="tabs topictabs";bar.setAttribute("role","tablist");
+function show(i,go){
+  secs.forEach(function(x,j){x.hidden=j!==i;bar.children[j].setAttribute("aria-selected",String(j===i));bar.children[j].tabIndex=j===i?0:-1});
+  if(go){try{history.replaceState(null,"","#"+secs[i].id)}catch(e){}}
+}
+secs.forEach(function(x,i){
+  var h=x.querySelector("h2"),b=document.createElement("button");
+  x.id="topic-"+(i+1);x.setAttribute("role","tabpanel");b.type="button";b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-controls",x.id);
+  b.textContent=h.textContent;
+  bar.appendChild(b);b.addEventListener("click",function(){show(i,true)});
+});
+bar.addEventListener("keydown",function(e){
+  var d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;
+  var i=([].indexOf.call(bar.children,document.activeElement)+d+secs.length)%secs.length;show(i,true);bar.children[i].focus();
+});
+secs[0].parentNode.insertBefore(bar,secs[0]);
+var at=secs.findIndex(function(x){return "#"+x.id===location.hash});show(at<0?0:at);
+document.addEventListener("conan-lang",function(){setTimeout(function(){secs.forEach(function(x,i){bar.children[i].textContent=x.querySelector("h2").textContent})},0)});
+})();
 (function(){
 "use strict";
 var DECK=40,HAND=5,TURNS=6,input=document.getElementById("copies"),box=document.getElementById("oddsBars"),out=document.getElementById("copiesOut");

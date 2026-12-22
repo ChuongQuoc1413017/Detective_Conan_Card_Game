@@ -1,7 +1,7 @@
 
 (function(){
 var root=document.getElementById("pgame"); if(!root) return;
-var OVER={over:true}, G=null, UID=0, OPP="random", lastAsk=null, OPP_HAND_REVEALED=false;
+var OVER={over:true}, G=null, UID=0, OPP="random", OPP_HAND_REVEALED=false;
 try{var savedOpp=localStorage.getItem("conanOpp");if(savedOpp)OPP=savedOpp}catch(e){}
 var BOTS={easy:{name:"Novice",tag:"Easy",desc:"Learning the game: overlooks good moves and misjudges others. Good for your first games."},
   normal:{name:"Sleuth",tag:"Normal",desc:"Knows the basics and plays sensibly, but still makes mistakes."},
@@ -3406,6 +3406,7 @@ async function contactRun(){
   var atk=s.atk,def=s.def;
   if(p.scene.indexOf(atk)<0||o.scene.indexOf(def)<0){log(TT("The Contact ends: a character left the Scene.","Tiếp xúc kết thúc: một nhân vật đã rời Hiện trường."));return}
   var fa=apOf(atk,p)+s.ba,fd=apOf(def,o)+s.bd;
+  await strikeFx(atk,def.uid,dpi);
   if(fxOn())await clashFx(atk,def,p,o,s,fa,fd);
   if(fa>=fd&&(has(def,"noContactKO")||(def.koShield&&def.koShield===s.no)))log(def.n+TT(" is not removed by this Contact."," không bị loại bỏ bởi lần Tiếp xúc này."));
   else if(fa>=fd){
@@ -3455,19 +3456,21 @@ async function doAction(pi,atk,tgt){
     if(p.scene.indexOf(atk)<0||(tgt.kind==="char"&&o.scene.indexOf(tgt.c)<0))return;
     await doActionInner(pi,atk,tgt);
     if(p.scene.indexOf(atk)>-1)await trigger(p,atk,"actEnd",{});
-  }finally{atk.actBonus=0;atk.battle=0;G.noCutin=null;G.attacker=null;G.noEvidence=false;G.forceGuard=false;G.noHira=null}
+  }finally{if(!G.sim)G.aim=null;atk.actBonus=0;atk.battle=0;G.noCutin=null;G.attacker=null;G.noEvidence=false;G.forceGuard=false;G.noHira=null}
 }
 async function doActionInner(pi,atk,tgt){
   var p=G.p[pi],o=G.p[1-pi];
   log(nm(pi)+" take"+(pi?"s":"")+" an Action with "+atk.n+" against "+(tgt.kind==="case"?"the opposing case":"the sleeping "+tgt.c.n)+".");
+  await showAim(atk,tgt.kind==="case"?"case":tgt.c.uid,1-pi);
   var guards=guardsOf(o);
   if(has(atk,"bullet")&&guards.length){guards=[];log(atk.n+" has Bullet: this Action cannot be guarded.")}
   var forced=guards.filter(function(c){return has(c,"mustGuard")||(has(c,"mustGuardMakoto")&&hasName(atk,"京極真"))});
   if(!forced.length&&G.forceGuard&&guards.length)forced=guards.slice().sort(function(a,b){return val(a,o)-val(b,o)});
   var g=forced.length?forced[0]:guards.length?await chooseGuard(1-pi,atk,tgt,guards,pi):null;
-  if(g){if(g.state==="active")slept(g);g.state="sleep";if(fxOn()){(G.fxq=G.fxq||[]).push({k:"ring",u:g.uid,kind:"guard"});FX.sound("guard")}log(nm(1-pi)+" guard"+(pi?"":"s")+" with "+g.n+".");await flushQueues();await trigger(o,g,"guard",{});atk.guardedTurn=G.turn;await trigger(p,atk,"guarded",{guard:{c:g,o:o},that:{c:g,o:o}});await allyTriggers(o,g,"allyGuard",null,{that:{c:g,o:o},guarded:tgt});if(p.scene.indexOf(atk)>-1&&o.scene.indexOf(g)>-1)await contact(pi,atk,g);return}
+  if(g){if(g.state==="active")slept(g);g.state="sleep";if(fxOn()){(G.fxq=G.fxq||[]).push({k:"ring",u:g.uid,kind:"guard"});FX.sound("guard")}log(nm(1-pi)+" guard"+(pi?"":"s")+" with "+g.n+".");await showAim(atk,g.uid,1-pi);await flushQueues();await trigger(o,g,"guard",{});atk.guardedTurn=G.turn;await trigger(p,atk,"guarded",{guard:{c:g,o:o},that:{c:g,o:o}});await allyTriggers(o,g,"allyGuard",null,{that:{c:g,o:o},guarded:tgt});if(p.scene.indexOf(atk)>-1&&o.scene.indexOf(g)>-1)await contact(pi,atk,g);return}
   if(tgt.kind==="char"){await contact(pi,atk,tgt.c);return}
   if(o.ev.length){
+    await strikeFx(atk,"case",1-pi);
     var c=o.ev.pop();delete c.up;
     var ps=p.scene.slice();for(var pi2=0;pi2<ps.length;pi2++)if(p.scene.indexOf(ps[pi2])>-1)await trigger(p,ps[pi2],"oppEvRemoved",{});
     await runDelayed(p,"oppEvRemoved",{});
@@ -3700,7 +3703,7 @@ function cloneState(x,memo){
     if(!Object.prototype.hasOwnProperty.call(x,k))continue;
     var v=x[k];
     if(k==="def"||k==="fx"||k==="cut"||k==="only"||k==="host"||k==="who")y[k]=v;
-    else if(k==="act"||k==="ask"||k==="mull"||k==="frames"||k==="fxq"||k==="cover")y[k]=null;
+    else if(k==="aim"||k==="act"||k==="ask"||k==="mull"||k==="frames"||k==="fxq"||k==="cover")y[k]=null;
     else y[k]=cloneState(v,memo);
   }
   return y;
@@ -4238,7 +4241,7 @@ async function humanTurn(){
       var us=[];
       declarers(p).forEach(function(c){if(!declReason(p,c))us.push({l:c.isCase?TT("Case: ","Vụ án: ")+c.n:p.hand.indexOf(c)>-1?c.n+TT(" (from hand)"," (từ trên tay)"):c.mrPA?c.n+TT(" (MR, Partner area)"," (MR, khu Cộng sự)"):c.n+" (AP "+apOf(c,p)+")",v:c.uid})});
       us.push({l:"Back",v:null});
-      var av=await ask("Use which ability?","Declare abilities can be used once per turn, even the turn the character enters.",us);
+      var av=a.v!=null&&us.some(function(u){return u.v===a.v})?a.v:await ask("Use which ability?","Declare abilities can be used once per turn, even the turn the character enters.",us);
       if(av!==null){var cc=declarers(p).find(function(c){return c.uid===av});if(cc)await useDecl(p,cc)}
     }
     else if(a.t==="deduce"){
@@ -4246,19 +4249,19 @@ async function humanTurn(){
       if(p.partner==="active")uu.push({l:"Partner "+p.def.partner.n+" (LP "+p.def.partner.lp+")",v:"partner"});
       p.scene.filter(canDeduce).forEach(function(c){uu.push({l:c.n+" (LP "+lpOf(c)+")",v:c.uid})});
       uu.push({l:"Back",v:null});
-      var v=await ask("Deduce with which card?","It goes to sleep and you gain evidence equal to its LP, taken from the top of your deck. The opponent may use Misdirect.",uu);
+      var v=a.v!=null&&uu.some(function(u){return u.v===a.v})?a.v:await ask("Deduce with which card?","It goes to sleep and you gain evidence equal to its LP, taken from the top of your deck. The opponent may use Misdirect.",uu);
       if(v!==null){await deduce(p,v==="partner"?"partner":p.scene.find(function(c){return c.uid===v}));tip("Evidence cards come face down from your deck. Watch your deck size: running out means a refresh.")}
     }
     else if(a.t==="action"){
       var ats=p.scene.filter(canAct).map(function(c){return {l:c.n+" (AP "+apOf(c,p)+")",v:c.uid}});ats.push({l:"Back",v:null});
-      var av2=await ask("Take an Action with which character?","The character goes to sleep. The opponent may guard before anything else happens.",ats);
+      var av2=a.v!=null&&ats.some(function(u){return u.v===a.v})?a.v:await ask("Take an Action with which character?","The character goes to sleep. The opponent may guard before anything else happens.",ats);
       if(av2===null)continue;
       var atk=p.scene.find(function(c){return c.uid===av2});
       var ts=[];
       if(caseOpen(atk,o))ts.push({l:"Opposing case ("+o.ev.length+" evidence)",v:"case"});
       targetsOf(atk,o).forEach(function(c){ts.push({l:c.n+" (AP "+apOf(c,o)+(c.state==="stun"?", stunned)":c.state==="sleep"?", sleeping)":")"),v:c.uid})});
       ts.push({l:"Back",v:null});
-      var tv=await ask("Target of "+atk.n+"'s Action","You can only target the opposing case if it has evidence, or an opposing character that is sleeping.",ts);
+      var tv=a.tgt!=null&&ts.some(function(u){return u.v===a.tgt})?a.tgt:await ask("Target of "+atk.n+"'s Action","You can only target the opposing case if it has evidence, or an opposing character that is sleeping.",ts);
       if(tv===null)continue;
       await doAction(0,atk,tv==="case"?{kind:"case"}:{kind:"char",c:o.scene.find(function(c){return c.uid===tv})});
     }
@@ -4397,11 +4400,12 @@ function sayPick(key,ev){var set=SAY[key]||SAY.any,l=set[ev]||SAY.any[ev];return
 function sayLine(key,ev){var x=sayPick(key,ev);return x?TT(x[0],x[1]):""}
 function talkOK(){return G&&!G.sim&&!G.hot&&G.puzzle===undefined&&!G.daily}
 /* the opponent (player 1) says something; shown above the board, and in the bar on phones */
-function say(ev){if(!talkOK())return;var x=sayPick(G.p[1].def.key,ev);if(x)G.say={t:x,ev:ev}}
+function say(ev){if(!talkOK())return;var x=sayPick(G.p[1].def.key,ev);if(x)G.say={t:x,ev:ev,at:Date.now()}}
 function sayHTML(){
   if(!G||!G.say||!talkOK())return "";
+  var age=Date.now()-G.say.at;if(age>7000)return "";
   var d=G.p[1].def,pic=cimg(d.set,d.partnerNo,"sayimg",d.partner.n);
-  return '<div class="saybub say-'+G.say.ev+'">'+(pic?'<span class="saypic">'+pic+'</span>':'')+'<div><b>'+d.partner.n+'</b><span>“'+TT(G.say.t[0],G.say.t[1])+'”</span></div></div>';
+  return '<div class="saybub say-'+G.say.ev+'" style="animation-delay:-'+age+'ms">'+(pic?'<span class="saypic">'+pic+'</span>':'')+'<div><b>'+d.partner.n+'</b><span>“'+TT(G.say.t[0],G.say.t[1])+'”</span></div></div>';
 }
 
 /* ---------- hint for the player ---------- */
@@ -4501,15 +4505,31 @@ function zoneMap(){
   return m;
 }
 function zoneRect(z){if(!z)return null;var mat=root.querySelector(z.p===0?".mat-me":".mat-op");return FX.rectOf(mat&&mat.querySelector(ZCELL[z.z]))}
-var PREVZ={};
+var PREVZ={},PREVS={},PREVT="";
+function charState(){var m={};G.p.forEach(function(p){p.scene.forEach(function(c){m[c.uid]=c.state});m["p"+p.i]=p.partner});return m}
 function afterRender(before){
-  var now=zoneMap();
+  var now=zoneMap(),st=charState(),known=Object.keys(PREVZ).length>0,turnAngle={sleep:90,stun:180};
   if(before)FX.flip(root,before,{
     from:function(u){return zoneRect(PREVZ[u])},
     to:function(u){return zoneRect(now[u])},
-    flipNew:function(u){var z=PREVZ[u];return !!z&&(z.z==="deck"||z.z==="file")},
-    changed:function(u){var x=PREVZ[u],y=now[u];return !x||!y||x.z!==y.z||x.p!==y.p}
+    flipNew:function(u){var z=PREVZ[u];return !!z&&(z.z==="deck"||z.z==="file")}
   });
+  if(known&&FX.on()){
+    Object.keys(now).forEach(function(u){var a=PREVZ[u],b=now[u];
+      if(b.z==="scene"&&(!a||a.z!=="scene")){var el=root.querySelector('.slot[data-u="'+u+'"]');if(el)FX.land(el)}
+      if(a&&a.z==="scene"&&b.z!=="scene"&&before&&before[u])FX.burst(before[u].r,"ko");
+    });
+    /* cards turn when they fall asleep or wake up */
+    Object.keys(st).forEach(function(u){
+      if(PREVS[u]===undefined||PREVS[u]===st[u])return;
+      var im=u.charAt(0)==="p"?root.querySelector((u==="p0"?".mat-me":".mat-op")+" .c-partner img.pt"):root.querySelector('.slot[data-u="'+u+'"] .art');
+      if(im)FX.turn(im,turnAngle[PREVS[u]]||0,turnAngle[st[u]]||0);
+    });
+    var tk=G.turn+":"+G.cur+":"+G.seat;
+    if(G.turn>0&&!G.over&&tk!==PREVT)FX.banner(G.hot?TT("Player "+(G.seat+1),"Người chơi "+(G.seat+1)):G.cur===0?TT("Your turn","Lượt của bạn"):TT("Opponent's turn","Lượt đối thủ"),TT("Turn ","Lượt ")+G.turn,G.cur===0?"me":"op");
+    PREVT=tk;
+  }
+  var asleep=Object.keys(st).filter(function(u){return st[u]==="sleep"&&PREVS[u]==="active"});PREVS=st;
   /* one sound for what changed most */
   var snd=null;
   Object.keys(now).forEach(function(u){var a=PREVZ[u],b=now[u];if(!a||a.z===b.z)return;
@@ -4524,12 +4544,27 @@ function afterRender(before){
     if(shown===undefined||shown===p.ev.length)return;
     var cell=root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-evidence");
     FX.floatText(FX.rectOf(cell),(p.ev.length>shown?"+":"−")+Math.abs(p.ev.length-shown)+" 🔎",p.ev.length>shown?"good":"bad");
-    if(p.ev.length>shown)FX.sound("evidence");
+    if(p.ev.length>shown){
+      FX.sound("evidence");
+      /* the light travels from the card that just deduced, or from the deck */
+      var src=asleep.map(function(u){return u==="p"+p.i?root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-partner"):now[u]&&now[u].p===p.i?root.querySelector('.slot[data-u="'+u+'"]'):null}).filter(Boolean)[0];
+      FX.orbs(FX.rectOf(src)||zoneRect({p:p.i,z:"deck"}),FX.rectOf(cell),p.ev.length-shown);
+    }else FX.shake(cell);
   });
   (G.fxq||[]).splice(0).forEach(function(e){
     if(e.k==="ring"){var el=root.querySelector('[data-u="'+e.u+'"]');FX.ring(FX.rectOf(el),e.kind)}
   });
 }
+/* where an Action is heading: kept in G.aim so the arrow survives redraws while someone chooses a guard */
+async function showAim(atk,t,dpi){if(G.sim)return;G.aim={a:atk.uid,t:t,d:dpi};render();if(fxOn()&&FX.on())await FX.wait(FX.dur(420))}
+function aimEl(t,dpi){return root.querySelector(t==="case"?(dpi===0?".mat-me":".mat-op")+" .c-case":'.slot[data-u="'+t+'"]')}
+async function strikeFx(atk,t,dpi){if(!fxOn()||!FX.on())return;G.aim=null;render();var a=root.querySelector('.slot[data-u="'+atk.uid+'"]'),b=aimEl(t,dpi);if(a&&b)await FX.strike(a,b)}
+function drawAim(){
+  var A=G.aim;if(!A||G.sim||!FX)return;
+  var a=root.querySelector('.slot[data-u="'+A.a+'"]'),b=aimEl(A.t,A.d),h=root.querySelector(".arena");
+  if(!a||!b||!h)return;a.classList.add("attacking");b.classList.add("targeted");h.appendChild(FX.arrow(mid(a),mid(b)));
+}
+function mid(el){var r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 async function clashFx(atk,def,p,o,s,fa,fd){
   var ko=fa>=fd&&!has(def,"noContactKO");
   function who(pl){return G.hot?TT("P"+(seatOf(pl)+1),"NC"+(seatOf(pl)+1)):(pl.i===0?TT("You","Bạn"):TT("Opponent","Đối thủ"))}
@@ -4552,7 +4587,7 @@ function endFx(w,why){
 /* ---------- two players on one device ---------- */
 function seatOf(p){return p.i===0?G.seat:1-G.seat}
 function seatTag(seat){return seat===0?"🔵P1 · ":"🔴P2 · "}
-function swapSeats(){G.p.reverse();G.p.forEach(function(q,i){q.i=i});G.seat=1-G.seat;G.cur=1-G.cur;OPP_HAND_REVEALED=false;G.remView=null;G.info=null;G.zoom=null;PREVZ={}}
+function swapSeats(){G.p.reverse();G.p.forEach(function(q,i){q.i=i});G.seat=1-G.seat;G.cur=1-G.cur;OPP_HAND_REVEALED=false;G.remView=null;G.info=null;G.zoom=null;PREVZ={};PREVS={}}
 function handOff(){swapSeats();return new Promise(function(r){G.cover={who:G.seat+1,r:r};render()})}
 function coverHTML(){
   return '<div class="panel cover"><div class="coverin"><span class="covericon">🔄</span><h3>'+TT("Pass the device to Player "+G.cover.who,"Đưa thiết bị cho Người chơi "+G.cover.who)+'</h3><p>'+
@@ -4707,8 +4742,7 @@ function markDaily(key){
 function dailyHTML(){
   var r=recGet(),d=r.daily,today=dayKey(),y=dayKey(new Date(Date.now()-864e5));
   var done=d.last===today,streak=(d.last===today||d.last===y)?d.streak:0;
-  return '<div class="panel daily"><div><span class="mono">'+TT("Daily case","Vụ án hằng ngày")+' · '+today+'</span><h3>📅 '+TT("Win in one turn","Thắng trong một lượt")+'</h3><p class="why">'+
-    TT("A new board every day, the same for everyone. Find the moves that solve the case this turn.","Mỗi ngày một bàn chơi mới, giống nhau cho mọi người. Tìm nước đi để phá án ngay lượt này.")+'</p></div><div class="dailyside"><div class="streak'+(streak?' lit':'')+'"><b>🔥 '+streak+'</b><small>'+TT("day streak","ngày liên tiếp")+'</small></div><small class="why">'+TT("Best: ","Cao nhất: ")+(d.best||0)+'</small>'+
+  return '<div class="panel daily"><h3 title="'+TT("A new board every day, the same for everyone.","Mỗi ngày một bàn chơi mới, giống nhau cho mọi người.")+'">📅 '+TT("Daily case: win in one turn","Vụ án hằng ngày: thắng trong một lượt")+'</h3><div class="dailyside"><span class="streak'+(streak?' lit':'')+'"><b>🔥 '+streak+'</b> <small>'+TT("day streak · best ","ngày liên tiếp · cao nhất ")+(d.best||0)+'</small></span>'+
     '<button class="btn'+(done?' ghost':'')+'" data-a="daily">'+(done?TT("✅ Solved · play again","✅ Đã giải · chơi lại"):TT("Play today's case","Chơi vụ án hôm nay"))+'</button></div></div>';
 }
 
@@ -4720,7 +4754,7 @@ function coachHTML(){
   else if(G.mull)t=TT("Welcome! You win by collecting as much evidence as your case level and then declaring Case Solved. First, your opening hand: tap any high-level card (6 or more) to redraw it, then press the button.","Chào mừng! Bạn thắng khi gom đủ chứng cứ bằng cấp Vụ án rồi tuyên bố Phá án. Trước tiên là bài khởi đầu: chạm các lá cấp cao (6 trở lên) để đổi, rồi bấm nút.");
   else if(G.ask)t=TT("Choose one of the options in the box. Each one says what it does.","Chọn một lựa chọn trong khung. Mỗi lựa chọn đều ghi rõ tác dụng.");
   else if(G.act&&G.cur===0)t=suggest().replace(/^💡\s*/,"");
-  else t=TT("The bot is taking its turn. The box at the top lists what it does, step by step.","Bot đang chơi lượt của nó. Khung phía trên liệt kê từng việc nó làm.");
+  else t=TT("The bot is taking its turn. This panel lists what it does, step by step.","Bot đang chơi lượt của nó. Khung này liệt kê từng việc nó làm.");
   return '<div class="coach"><span class="coachico">🎒</span><div><b>'+TT("Coach","Hướng dẫn")+'</b> '+t+'</div></div>';
 }
 function coachTarget(){
@@ -4731,9 +4765,6 @@ function coachTarget(){
   else if(G.act&&G.cur===0&&SUG)sel='[data-a="'+SUG.a+'"]'+(SUG.v!==undefined?'[data-v="'+SUG.v+'"]':'');
   var el=sel&&root.querySelector(sel);
   if(el)el.classList.add("coach-target");
-  /* keep the coach just under the sticky top menu */
-  var nv=document.querySelector("nav.top"),cb=root.querySelector(".coach");
-  if(nv&&cb&&window.getComputedStyle&&getComputedStyle(nv).position==="sticky")cb.style.top=(nv.offsetHeight+6)+"px";
 }
 
 /* ---------- settings: animations, speed, sound ---------- */
@@ -4797,62 +4828,50 @@ function dqHTML(){
   return h+'</div>';
 }
 
-var TUTOR_PICK=false;
-function tutorPickHTML(){
-  if(!TUTOR_PICK)return "";
-  return '<div class="tutorpick"><p class="why">'+TT("Pick who you want to play. The coach helps the same way with every deck, and the bot plays its easiest level.","Chọn nhân vật bạn muốn chơi. Huấn luyện viên giúp như nhau với mọi bộ bài, và bot chơi ở mức dễ nhất.")+'</p><div class="tpgrid">'+
-    starterKeys().map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
-      return '<button type="button" class="tpbtn dk-'+d.color+'" data-a="tutor" data-v="'+k+'">'+pic+'<b>'+d.name+'</b></button>'}).join("")+'</div></div>';
-}
-/* ---------- the Play menu: guided game first, then two simple steps, then everything else ---------- */
-var MORE_OPEN=false;
-/* one line on the main menu saying which deck the bot will play, with a button to change it */
-function oppLine(){
-  var d=OPP!=="random"&&DECKS[OPP];
-  return '<p class="why oppline" style="margin:0 0 12px">🃏 '+TT("The bot plays: ","Bot chơi: ")+'<b>'+(d?(d.custom?d.name:nmz(d.name)):TT("a random starter deck","một bộ khởi đầu ngẫu nhiên"))+'</b> '+
-    '<button type="button" class="btn ghost chgopp" data-a="moreopen">'+TT("Change","Đổi")+'</button></p>';
-}
-function botDeckNote(){
-  var link=' <a href="deck.html#slot=bot">'+TT("Build the bot's deck","Xếp bộ bài cho bot")+'</a>';
-  if(BOTDECK.deck)return '<div class="note" style="margin:0 0 12px">🤖 '+TT("The bot's deck is ready: "+BOTDECK.full+" of its 40 cards are fully automated. Pick “Bot's deck” above to play against it.","Bộ bài của bot đã sẵn sàng: "+BOTDECK.full+"/40 lá được tự động hóa đầy đủ. Chọn “Bộ bài của bot” ở trên để đấu với nó.")+link+'</div>';
-  return '<div class="note" style="margin:0 0 12px">🤖 '+(BOTDECK.error?TT("The bot's deck is not finished. ","Bộ bài của bot chưa xong. ")+BOTDECK.error:TT("You can also build a deck just for the bot on the Deck page.","Bạn cũng có thể xếp một bộ bài riêng cho bot ở trang Bộ bài."))+link+'</div>';
-}
+/* ---------- the Play menu: pick a character on the left, the opponent on the right, press Play; one screen ---------- */
+var PICK="conan";
+try{PICK=localStorage.getItem("conanPick")||"conan"}catch(e){}
+function setPick(k){PICK=k;try{localStorage.setItem("conanPick",k)}catch(e){}}
 function menuHTML(){
-  var mine=loadCustom(),r=recGet(),newbie=!r.tutor&&!tot(r.w)&&!tot(r.l);
-  var hot=OPPKIND==="hot",h='<div class="panel pmenu">';
-  if(FX)h+='<div class="menutools"><button type="button" class="chip" data-a="settings" aria-expanded="'+SET_OPEN+'">⚙️ '+TT("Sound & animations","Âm thanh & hoạt ảnh")+'</button></div>'+(SET_OPEN?settingsHTML():'');
-  if(baseOK===-2)h+='<div class="note" style="margin:0 0 12px">Card images were not found. To see them, keep this HTML file next to your <b>Card_List</b> folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.</div>';
-  if(newbie)h+='<div class="starthero"><span class="sh-ico" aria-hidden="true">🎒</span><div><h3>'+TT("New here? Start with a guided game","Mới chơi? Bắt đầu với ván có hướng dẫn")+'</h3><p>'+TT("A coach shows you what to press, one step at a time. You play Conan against the easiest bot.","Huấn luyện viên chỉ cho bạn bấm gì, từng bước một. Bạn chơi bộ Conan với bot dễ nhất.")+'</p><button class="btn bigbtn" data-a="tutor">'+TT("🎒 Start my first game","🎒 Bắt đầu ván đầu tiên")+'</button> <button type="button" class="btn ghost" data-a="tutorpick" aria-expanded="'+TUTOR_PICK+'">'+TT("…or pick another character","…hoặc chọn nhân vật khác")+'</button>'+tutorPickHTML()+'</div></div>'+
-    '<p class="why orline">'+TT("Already know the basics? Choose below.","Đã biết luật cơ bản? Chọn bên dưới.")+'</p>';
-  /* step 1 */
-  h+='<h3 class="pstep"><span>1</span>'+TT("Who do you play against?","Bạn đấu với ai?")+'</h3>'+
-    '<div class="pbtns" style="margin-bottom:8px"><button class="btn '+(hot?'ghost':'')+'" data-a="oppkind" data-v="bot" aria-pressed="'+!hot+'">🤖 '+TT("A bot","Bot")+'</button><button class="btn '+(hot?'':'ghost')+'" data-a="oppkind" data-v="hot" aria-pressed="'+hot+'">👥 '+TT("A friend on this device","Bạn bè trên cùng thiết bị")+'</button></div>';
-  if(hot)h+='<p class="why" style="margin:0 0 10px">'+TT("Two players take turns on this device. Player 1 picks a deck below; Player 2 gets the deck chosen under “Opponent's deck” in More options. The screen hides each hand when the device changes hands. In the log, “You” means the player whose turn it is.","Hai người thay phiên trên cùng thiết bị. Người chơi 1 chọn bộ bài bên dưới; Người chơi 2 dùng bộ bài chọn ở mục “Bộ bài đối thủ” trong Tùy chọn khác. Màn hình che bài khi đổi người. Trong nhật ký, “Bạn” là người đang tới lượt.")+'</p>';
-  else h+='<div class="pbtns botpick" style="margin-bottom:4px"><span class="mono" style="align-self:center">Bot level</span>'+Object.keys(BOTS).map(function(k){var b=BOTS[k];return '<button class="btn '+(BOT===k?'':'ghost')+'" data-a="botlv" data-v="'+k+'" aria-pressed="'+(BOT===k)+'"><span>'+b.name+'</span> · <small>'+b.tag+'</small></button>'}).join('')+'</div><p class="why" style="margin:0 0 10px">'+BOTS[BOT].desc+'</p>'+oppLine();
-  /* step 2 */
-  h+='<h3 class="pstep"><span>2</span>'+TT("Pick a character and press Play","Chọn nhân vật và bấm Chơi")+'</h3><p class="why" style="margin:0 0 10px">'+TT("Each deck is built around one character, shown on its partner card. Tap the picture or the Play button. A coin toss decides who goes first.","Mỗi bộ bài xoay quanh một nhân vật, in trên lá cộng sự. Chạm vào hình hoặc nút Chơi. Tung đồng xu để chọn ai đi trước.")+'</p>'+dqHTML()+'<div class="cols">'+
-    playerKeys().map(function(k){var d=DECKS[k],pic=cimg(d.set,d.partnerNo,"dkp",d.partner.n);
-      return '<div class="panel ctype dk dk-'+d.color+'"><h3 class="dkh">'+d.name+'</h3><div class="dkrow">'+
-        (pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'" title="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'">'+pic+'</button>':'')+
-        '<div class="dkbody"><p class="dkwho">'+TT("Partner","Cộng sự")+': <b>'+d.partner.n+'</b></p><p>'+d.blurb+'</p><p class="why">Case: '+d.caze.n+'.</p></div></div>'+
-        '<button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button></div>'}).join("")+'</div>';
-  /* more options */
-  var note=mine.deck?TT("Your saved deck is ready: "+mine.full+" of its 40 cards are fully automated. The others still work as characters, but some of their text does nothing.","Bộ bài đã lưu sẵn sàng: "+mine.full+"/40 lá được tự động hóa đầy đủ. Các lá còn lại vẫn dùng được làm nhân vật, nhưng một phần chữ không có tác dụng."):(mine.error||TT("To play your own cards, build a deck first.","Muốn chơi bài của riêng bạn, hãy xếp bộ bài trước."));
-  h+='<details class="more moreopts"'+(MORE_OPEN||TEST?' open':'')+'><summary>⚙️ '+TT("More options: opponent's deck, your own deck","Tùy chọn khác: bộ bài đối thủ, bộ bài riêng")+'</summary><div class="inside">'+
-    '<div class="pbtns" style="margin-bottom:12px"><span class="mono" style="align-self:center">'+TT("Opponent's deck","Bộ bài đối thủ")+'</span>'+['random'].concat(Object.keys(DECKS)).map(function(k){return '<button class="btn '+(OPP===k?'':'ghost')+'" data-a="opp" data-v="'+k+'">'+(k==='random'?'':'<span class="dot dk-'+DECKS[k].color+'"></span>')+(k==='random'?'Random':DECKS[k].name)+'</button>'}).join('')+'</div>'+
-    '<div class="note" style="margin:0 0 12px">🃏 '+note+' <a href="deck.html">'+TT("Open the Deck page","Mở trang Bộ bài")+'</a>'+(mine.deck?' <button class="btn ghost" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button>':'')+'</div>'+testPanel()+botDeckNote()+'</div></details>';
-  /* more ways to play */
-  h+='<h3 class="pstep"><span>★</span>'+TT("More ways to play","Thêm cách chơi")+'</h3>'+dailyHTML()+
-    (newbie?'':'<div class="pbtns" style="margin:0 0 10px"><button class="btn ghost" data-a="tutorpick" aria-expanded="'+TUTOR_PICK+'">🎒 '+TT("Guided game with a coach","Ván có huấn luyện viên")+'</button></div>'+tutorPickHTML())+
-    puzzleMenu()+recordHTML();
+  var mine=loadCustom(),r=recGet(),newbie=!r.tutor&&!tot(r.w)&&!tot(r.l),hot=OPPKIND==="hot",keys=playerKeys();
+  var k=keys.indexOf(PICK)>-1?PICK:"conan",d=DECKS[k],own=k==="custom";
+  function opt(v,l,on){return '<option value="'+v+'"'+(on?' selected':'')+'>'+l+'</option>'}
+  var h='<div class="pmenu">';
+  if(baseOK===-2)h+='<div class="note">Card images were not found. To see them, keep this HTML file next to your <b>Card_List</b> folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.</div>';
+  /* left: the characters */
+  h+='<div class="panel pm-pick"><div class="pm-head"><h2>'+TT("Choose your deck","Chọn bộ bài")+'</h2>'+(DQ?'':dqHTML())+(FX?'<button type="button" class="chip" data-a="settings" aria-expanded="'+SET_OPEN+'">⚙️ '+TT("Sound & animations","Âm thanh & hoạt ảnh")+'</button>':'')+'</div>'+(FX&&SET_OPEN?settingsHTML():'');
+  if(DQ)h+=dqHTML();
+  else{
+    h+='<div class="pm-tiles" role="group" aria-label="'+TT("Decks","Bộ bài")+'">'+keys.map(function(q){var e=DECKS[q];
+      return '<button type="button" class="pm-tile dk-'+e.color+'" data-a="pickdeck" data-v="'+q+'" aria-pressed="'+(q===k)+'"><span class="pm-art">'+cimg(e.set,e.partnerNo,"dkp",e.partner.n)+'</span><b>'+e.name+'</b></button>'}).join("")+
+      (mine.deck?'':'<a class="pm-tile pm-build" href="deck.html"><span class="pm-art" aria-hidden="true">+</span><b>'+TT("Build your own","Tự xếp bộ bài")+'</b></a>')+'</div>';
+    h+='<div class="pm-about dk-'+d.color+'"><p><b>'+d.name+'</b> · '+TT("Partner","Cộng sự")+': '+d.partner.n+'</p><p>'+d.blurb+'</p><p class="why">Case: '+d.caze.n+'.</p>'+
+      (own?'<p class="why">'+(mine.full>=40?TT("All 40 cards are fully automated.","Cả 40 lá đều được tự động hóa đầy đủ."):TT(mine.full+" of 40 cards are fully automated; on the others, some text does nothing.",mine.full+"/40 lá được tự động hóa đầy đủ; ở các lá còn lại, một phần chữ không có tác dụng."))+' <a href="deck.html">'+TT("Edit deck","Sửa bộ bài")+'</a> <button type="button" class="chip" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button></p>':mine.error?'<p class="why">'+TT("Your own deck is not ready: ","Bộ bài của bạn chưa sẵn sàng: ")+mine.error+' <a href="deck.html">'+TT("Finish it","Xếp tiếp")+'</a></p>':'')+'</div>';
+  }
+  h+=testPanel()+'</div>';
+  /* right: the opponent, and Play */
+  h+='<div class="panel pm-opp"><h2>'+TT("Opponent","Đối thủ")+'</h2><div class="pm-seg" role="group"><button type="button" data-a="oppkind" data-v="bot" aria-pressed="'+!hot+'">🤖 '+TT("A bot","Bot")+'</button><button type="button" data-a="oppkind" data-v="hot" aria-pressed="'+hot+'">👥 '+TT("A friend","Bạn bè")+'</button></div>';
+  if(!hot)h+='<label class="pm-field"><span>'+TT("Bot level","Độ khó")+'</span><select data-a="lvsel">'+Object.keys(BOTS).map(function(q){return opt(q,V(BOTS[q].name)+" · "+V(BOTS[q].tag),BOT===q)}).join("")+'</select></label><p class="why">'+BOTS[BOT].desc+'</p>';
+  h+='<label class="pm-field"><span>'+(hot?TT("Player 2's deck","Bộ bài của Người chơi 2"):TT("Bot's deck","Bộ bài của bot"))+'</span><select data-a="oppsel">'+opt("random",TT("Random starter deck","Bộ khởi đầu ngẫu nhiên"),!DECKS[OPP])+Object.keys(DECKS).map(function(q){return opt(q,V(DECKS[q].name),OPP===q)}).join("")+'</select></label>';
+  h+=hot?'<p class="why">'+TT("Take turns on this device. The screen hides each hand when you pass it over.","Thay phiên trên cùng thiết bị. Màn hình che bài khi đổi người.")+'</p>':
+    '<p class="why">'+(BOTDECK.error?TT("The bot's deck is not finished. ","Bộ bài của bot chưa xong. ")+BOTDECK.error+' ':'')+'<a href="deck.html#slot=bot">'+TT("Build a deck for the bot","Xếp bộ bài cho bot")+'</a></p>';
+  h+='<div class="pm-go"><button class="btn pm-play" data-a="start" data-v="'+k+'">Play '+d.name+'</button>'+
+    '<button type="button" class="btn ghost" data-a="tutor" data-v="'+k+'">'+(newbie?TT("🎒 New here? Play with a coach","🎒 Mới chơi? Chơi cùng huấn luyện viên"):TT("🎒 Guided game with a coach","🎒 Ván có huấn luyện viên"))+'</button></div></div>';
+  /* below: other ways to play */
+  h+=dailyHTML()+puzzleMenu()+recordHTML();
   return h+'</div>';
 }
 
 /* ---------- rendering ---------- */
+/* While a question is open, a card on the board that is one of its answers can be clicked instead of the button. */
+function askIdx(v,name){
+  if(!G.ask||G.ask.search)return -1;
+  return G.ask.opts.findIndex(function(o){var x=o.v;return (x===v||(x&&typeof x==="object"&&x.uid===v)||(typeof v==="number"&&x==="d"+v))&&(!name||String(o.l).indexOf(name)>-1)});
+}
 function slot(c,o){
-  if(!c)return '<div class="slot"></div>';
-  var st=c.state==="sleep"?"Sleeping":c.state==="stun"?"Stunned":(c.fresh?"Just arrived":"Active");
-  return '<button class="slot ch '+c.state+(c.fresh&&c.state==="active"?" fresh":"")+'" data-a="info" data-v="'+c.uid+'" data-u="'+c.uid+'">'+cimg(c.set,c.img,"sl",c.n)+'<b>'+c.n+'</b><span>AP '+apOf(c,o)+' · LP '+lpOf(c)+'</span><span class="s2">'+st+((c.under||[]).length?' · 📎'+c.under.length:'')+'</span></button>';
+  var st=c.state==="sleep"?"Sleeping":c.state==="stun"?"Stunned":(c.fresh?"Just arrived":"Active"),k=askIdx(c.uid,c.n);
+  var ready=o.i===0&&G.act&&!G.hintMode&&(canDeduce(c)||canAct(c));
+  return '<button class="slot ch '+c.state+(c.fresh&&c.state==="active"?" fresh":"")+(k>-1?" pickable":"")+(ready?" ready":"")+'" data-a="'+(k>-1?"ask":"info")+'" data-v="'+(k>-1?k:c.uid)+'" data-u="'+c.uid+'"><span class="art"><i class="noart">'+c.n+'</i>'+cimg(c.set,c.img,"sl",c.n)+'</span><span class="plate"><b>'+c.n+'</b><span class="stat"><span>AP '+apOf(c,o)+'</span><span>LP '+lpOf(c)+'</span></span><span class="s2">'+st+((c.under||[]).length?' · 📎'+c.under.length:'')+'</span></span></button>';
 }
 /* the strip between the two sides: whose turn it is and how close each player is to solving the case */
 function raceHTML(){
@@ -4864,34 +4883,38 @@ function raceHTML(){
   var t=G.over?TT("Game over","Hết ván"):G.turn<=0?TT("Opening hands","Bài mở đầu"):G.cur===0?(G.hot?nameOf(G.p[0],true):TT("Your turn","Lượt của bạn")):TT("Opponent's turn","Lượt đối thủ");
   return '<div class="race">'+side(G.p[1],"rc-op",nameOf(G.p[1],false))+'<div class="rcv">'+t+'</div>'+side(G.p[0],"rc-me",nameOf(G.p[0],true))+'</div>';
 }
-function mat(p,isMe){
+function mat(p,isMe,panel){
   var d=p.def,pt={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner],pips="";
   for(var k=0;k<p.lv;k++)pips+='<i class="'+(k<p.ev.length?"on":"")+'"></i>';
   /* the first seven FILE cards: seven (with the partner after an Assist) open the solution phase */
   var fpips="",fn=p.file.length+(p.partner==="file"?1:0);for(var f=0;f<7;f++)fpips+='<i class="'+(f<fn?"on":"")+'"></i>';
-  var last=p.rem[p.rem.length-1];
-  var who=G.hot?TT("Player "+(seatOf(p)+1),"Người chơi "+(seatOf(p)+1))+(isMe?TT(" (your turn)"," (tới lượt)"):""):(isMe?"You":"Opponent");
-  var h='<div class="mat '+(isMe?"mat-me":"mat-op")+(!G.over&&G.turn>0&&G.p[G.cur]===p?" turn":"")+'"><div class="mono matlabel">'+who+' · '+d.name+'</div>';
-  h+='<div class="cell c-scene"><div class="mono">Scene</div><div class="slotrow">'+[0,1,2,3,4].map(function(n){return slot(p.scene[n],p)}).join("")+'</div></div>';
-  h+='<div class="cell c-partner"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="zoomp" data-v="'+p.i+'" title="Enlarge">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</button><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span>'+(p.pa.length?'<span>'+TT("Partner area: ","Khu Cộng sự: ")+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
-  h+='<div class="cell c-case"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="zoomk" data-v="'+p.i+'" title="Enlarge">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><b>'+d.caze.n+'</b><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></div>';
-  h+='<div class="cell c-evidence"><div class="mono">Evidence area</div><div class="big">'+p.ev.length+' / '+p.lv+'</div><div class="pips">'+pips+'</div><span>Needed to solve the case</span>'+(p.ev.some(function(x){return x.up})?'<span>'+TT("Face up: ","Ngửa: ")+p.ev.filter(function(x){return x.up}).map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
-  h+='<div class="cell c-file"><div class="mono">FILE area</div><div class="big">'+p.file.length+(p.partner==="file"?" + 1":"")+'</div><div class="pips fpips" aria-hidden="true">'+fpips+'</div><span>Level cap '+cap(p)+(p.partner==="file"?" (partner counts)":"")+'</span>'+(p.partner==="file"?'<span class="filepartner">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</span>':'')+'</div>';
-  h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="pile'+(p.deck.length?'':' empty')+'"><div class="big">'+p.deck.length+'</div></div><span>cards left</span></div>';
-  h+='<div class="cell c-remove"><div class="mono">Remove area</div>'+(last&&last.img?'<span class="lastpic" aria-hidden="true">'+cimg(last.set,last.img,"lp","")+'</span>':'')+'<button type="button" class="chip" data-a="rem" data-v="'+p.i+'">'+p.rem.length+' card'+(p.rem.length===1?"":"s")+' · view list</button>'+(last?'<span class="lastrem">Latest: '+last.n+'</span>':'')+(isMe?'<button type="button" class="chip" data-a="log">Game log · view</button>':'')+'</div>';
-  if(isMe)h+='<div class="cell c-hand"><div class="mono">Hand ('+p.hand.length+')</div><span class="swipehint">'+TT("Swipe for more cards · tap a picture to read the whole card","Vuốt để xem thêm · chạm vào hình để đọc cả lá")+'</span><div class="hand">'+p.hand.map(function(c){return handCard(c,p)}).join("")+'</div></div><div class="cell c-act'+(G.mull||G.ask?' busy':'')+'"><div class="mono">Your turn actions</div><div class="barstat">'+barStat()+'</div>'+controls(p)+'<div class="action-prompt-slot"></div>'+((G.over||G.act)?'<div class="barmenu"><button class="btn ghost" data-a="menu">'+(G.over?"Play again":"Back to deck choice")+'</button></div>':'')+'</div>';
-  else {var rev=OPP_HAND_REVEALED;h+='<div class="cell c-hand opp-hand'+(rev?' opp-revealed':'')+'"><div class="mono">Opponent hand ('+p.hand.length+')</div>'+(rev?'<span class="reveal-note">Revealed by card effect</span><button type="button" class="btn ghost finish-reveal" data-a="finishReveal">Finish reveal</button><div class="hand">'+p.hand.map(opponentHandCard).join("")+'</div>':'<div class="hand">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div>')+'</div>'; }
+  var last=p.rem[p.rem.length-1],pk=isMe?askIdx("partner"):-1,ck=isMe?-1:askIdx("case"),up=p.ev.filter(function(x){return x.up});
+  var h='<div class="mat '+(isMe?"mat-me":"mat-op")+(!G.over&&G.turn>0&&G.p[G.cur]===p?" turn":"")+'">';
+  h+='<div class="cell c-scene'+(p.scene.length?" has":"")+'" aria-label="'+TT("Scene","Hiện trường")+'"><div class="slotrow">'+p.scene.map(function(c){return slot(c,p)}).join("")+'</div></div>';
+  h+='<div class="wing w-id">';
+  h+='<div class="cell c-partner'+(pk>-1?" pickable":"")+'"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="'+(pk>-1?"ask":"zoomp")+'" data-v="'+(pk>-1?pk:p.i)+'" data-side="'+p.i+'" aria-label="'+d.partner.n+'">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</button><span class="cap2"><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span></span>'+(p.pa.length?'<span class="mrs">+ '+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
+  h+='<div class="cell c-case'+(ck>-1?" pickable":"")+'"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="'+(ck>-1?"ask":"zoomk")+'" data-v="'+(ck>-1?ck:p.i)+'" data-side="'+p.i+'" aria-label="'+d.caze.n+'">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><span class="cap2"><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></span></div>';
+  h+='<div class="cell c-evidence"'+(up.length?' title="'+TT("Face up: ","Ngửa: ")+up.map(function(x){return x.n}).join(", ").replace(/"/g,"")+'"':'')+'><div class="mono">'+TT("Evidence","Chứng cứ")+'</div><div class="big">'+p.ev.length+' / '+p.lv+'</div><div class="pips" aria-hidden="true">'+pips+'</div></div>';
+  h+='</div><div class="wing w-piles">';
+  h+='<div class="cell c-file"><div class="mono">FILE</div><div class="pile filep'+(fn?'':' empty')+'"><div class="big">'+p.file.length+(p.partner==="file"?"+1":"")+'</div></div><div class="pips fpips" aria-hidden="true">'+fpips+'</div></div>';
+  h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="pile'+(p.deck.length?'':' empty')+'"><div class="big">'+p.deck.length+'</div></div></div>';
+  h+='<div class="cell c-remove"><div class="mono">'+TT("Removed","Đã loại")+'</div><button type="button" class="pile remp'+(last?'':' empty')+'" data-a="rem" data-v="'+p.i+'" aria-label="'+TT("Removed cards: ","Bài đã loại: ")+p.rem.length+'">'+(last&&last.img?cimg(last.set,last.img,"lp",""):'')+'<span class="big">'+p.rem.length+'</span></button></div>';
+  h+='</div>';
+  if(isMe)h+='<div class="cell c-hand" aria-label="Hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c,i){return handCard(c,p,i)}).join("")+'</div></div>'+panel;
+  else {var rev=OPP_HAND_REVEALED;h+='<div class="cell c-hand opp-hand" aria-label="Opponent hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div></div>';
+    if(rev)h+=sheet('<b>Opponent hand ('+p.hand.length+')</b> · <span>Revealed by card effect</span><div class="hand revealed">'+p.hand.map(opponentHandCard).join("")+'</div><button type="button" class="btn finish-reveal" data-a="finishReveal">Finish reveal</button>',"wide",true); }
   return h+'</div>';
 }
+/* a window over the table; a click outside it, its button or Esc closes it */
+function sheet(html,cls,keep){return '<div class="ar-sheet"'+(keep?'':' data-a="shclose"')+'><div class="ar-box '+(cls||"")+'" role="dialog">'+html+(keep?'':'<div class="ar-foot"><button type="button" class="btn ghost" data-a="shclose">'+TT("Close","Đóng")+'</button></div>')+'</div></div>'}
+function sheetOpen(){return G&&(G.info||G.zoom||G.menu||G.recapView||G.logView||(G.remView!==null&&G.remView!==undefined))}
+function closeSheets(){G.info=null;G.zoom=null;G.menu=false;G.recapView=false;G.logView=false;G.remView=null}
 function opponentHandCard(c){var head=c.t==="c"?'<b>'+c.n+'</b><span>Level '+c.lv+' · AP '+c.ap+' · LP '+c.lp+'</span>':'<b>'+c.n+'</b><span>Event · Level '+c.lv+'</span>';return '<div class="pc opp-card" data-v="'+c.uid+'" data-u="'+c.uid+'">'+cimg(c.set,c.img,"th",c.n)+head+'<small>'+c.txt+'</small></div>';}
-function handCard(c,p){
-  var ok=!canPlay(p,c,G.hintMode);
+function handCard(c,p,i){
+  var ok=!canPlay(p,c,G.hintMode),k=askIdx(c.uid,c.n),n=p.hand.length;
   var sel=G.mull&&G.mull.sel[c.uid];
-  var cls="pc"+(ok&&G.act?" ok":"")+(sel?" sel":"");
-  var en=G.mull||G.act;
-  var head=c.t==="c"?'<b>'+c.n+'</b><span>Level '+c.lv+' · AP '+c.ap+' · LP '+c.lp+'</span>':'<b>'+c.n+'</b><span>Event · Level '+c.lv+'</span>';
-  var im=c.img?'<span class="zm" data-a="zoom" data-v="'+c.uid+'" title="Enlarge">'+cimg(c.set,c.img,"th",c.n)+'</span>':"";
-  return '<button class="'+cls+'" data-a="'+(G.mull?"mull":"hand")+'" data-v="'+c.uid+'" data-u="'+c.uid+'"'+(en?"":" disabled")+'>'+im+head+'<i>'+c.txt+'</i></button>';
+  var cls="pc"+(ok&&G.act?" ok":"")+(sel?" sel":"")+(k>-1?" pickable":"")+(G.act&&!ok?" no":"");
+  return '<button class="'+cls+'" style="--o:'+(i-(n-1)/2)+'" data-a="'+(k>-1?"ask":G.mull?"mull":"hand")+'" data-v="'+(k>-1?k:c.uid)+'" data-u="'+c.uid+'"><span class="pcin"><span class="pct"><b>'+c.n+'</b><i>'+c.txt+'</i></span>'+cimg(c.set,c.img,"th",c.n)+'<span class="lvb" title="Level">'+handLv(p,c)+'</span><span class="plate"><b>'+c.n+'</b><span class="stat">'+(c.t==="c"?'<span>AP '+c.ap+'</span><span>LP '+c.lp+'</span>':TT("Event","Sự kiện"))+'</span></span></span></button>';
 }
 function controls(p){
   var o=G.p[1],live=!!G.act&&!G.over,hm=G.hintMode,R={};
@@ -4916,128 +4939,226 @@ function controls(p){
   h+='</div>';
   if(live&&!hm){
     var w=defs.filter(function(d){return R[d[0]]}).map(function(d){return "<li>"+R[d[0]]+"</li>"}).join("");
-    if(w)h+='<details class="why whybox"'+(whyOpen()?' open':'')+'><summary>'+TT("Why are some buttons grey?","Vì sao vài nút bị mờ?")+'</summary><ul class="tight">'+w+'</ul></details>';
+    if(w)h+='<details class="why whybox"'+(WHY_OPEN?' open':'')+'><summary>'+TT("Why are some buttons grey?","Vì sao vài nút bị mờ?")+'</summary><ul class="tight">'+w+'</ul></details>';
   }
   return h;
 }
 function puzzleMenu(){
   var done=puzzlesDone();
-  return '<h3 style="margin-top:18px">'+TT("🧩 Puzzles: win this turn","🧩 Câu đố: thắng trong lượt này")+'</h3><p class="why">'+TT("Short challenges with a fixed board. Find the moves that solve the case in one turn. Stuck? Press 💡 Hint.","Thử thách ngắn với bàn chơi cố định. Tìm nước đi để phá án trong một lượt. Bí quá? Bấm 💡 Gợi ý.")+'</p><div class="pbtns">'+
-    PUZZLES.map(function(z,i){return '<button class="btn '+(done[i]?'':'ghost')+'" data-a="puzzle" data-v="'+i+'">'+(done[i]?'✅ ':'')+(i+1)+'. '+(LANG==="vi"?z.name[1]:z.name[0])+'</button>'}).join("")+'</div>';
+  return '<div class="panel pm-puz"><h3>'+TT("🧩 Puzzles: win this turn","🧩 Câu đố: thắng trong lượt này")+'</h3><div class="pbtns">'+
+    PUZZLES.map(function(z,i){return '<button class="btn '+(done[i]?'':'ghost')+'" data-a="puzzle" data-v="'+i+'">'+(done[i]?'✅ ':'')+(i+1)+'. '+(LANG==="vi"?z.name[1]:z.name[0])+'</button>'}).join("")+'</div></div>';
 }
 function findChar(uid){var r=null;G.p.forEach(function(o){o.scene.forEach(function(c){if(c.uid===uid)r=c})});return r}
-var SCROLL_HAND=false;
 function render(){if(G&&G.sim)return;
   /* the game redraws often (for example a new line from the opponent); keep typing in a prompt's search field */
   var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch"));
-  render0();xlate(root);fitBar();
+  render0();xlate(root);
   if(typing){var ps=root.querySelector(".psearch");if(ps){ps.focus();try{ps.setSelectionRange(ps.value.length,ps.value.length)}catch(e){}}}
-  if(SCROLL_HAND){SCROLL_HAND=false;var hd=root.querySelector(".mat-me .c-hand");if(hd)try{hd.scrollIntoView({block:"start"})}catch(e){}}}
-/* ---------- phones: action bar fixed to the bottom of the screen ---------- */
-function narrow(){return !!(window.matchMedia&&window.matchMedia("(max-width:760px)").matches)}
-var WHY_OPEN=null;
-function whyOpen(){return WHY_OPEN===null?!narrow():WHY_OPEN}
-function barStat(){
-  var me=G.p[0],op=G.p[1];
-  var who=G.over?TT("Game over","Hết ván"):G.turn===0?TT("Getting ready","Chuẩn bị"):G.hot?TT("Player "+(G.seat+1)+"'s turn","Lượt của Người chơi "+(G.seat+1)):G.cur===0?TT("Your turn","Lượt của bạn"):TT("Opponent's turn","Lượt đối thủ");
-  return '<b>'+who+'</b><span>🔎 '+TT("You","Bạn")+' <b>'+me.ev.length+'/'+me.lv+'</b></span><span>'+TT("Opponent","Đối thủ")+' <b>'+op.ev.length+'/'+op.lv+'</b></span>';
 }
-function fitBar(){
-  var b=root.querySelector&&root.querySelector(".mat-me .c-act"),h=(b&&narrow())?b.offsetHeight+12:0;
-  if(document.body&&document.body.style)document.body.style.paddingBottom=h?h+"px":"";
-  if(document.documentElement&&document.documentElement.style)document.documentElement.style.scrollPaddingBottom=h?h+"px":"";
-}
-if(window.addEventListener)window.addEventListener("resize",function(){if(G&&!G.sim)fitBar()});
-if(root.addEventListener)root.addEventListener("toggle",function(e){var c=e.target.classList;if(!c)return;if(c.contains("moreopts"))MORE_OPEN=e.target.open;if(c.contains("whybox")){WHY_OPEN=e.target.open;fitBar()}},true);
+/* the table fills the window while a game is open; the rest of the page is hidden (assets/arena.css) */
+function arenaMode(on){var e=document.documentElement;if(!e||!e.classList)return;if(on!==e.classList.contains("arena-on")){e.classList.toggle("arena-on",on);if(!on&&window.scrollTo)window.scrollTo(0,0)}}
+var WHY_OPEN=false;
+if(window.addEventListener)window.addEventListener("resize",function(){if(G&&!G.sim&&!DRAG&&G.aim)render()});
+if(root.addEventListener)root.addEventListener("toggle",function(e){var c=e.target.classList;if(!c)return;if(c.contains("whybox")){WHY_OPEN=e.target.open}},true);
 function render0(){
   if(G&&G.sim)return;
-  if(!G){root.innerHTML=menuHTML();return;
-    return;
-  }
-  if(G.cover){root.innerHTML=coverHTML();xlate(root);return}
-  var me=G.p[0],op=G.p[1],h="",before=(FX&&FX.on())?FX.snap(root):null;
-  if(G.turn>0){
-    h+='<div class="turnbar"><span>Turn '+G.turn+' · '+(G.hot?TT("Player "+(G.seat+1)+"\'s turn","Lượt của Người chơi "+(G.seat+1)):(G.cur===0?"Your turn":"Opponent\'s turn"))+'</span> <small>('+(G.hot?TT("Two players","Hai người chơi"):'<span>Bot:</span> <span>'+BOTS[lvlOf(1)].name+'</span>')+')</small>';
-    if(!G.over&&!G.hot&&G.cur===1)h+='<span class="thinking'+(G.thinking?' deep':'')+'"><i>🔎</i> '+(G.thinking?TT("Thinking ahead…","Đang tính trước…"):TT("Playing…","Đang chơi…"))+'</span>';
-    if(FX)h+='<button type="button" class="chip setbtn" data-a="gsettings" aria-expanded="'+!!G.showSet+'" title="'+TT("Settings","Cài đặt")+'">⚙️</button>';
-    h+='</div>';
-  }
-  if(G.showSet)h+=settingsHTML();
-  if(G.rv!==undefined&&G.rv!==null)h+=replayHTML();
-  h+=coachHTML();
-  if(G.recap&&G.recap.length)h+='<div class="note recap" style="margin:0"><b>'+(G.cur===1?"What the opponent is doing":"What the opponent did last turn")+'</b><ol class="tight" style="margin:6px 0">'+G.recap.map(function(l){return "<li>"+l+"</li>"}).join("")+'</ol><span>'+"Opponent evidence: "+G.recapStart[1]+" → "+op.ev.length+". Your evidence: "+G.recapStart[0]+" → "+me.ev.length+"."+'</span></div>';
-  h+=sayHTML()+'<div class="felt">'+mat(op,false)+raceHTML()+mat(me,true)+'</div>';
-  h+='<div class="under">';
-  h+='<div class="mid">';
+  arenaMode(!!G);
+  if(!G){root.innerHTML=menuHTML();return}
+  if(G.cover){root.innerHTML='<div class="arena">'+coverHTML()+'</div>';xlate(root);return}
+  var me=G.p[0],op=G.p[1],before=(FX&&FX.on())?FX.snap(root):null;
+  if(before&&DROP&&before[DROP.u])before[DROP.u].r=DROP.r;DROP=null;
+  var h='<div class="arena'+(FX&&FX.on()?" fxon":"")+(G.tutor&&!G.over?" tutor":"")+(G.ask?" asking":"")+'">';
+  h+='<div class="ar-hud"><button type="button" class="ar-menu" data-a="gmenu" aria-expanded="'+!!G.menu+'" aria-label="'+TT("Menu","Trình đơn")+'">☰</button><span class="ar-turn">'+(G.turn>0?TT("Turn ","Lượt ")+G.turn:TT("Opening hands","Bài mở đầu"))+'</span><small>'+(G.hot?TT("Two players","Hai người chơi"):'<span>'+BOTS[lvlOf(1)].name+'</span>')+'</small>'+
+    (G.turn>0&&!G.over&&!G.hot&&G.cur===1?'<span class="thinking'+(G.thinking?' deep':'')+'"><i>🔎</i></span>':'')+'</div>';
+  h+='<div class="felt">'+mat(op,false)+raceHTML()+mat(me,true,actPanel(me,op))+'</div>'+sayHTML()+sheetsHTML()+'</div>';
+  var old=root.querySelector&&root.querySelector(".act-scroll"),keepTop=old&&!G.ask?old.scrollTop:0;
+  root.innerHTML=h;lensOff();
+  var as=root.querySelector(".act-scroll");if(as)as.scrollTop=G.cur===1&&!G.ask?as.scrollHeight:keepTop;
+  coachTarget();
+  if(FX)try{afterRender(before)}catch(e){}
+  drawAim();
+}
+/* the panel on the right (above the hand on phones): advice, questions and the turn buttons */
+function actPanel(me,op){
+  var foot="",listing=G.cur===1&&!G.over&&!G.ask&&G.recap&&G.recap.length;
+  var h=G.ask||listing?"":coachHTML(),busy=G.mull||G.ask||G.over||(G.cur===1&&!G.act);
   if(G.over){
-    h+='<div class="out '+(G.over.w===0?"good":"bad")+'"><b>'+(G.puzzle!==undefined||G.daily?(G.over.w===0?TT("🧩 Puzzle solved!","🧩 Giải được câu đố!"):TT("🧩 Not yet.","🧩 Chưa được.")):G.hot?TT("Player "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" wins.","Người chơi "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" thắng."):(G.over.w===0?"You win.":"You lose."))+'</b> '+G.over.why+
-      (G.daily?'<div class="pbtns" style="margin-top:8px"><button class="btn ghost" data-a="daily">'+TT("Try again","Thử lại")+'</button></div>':'')+
-      (G.frames&&G.frames.length>2&&G.puzzle===undefined&&!G.daily?'<div class="pbtns" style="margin-top:8px"><button class="btn ghost" data-a="replay">🎞️ '+TT("Replay this game","Xem lại ván này")+'</button></div>':'')+
-      (G.puzzle!==undefined?'<div class="pbtns" style="margin-top:8px"><button class="btn ghost" data-a="puzzle" data-v="'+G.puzzle+'">'+TT("Try again","Thử lại")+'</button>'+(G.puzzle+1<PUZZLES.length?'<button class="btn" data-a="puzzle" data-v="'+(G.puzzle+1)+'">'+TT("Next puzzle ▶","Câu đố tiếp ▶")+'</button>':'')+'</div>':'')+'</div>';
+    h+='<div class="out '+(G.over.w===0?"good":"bad")+'"><b>'+(G.puzzle!==undefined||G.daily?(G.over.w===0?TT("🧩 Puzzle solved!","🧩 Giải được câu đố!"):TT("🧩 Not yet.","🧩 Chưa được.")):G.hot?TT("Player "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" wins.","Người chơi "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" thắng."):(G.over.w===0?"You win.":"You lose."))+'</b> '+G.over.why+'<div class="pbtns">'+
+      (G.daily?'<button class="btn ghost" data-a="daily">'+TT("Try again","Thử lại")+'</button>':'')+
+      (G.puzzle!==undefined?'<button class="btn ghost" data-a="puzzle" data-v="'+G.puzzle+'">'+TT("Try again","Thử lại")+'</button>'+(G.puzzle+1<PUZZLES.length?'<button class="btn" data-a="puzzle" data-v="'+(G.puzzle+1)+'">'+TT("Next puzzle ▶","Câu đố tiếp ▶")+'</button>':''):'')+
+      (G.frames&&G.frames.length>2&&G.puzzle===undefined&&!G.daily?'<button class="btn ghost" data-a="replay">🎞️ '+TT("Replay this game","Xem lại ván này")+'</button>':'')+
+      '<button class="btn" data-a="menu">Play again</button></div></div>';
   }
   if(G.mull){
     var n=Object.keys(G.mull.sel).filter(function(k){return G.mull.sel[k]}).length;
-    h+='<div class="prompt"><b>Opening hand</b><p>Tap the cards in your Hand area that you want to put back and redraw, or keep your hand. You may do this once.</p><button class="btn" data-a="mullok">'+(n?"Redraw "+n+" card"+(n>1?"s":""):"Keep this hand")+'</button></div>';
+    if(!G.tutor)h+='<div class="prompt"><b>Opening hand</b><p>Tap the cards in your Hand area that you want to put back and redraw, or keep your hand. You may do this once.</p></div>';
+    foot='<button class="btn" data-a="mullok">'+(n?"Redraw "+n+" card"+(n>1?"s":""):"Keep this hand")+'</button>';
   }
   if(G.ask){
+    h+='<div class="prompt"><b>'+G.ask.title+'</b><p>'+G.ask.note+'</p>';
     if(G.ask.search){
       var q0=G.ask.q||"",shown=0;
-      h+='<div class="prompt"><b>'+G.ask.title+'</b><p>'+G.ask.note+'</p><input class="psearch" type="search" data-a="psearch" value="'+clean(q0).replace(/"/g,"")+'" placeholder="'+TT("Type part of a name…","Nhập một phần tên…")+'" aria-label="'+TT("Search card names","Tìm tên lá bài")+'"><div class="pbtns">'+G.ask.opts.map(function(o,i){var on=o.find===undefined||(q0&&o.find.indexOf(q0)>-1&&shown++<24);return '<button class="btn ghost" data-a="ask" data-v="'+i+'"'+(o.find!==undefined?' data-find="'+clean(o.find).replace(/"/g,"")+'"':'')+(on?'':' hidden')+'>'+o.l+'</button>'}).join("")+'</div></div>';
+      h+='<input class="psearch" type="search" data-a="psearch" value="'+clean(q0).replace(/"/g,"")+'" placeholder="'+TT("Type part of a name…","Nhập một phần tên…")+'" aria-label="'+TT("Search card names","Tìm tên lá bài")+'"><div class="pbtns">'+G.ask.opts.map(function(o,i){var on=o.find===undefined||(q0&&o.find.indexOf(q0)>-1&&shown++<24);return '<button class="btn ghost" data-a="ask" data-v="'+i+'"'+(o.find!==undefined?' data-find="'+clean(o.find).replace(/"/g,"")+'"':'')+(on?'':' hidden')+'>'+o.l+'</button>'}).join("")+'</div></div>';
     }
-    else h+='<div class="prompt"><b>'+G.ask.title+'</b><p>'+G.ask.note+'</p><div class="pbtns">'+G.ask.opts.map(function(o,i){return '<button class="btn ghost" data-a="ask" data-v="'+i+'">'+o.l+'</button>'}).join("")+'</div></div>';
+    else h+='<div class="pbtns">'+G.ask.opts.map(function(o,i){return '<button class="btn ghost" data-a="ask" data-v="'+i+'">'+o.l+'</button>'}).join("")+'</div></div>';
   }
+  else if(listing)h+=recapHTML();
+  else if(G.tip&&!G.over)h+='<div class="gtip">'+G.tip+'</div>';
+  var c=busy?"":controls(me),w=c.indexOf("<details"),why=w>-1?c.slice(w):"";if(w>-1)c=c.slice(0,w);
+  if(!busy&&G.recap&&G.recap.length&&G.cur===0)why='<button type="button" class="ar-link" data-a="recap">'+TT("What did the opponent do?","Đối thủ vừa làm gì?")+'</button>'+why;
+  return '<div class="cell c-act'+(busy?' busy':'')+(G.ask?' asks':'')+'"><div class="act-scroll" aria-live="polite">'+h+why+'</div>'+c+foot+'</div>';
+}
+function recapHTML(){return '<div class="recap"><b>'+(G.cur===1?"What the opponent is doing":"What the opponent did last turn")+'</b><ol class="tight">'+G.recap.map(function(l){return "<li>"+l+"</li>"}).join("")+'</ol></div>'}
+function sheetsHTML(){
+  if(G.rv!==undefined&&G.rv!==null)return sheet(replayHTML(),"wide",true);
+  if(G.menu){
+    var out=G.act||G.ask||G.mull||G.over;
+    return sheet('<b class="ar-h">'+TT("Menu","Trình đơn")+'</b>'+settingsHTML()+'<div class="pbtns"><button class="btn ghost" data-a="log">'+TT("Game log","Nhật ký ván")+'</button><button class="btn ghost" data-a="lang">'+(LANG==="vi"?"English":"Tiếng Việt")+'</button><button class="btn" data-a="menu"'+(out?'':' disabled')+'>'+TT("Leave this game","Rời ván này")+'</button></div>'+(out?'':'<p class="why">'+TT("You can leave once the opponent's move is finished.","Bạn có thể rời ván khi đối thủ đi xong.")+'</p>'));
+  }
+  if(G.recapView&&G.recap)return sheet(recapHTML()+'<p class="why">'+"Opponent evidence: "+G.recapStart[1]+" → "+G.p[1].ev.length+". Your evidence: "+G.recapStart[0]+" → "+G.p[0].ev.length+"."+'</p>');
   if(G.remView!==null&&G.remView!==undefined){
     var rp=G.p[G.remView];
-    h+='<div class="note gsheet" style="margin:0"><b>'+(G.remView?"Opponent":"Your")+' Remove area</b> · '+rp.rem.length+' card'+(rp.rem.length===1?"":"s")+', newest first. The number shows the order they were removed (1 is the oldest).'+
-      (rp.rem.length?'<div class="remgrid">'+rp.rem.map(function(c,i){return {c:c,n:i+1}}).reverse().map(function(x){var c=x.c;return '<div class="remc"><span class="rn">'+x.n+'</span>'+cimg(c.set,c.img,"rm",c.n)+'<small>'+c.n+'</small></div>'}).join("")+'</div>':'<div class="why" style="margin-top:6px">Nothing has been removed yet.</div>')+
-      '<div><button class="btn ghost" data-a="remclose" style="margin-top:8px">Close</button></div></div>';
+    return sheet('<b>'+(G.remView?"Opponent":"Your")+' Remove area</b> · '+rp.rem.length+' card'+(rp.rem.length===1?"":"s")+', newest first. The number shows the order they were removed (1 is the oldest).'+
+      (rp.rem.length?'<div class="remgrid">'+rp.rem.map(function(c,i){return {c:c,n:i+1}}).reverse().map(function(x){var c=x.c;return '<div class="remc"><span class="rn">'+x.n+'</span>'+cimg(c.set,c.img,"rm",c.n)+'<small>'+c.n+'</small></div>'}).join("")+'</div>':'<div class="why" style="margin-top:6px">Nothing has been removed yet.</div>'),"wide");
   }
-  if(G.logView){
-    h+='<div class="note gsheet" style="margin:0"><b>Game log</b> · newest first.<ul class="plog" style="margin-top:6px;max-height:18em">'+G.log.slice(0,40).map(function(l){return "<li>"+l+"</li>"}).join("")+'</ul><div><button class="btn ghost" data-a="logclose" style="margin-top:8px">Close</button></div></div>';
+  if(G.logView)return sheet('<b>Game log</b> · newest first.<ul class="plog">'+G.log.slice(0,40).map(function(l){return "<li>"+l+"</li>"}).join("")+'</ul>');
+  function big(c,body){return sheet('<div class="infoimg">'+cimg(c.set,c.img,"big",c.n)+'<div>'+body+'</div></div>')}
+  function b(a,v,l,g){return '<button class="btn'+(g?' ghost':'')+'" data-a="'+a+'" data-v="'+v+'">'+l+'</button>'}
+  var p=G.p[0],live=G.act&&!G.hintMode;
+  if(G.info){var ic=findChar(G.info);if(ic){
+    var ac="";
+    if(live&&p.scene.indexOf(ic)>-1){
+      if(canDeduce(ic))ac+=b("chdeduce",ic.uid,TT("Deduce","Suy luận")+" (LP "+lpOf(ic)+")");
+      if(canAct(ic)&&(caseOpen(ic,G.p[1])||targetsOf(ic,G.p[1]).length))ac+=b("chaction",ic.uid,TT("Action","Hành động")+" (AP "+apOf(ic,p)+")");
+      if(declarers(p).indexOf(ic)>-1&&!declReason(p,ic))ac+=b("chabil",ic.uid,TT("Use ability","Dùng năng lực"),1);
+    }
+    return big(ic,'<b>'+ic.n+'</b> · Level '+ic.lv+' · '+trName(ic)+'<br>'+ic.txt+(ac?'<div class="pbtns">'+ac+'</div>':''));
+  }}
+  if(G.zoom){
+    var z=G.zoom,zb="",inHand=z.uid!==undefined&&p.hand.some(function(c){return c.uid===z.uid});
+    if(inHand&&G.act){var no=canPlay(p,z,G.hintMode);zb=no?'<p class="why">'+no+'</p>':'<div class="pbtns">'+b("playcard",z.uid,TT("Play this card","Chơi lá này"))+'</div>'}
+    if(z.mine&&live&&p.partner==="active")zb='<div class="pbtns">'+b("chdeduce","partner",TT("Deduce","Suy luận")+" (LP "+p.def.partner.lp+")")+'</div>';
+    return big(z,'<b>'+z.n+'</b>'+(z.lv!==undefined?' · Level '+z.lv:'')+'<br>'+z.txt+zb);
   }
-  if(G.info){var ic=findChar(G.info);if(ic)h+='<div class="note infoimg gsheet" style="margin:0">'+cimg(ic.set,ic.img,"big",ic.n)+'<div><b>'+ic.n+'</b> · Level '+ic.lv+' · '+trName(ic)+'<br>'+ic.txt+'<br><button class="btn ghost" data-a="info" data-v="'+ic.uid+'" style="margin-top:8px">Close</button></div></div>'}
-  if(G.zoom){h+='<div class="note infoimg gsheet" style="margin:0">'+cimg(G.zoom.set,G.zoom.img,"big",G.zoom.n)+'<div><b>'+G.zoom.n+'</b>'+(G.zoom.lv!==undefined?' · Level '+G.zoom.lv:'')+'<br>'+G.zoom.txt+'<br><button class="btn ghost" data-a="unzoom" style="margin-top:8px">Close</button></div></div>'}
-  if(G.tip&&!G.over)h+='<div class="note gtip" style="margin:0">'+G.tip+'</div>';
-  h+='</div></div>';
-  root.innerHTML=h;
-  var ps=root.querySelector(".mat-me .action-prompt-slot"),pp=root.querySelector(".under .prompt");if(ps&&pp)ps.appendChild(pp);
-  if(narrow()){var tn=root.querySelector(".under .gtip"),bs=root.querySelector(".mat-me .barstat"),sb=root.querySelector(".saybub");if(tn&&bs)bs.parentNode.insertBefore(tn,bs.nextSibling);if(sb&&bs)bs.parentNode.insertBefore(sb,bs.nextSibling);
-    if(!G.seen&&G.rv==null){G.seen=true;SCROLL_HAND=true}}
-  coachTarget();
-  if(FX)try{afterRender(before)}catch(e){}
-  if(G.ask&&G.ask!==lastAsk){var pr=root.querySelector(".prompt");if(pr&&pr.scrollIntoView)try{pr.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}}
-  lastAsk=G.ask||null;
+  return "";
 }
+
+/* ---------- playing straight on the table: drag a card from the hand to play it,
+   drag a character onto its target to take an Action, or onto your evidence to deduce ---------- */
+var DRAG=null,DROP=null,NOCLICK=0;
+function turnOpen(){return G&&!G.sim&&G.act&&G.cur===0&&!sheetOpen()}
+function doTurn(a){var f=G.act;if(!f)return;G.act=null;f(a)}
+function dragTargets(c){
+  var o=G.p[1],m={};
+  if(canAct(c)){targetsOf(c,o).forEach(function(t){m[t.uid]=1});if(caseOpen(c,o))m["case"]=1}
+  if(canDeduce(c))m.ev=1;
+  return m;
+}
+function dragHit(x,y){
+  var e=document.elementFromPoint(x,y);if(!e||!e.closest)return null;
+  var s=e.closest(".mat-op .slot.ch");if(s)return +s.dataset.u;
+  if(e.closest(".mat-op .c-case,.mat-op .c-evidence"))return "case";
+  if(e.closest(".mat-me .c-evidence,.mat-me .c-case"))return "ev";
+  return null;
+}
+root.addEventListener("dragstart",function(e){if(G)e.preventDefault()});
+root.addEventListener("pointerdown",function(e){
+  if(e.button||!turnOpen())return;
+  var el=e.target.closest(".mat-me .pc,.mat-me .slot.ch");if(!el)return;
+  var uid=+el.dataset.u,hand=el.classList.contains("pc"),c=(hand?G.p[0].hand:G.p[0].scene).find(function(x){return x.uid===uid});
+  if(!c||(!hand&&G.hintMode))return;
+  DRAG={c:c,hand:hand,el:el,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,m:hand?null:dragTargets(c)};
+});
+document.addEventListener("pointermove",function(e){
+  var D=DRAG;if(!D||e.pointerId!==D.id)return;
+  if(!D.el.isConnected){dragEnd();return}
+  if(!D.on){
+    if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<10)return;
+    if(!D.hand&&!Object.keys(D.m).length){DRAG=null;return}
+    D.on=true;lensOff();
+    var ar=root.querySelector(".arena");ar.classList.add("dragging");
+    if(D.hand){
+      if(!canPlay(G.p[0],D.c,G.hintMode))ar.classList.add("dropok");
+      var r=D.el.getBoundingClientRect();D.w=r.width;D.h=r.height;
+      D.g=D.el.querySelector(".pcin").cloneNode(true);D.g.classList.add("ar-ghost");D.g.style.width=r.width+"px";D.g.style.height=r.height+"px";ar.appendChild(D.g);D.el.classList.add("lifted");
+    }else Object.keys(D.m).forEach(function(k){var t=k==="ev"?root.querySelector(".mat-me .c-evidence"):aimEl(k,1);if(t)t.classList.add("pickable")});
+  }
+  if(D.hand)D.g.style.transform="translate("+(e.clientX-D.w/2)+"px,"+(e.clientY-D.h/2)+"px) rotate("+Math.max(-14,Math.min(14,(e.movementX||0)*1.2))+"deg) scale(1.08)";
+  else{if(D.ar)D.ar.remove();D.ar=FX.arrow(mid(D.el),{x:e.clientX,y:e.clientY});var k=dragHit(e.clientX,e.clientY);if(k!==null&&D.m[k])D.ar.classList.add("lock");root.querySelector(".arena").appendChild(D.ar)}
+});
+function dragEnd(){
+  var D=DRAG;DRAG=null;if(!D)return;
+  if(D.g)D.g.remove();if(D.ar)D.ar.remove();D.el.classList.remove("lifted");
+  var ar=root.querySelector(".arena");if(ar)ar.classList.remove("dragging","dropok");
+  if(D.on&&!D.hand)root.querySelectorAll(".pickable").forEach(function(x){x.classList.remove("pickable")});
+}
+document.addEventListener("pointerup",function(e){
+  var D=DRAG;if(!D||e.pointerId!==D.id)return;
+  dragEnd();if(!D.on)return;
+  NOCLICK=Date.now();if(!turnOpen())return;
+  if(D.hand){
+    var hz=root.querySelector(".mat-me .c-hand").getBoundingClientRect();if(e.clientY>hz.top)return;
+    var no=canPlay(G.p[0],D.c,G.hintMode);if(no){tip(no);return}
+    DROP={u:D.c.uid,r:{x:e.clientX-D.w/2,y:e.clientY-D.h/2,w:D.w,h:D.h}};doTurn({t:"hand",v:D.c.uid});return;
+  }
+  var k=dragHit(e.clientX,e.clientY);if(k===null||!D.m[k])return;
+  doTurn(k==="ev"?{t:"deduce",v:D.c.uid}:{t:"action",v:D.c.uid,tgt:k});
+});
+document.addEventListener("pointercancel",dragEnd);
+document.addEventListener("keydown",function(e){if(e.key!=="Escape"||!G||G.sim)return;if(DRAG){dragEnd();return}if(G.rv!=null){stopReplay();G.rv=null;render();return}if(sheetOpen()){closeSheets();render()}});
+function lensOff(){clearTimeout(LENS_T);if(lt)lt.classList.remove("lens-target");lt=null;lens.classList.remove("on")}
+
 var lens=document.createElement("aside");lens.className="lens";document.body.appendChild(lens);var lt=null,lx=20,ly=20,lf=0;
 function E(v){return String(v==null?"":v).replace(/[&<>\"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function R(k,v){return '<div class="lr"><span class="lk">'+E(k)+'</span><span class="lv">'+E(v)+'</span></div>'}
 function B(img,rows){return '<div class="lb">'+img+'<div>'+rows+'</div></div>'}
 function cardBody(c,o){var st=c.state?(c.state==="sleep"?"Sleeping":c.state==="stun"?"Stunned":c.fresh?"Just arrived":"Active"):"In hand";return B(cimg(c.set,c.img,"lensimg",c.n),R("Level",c.lv)+R("Current AP",c.ap===undefined?"Not applicable":o?apOf(c,o):c.ap)+R("LP",c.lp===undefined?"Not applicable":o?lpOf(c):c.lp)+R("Status",st)+R("Traits",(c.tr&&c.tr.length)||c.trTxt?trName(c):"None")+R("Ability",c.txt||"No additional card text."))}
-function content(t){if(!G)return null;var p,c,o,title="Details",uid=+(t.dataset.v||0);if(t.classList.contains("pc")){var hp=t.classList.contains("opp-card")?G.p[1]:G.p[0];c=hp.hand.find(function(x){return x.uid===uid});if(!c)return null;title=c.n;return [title,cardBody(c,null)]}if(t.classList.contains("slot")){G.p.forEach(function(q){var x=q.scene.find(function(z){return z.uid===uid});if(x){c=x;o=q}});return [c.n,cardBody(c,o)]}if(t.classList.contains("c-partner")){p=G.p[+(t.querySelector('[data-a="zoomp"]').dataset.v)];var d=p.def,st={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner];return [d.partner.n,B(cimg(d.set,d.partnerNo,"lensimg",d.partner.n),R("Level","Partner")+R("Current AP","Not applicable")+R("LP",d.partner.lp)+R("Status",st)+R("Traits","Partner")+R("Ability","Deduce for LP "+d.partner.lp+". Assist moves this card to the FILE area. Case Solved is available in the solution phase when the evidence requirement is met."))]}if(t.classList.contains("c-case")){p=G.p[+(t.querySelector('[data-a="zoomk"]').dataset.v)];var d=p.def;return [d.caze.n,B(cimg(d.set,d.cardNo,"lensimg",d.caze.n),R("Level",p.lv)+R("Current AP","Not applicable")+R("LP","Not applicable")+R("Status",p.phase==="case"?"Case phase":"Solution phase")+R("Traits",d.caze.alt?"Alternative win condition":"Standard case")+R("Ability",d.caze.txt))]}if(t.dataset.a==="rem"){p=G.p[+t.dataset.v];return [(p.i?"Opponent":"Your")+" Remove area",'<div>'+p.rem.slice().reverse().slice(0,14).map(function(x){return R(x.t==="e"?"Event":"Card",x.n)}).join("")+'</div>']}if(t.dataset.a==="log")return ["Game log",G.log.slice(0,14).map(function(x){return R("Event",x)}).join("")];return null}
-function pos(){lf=0;var w=lens.offsetWidth,h=lens.offsetHeight,x=lx+18,y=ly+18;if(x+w>innerWidth-10)x=lx-w-18;if(y+h>innerHeight-10)y=innerHeight-h-10;lens.style.left=Math.max(10,x)+"px";lens.style.top=Math.max(10,y)+"px"}
-root.addEventListener("pointerover",function(e){var t=e.target.closest('.pc,.slot.ch,.c-partner,.c-case,[data-a="rem"],[data-a="log"]');if(!t||t===lt)return;var z=content(t);if(!z)return;if(lt)lt.classList.remove("lens-target");lt=t;t.classList.add("lens-target");lens.innerHTML='<div class="lh">'+E(z[0])+'</div>'+z[1];xlate(lens);lens.classList.add("on");pos()});root.addEventListener("pointermove",function(e){lx=e.clientX;ly=e.clientY;if(!lf)lf=requestAnimationFrame(pos)});root.addEventListener("pointerout",function(e){if(!lt)return;if(e.relatedTarget&&lt.contains(e.relatedTarget))return;lt.classList.remove("lens-target");lt=null;lens.classList.remove("on")});
+function content(t){if(!G)return null;var p,c,o,title="Details",uid=+(t.dataset.u||0);if(t.classList.contains("pc")){var hp=t.classList.contains("opp-card")?G.p[1]:G.p[0];c=hp.hand.find(function(x){return x.uid===uid});if(!c)return null;title=c.n;return [title,cardBody(c,null)]}if(t.classList.contains("slot")){G.p.forEach(function(q){var x=q.scene.find(function(z){return z.uid===uid});if(x){c=x;o=q}});return [c.n,cardBody(c,o)]}if(t.classList.contains("c-partner")){p=G.p[+(t.querySelector(".imgbtn").dataset.side)];var d=p.def,st={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner];return [d.partner.n,B(cimg(d.set,d.partnerNo,"lensimg",d.partner.n),R("Level","Partner")+R("Current AP","Not applicable")+R("LP",d.partner.lp)+R("Status",st)+R("Traits","Partner")+R("Ability","Deduce for LP "+d.partner.lp+". Assist moves this card to the FILE area. Case Solved is available in the solution phase when the evidence requirement is met."))]}if(t.classList.contains("c-case")){p=G.p[+(t.querySelector(".imgbtn").dataset.side)];var d=p.def;return [d.caze.n,B(cimg(d.set,d.cardNo,"lensimg",d.caze.n),R("Level",p.lv)+R("Current AP","Not applicable")+R("LP","Not applicable")+R("Status",p.phase==="case"?"Case phase":"Solution phase")+R("Traits",d.caze.alt?"Alternative win condition":"Standard case")+R("Ability",d.caze.txt))]}if(t.dataset.a==="rem"){p=G.p[+t.dataset.v];return [(p.i?"Opponent":"Your")+" Remove area",'<div>'+p.rem.slice().reverse().slice(0,14).map(function(x){return R(x.t==="e"?"Event":"Card",x.n)}).join("")+'</div>']}if(t.dataset.a==="log")return ["Game log",G.log.slice(0,14).map(function(x){return R("Event",x)}).join("")];return null}
+/* on the table: a compact card beside the one pointed at, after a short pause, so it never hides what you point at */
+var LENS_T=0;
+function pos(){lf=0;
+  if(lt&&document.documentElement.classList.contains("arena-on")){
+    var q=lt.getBoundingClientRect(),W=lens.offsetWidth,H=lens.offsetHeight,X=q.right+16;if(X+W>innerWidth-8)X=q.left-W-16;
+    lens.style.left=Math.max(8,X)+"px";lens.style.top=Math.max(8,Math.min(innerHeight-H-8,q.top+q.height/2-H/2))+"px";return;
+  }
+  var w=lens.offsetWidth,h=lens.offsetHeight,x=lx+18,y=ly+18;if(x+w>innerWidth-10)x=lx-w-18;if(y+h>innerHeight-10)y=innerHeight-h-10;lens.style.left=Math.max(10,x)+"px";lens.style.top=Math.max(10,y)+"px"}
+root.addEventListener("pointerover",function(e){if(e.pointerType==="touch"||(DRAG&&DRAG.on)||sheetOpen())return;var t=e.target.closest('.pc,.slot.ch,.c-partner,.c-case,[data-a="rem"],[data-a="log"]');if(!t||t===lt)return;var z=content(t);if(!z)return;if(lt)lt.classList.remove("lens-target");lt=t;t.classList.add("lens-target");lens.innerHTML='<div class="lh">'+E(z[0])+'</div>'+z[1];xlate(lens);clearTimeout(LENS_T);LENS_T=setTimeout(function(){if(lt&&lt.isConnected&&!(DRAG&&DRAG.on)&&!sheetOpen()){lens.classList.add("on");pos()}},document.documentElement.classList.contains("arena-on")?320:0)});root.addEventListener("pointermove",function(e){lx=e.clientX;ly=e.clientY;if(!lf)lf=requestAnimationFrame(pos)});root.addEventListener("pointerout",function(e){if(!lt)return;if(e.relatedTarget&&lt.contains(e.relatedTarget))return;lt.classList.remove("lens-target");lensOff()});
 root.addEventListener("input",function(e){var t=e.target;
   if(t&&t.dataset&&t.dataset.a==="psearch"&&G&&G.ask&&G.ask.search){
     var q=jn(t.value).toLowerCase().trim(),n=0;G.ask.q=q;
     var box=t.parentNode;box.querySelectorAll("button[data-find]").forEach(function(b){var on=!!q&&b.dataset.find.indexOf(q)>-1&&n<24;if(on)n++;b.hidden=!on});
     return;
   }if(t&&t.dataset&&t.dataset.a==="rvseek"&&G&&G.frames){stopReplay();G.rv=+t.value;render();var n=root.querySelector(".rvseek");if(n)n.focus()}});
+root.addEventListener("change",function(e){
+  var t=e.target,a=t&&t.dataset&&t.dataset.a;
+  if(a==="oppsel")setOpp(t.value);
+  else if(a==="lvsel"&&BOTS[t.value]){BOT=t.value;try{localStorage.setItem("conanBot",BOT)}catch(x){}}
+  else return;
+  render();var q=root.querySelector('select[data-a="'+a+'"]');if(q)q.focus({preventScroll:true});
+});
 root.addEventListener("click",function(e){
+  if(Date.now()-NOCLICK<80)return; /* the click that ends a drag */
   var b=e.target.closest("[data-a]");if(!b||b.disabled)return;
+  if(b.dataset.a==="shclose"){if(G&&(e.target===b||b.tagName==="BUTTON")){closeSheets();render()}return}
   var a=b.dataset.a,v=b.dataset.v,nv=(v!==undefined&&v!==""&&!isNaN(v))?+v:v;
   if(a==="hintme"&&G&&G.act){tip(suggest());return}
   if(a==="uncover"&&G&&G.cover){var cr=G.cover.r;G.cover=null;render();cr();return}
   if(a==="fxset"&&FX){var kv=String(v).split(":"),val=kv[1]==="true"?true:kv[1]==="false"?false:+kv[1];FX.settings[kv[0]]=val;FX.save();if(kv[0]==="sound"&&val)FX.sound("badge");render();return}
   if(a==="settings"){SET_OPEN=!SET_OPEN;render();return}
-  if(a==="gsettings"&&G){G.showSet=!G.showSet;render();return}
+  if(a==="gmenu"&&G){lensOff();G.menu=!G.menu;render();return}
+  if(a==="recap"&&G){G.recapView=true;render();return}
+  if(a==="lang"){setLang(LANG==="vi"?"en":"vi");return}
+  if((a==="chdeduce"||a==="chaction"||a==="chabil"||a==="playcard")&&G){closeSheets();if(G.act)doTurn({t:{chdeduce:"deduce",chaction:"action",chabil:"abil",playcard:"hand"}[a],v:nv});return}
+  /* a touch reads the card first; a mouse has the hover card for that, so its click plays */
+  if(a==="hand"&&G&&(!G.act||e.pointerType==="touch"||canPlay(G.p[0],G.p[0].hand.find(function(c){return c.uid===nv}),G.hintMode))){lensOff();G.zoom=G.p[0].hand.find(function(c){return c.uid===nv})||null;render();return}
   if(a==="dqopen"){DQ={i:0,sc:{}};render();return}
   if(a==="dqclose"){DQ=null;render();return}
   if(a==="dqans"&&DQ&&DQ.i<DQS.length){var w=DQS[DQ.i].a[+v][1];Object.keys(w).forEach(function(k){DQ.sc[k]=(DQ.sc[k]||0)+w[k]});DQ.i++;render();var dq=root.querySelector(".dkq");if(dq&&dq.scrollIntoView)try{dq.scrollIntoView({block:"nearest"})}catch(e){}return}
   if(a==="oppkind"){OPPKIND=v==="hot"?"hot":"bot";render();return}
   if(a==="daily"){if(G&&!G.over)return;if(TEST&&TEST.running)return;stopReplay();startDaily();return}
-  if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();var tk=(v&&starterKeys().indexOf(v)>-1)?v:"conan";TUTOR_PICK=false;startGame(tk,tk==="org"?"conan":"org",false,null,{tutor:true});return}
-  if(a==="tutorpick"){TUTOR_PICK=!TUTOR_PICK;render();return}
-  if(a==="replay"&&G&&G.frames){G.rv=0;render();try{root.scrollIntoView({block:"start",behavior:"smooth"})}catch(x){}return}
+  if(a==="tutor"){if(TEST&&TEST.running)return;stopReplay();var tk=(v&&starterKeys().indexOf(v)>-1)?v:"conan";startGame(tk,tk==="org"?"conan":"org",false,null,{tutor:true});return}
+  if(a==="pickdeck"){setPick(v);render();var pt=root.querySelector('.pm-tile[data-v="'+v+'"]');if(pt)pt.focus({preventScroll:true});return}
+  if(a==="replay"&&G&&G.frames){G.rv=0;render();return}
   if(a==="rvclose"&&G){stopReplay();G.rv=null;render();return}
   if(a==="rvgo"&&G&&G.frames){G.rv=Math.max(0,Math.min(G.frames.length-1,nv));render();return}
   if(a==="rvturn"&&G&&G.frames){var F=G.frames,i0=G.rv,t0=F[i0].turn,j=i0;if(nv>0){while(j<F.length-1&&F[j].turn===t0)j++}else{while(j>0&&F[j].turn>=t0)j--;var t1=F[j].turn;while(j>0&&F[j-1].turn===t1)j--}G.rv=j;render();return}
@@ -5045,20 +5166,13 @@ root.addEventListener("click",function(e){
   if(a==="puzzle"){if(G&&!G.over)return;startPuzzle(+v);return}
   if(a==="decktest"){if(TEST&&TEST.running)return;loadCustom();if(DECKS.custom)deckTest();return}
   if(a==="finishReveal"){OPP_HAND_REVEALED=false;render();return}
-  if(a==="opp"){setOpp(v);MORE_OPEN=true;render();return}
-  if(a==="moreopen"){MORE_OPEN=true;render();var mo=document.querySelector("details.moreopts");if(mo&&mo.scrollIntoView)mo.scrollIntoView({behavior:"smooth",block:"center"});return}
-  if(a==="botlv"&&BOTS[v]){BOT=v;try{localStorage.setItem("conanBot",v)}catch(x){}render();return}
   if(a==="start"){if(TEST&&TEST.running)return;loadCustom();if(!DECKS[nv]){render();return}if(!DECKS[OPP])OPP="random";var ks=starterKeys(),other=OPP==="random"?ks[rnd(ks.length)]:OPP;stopReplay();if(OPPKIND==="hot")startGame(nv,other,false,null,{hot:true});else startGame(nv,other,false);return}
-  if(a==="menu"){stopReplay();G=null;PREVZ={};render();return}
+  if(a==="menu"){stopReplay();G=null;PREVZ={};PREVS={};PREVT="";render();return}
   if(a==="rem"&&G){G.remView=(G.remView===nv?null:nv);render();return}
-  if(a==="remclose"&&G){G.remView=null;render();return}
-  if(a==="log"&&G){G.logView=!G.logView;render();return}
-  if(a==="logclose"&&G){G.logView=false;render();return}
-  if(a==="zoomp"&&G){var d=G.p[nv].def;G.zoom={n:"Partner: "+d.partner.n,set:d.set,img:d.partnerNo,txt:"Partner (LP "+d.partner.lp+"). While active it can deduce, use Assist (moves to the FILE area) and declare Case Solved."};render();return}
-  if(a==="zoomk"&&G){var d2=G.p[nv].def,kc=window.CONAN_CARDS&&CONAN_CARDS.cards.find(function(x){return x.card_num===d2.cardNo}),st=kc&&window.conanStoryHTML?conanStoryHTML(kc.title,LANG==="vi"):"";G.zoom={n:"Case: "+d2.caze.n,set:d2.set,img:d2.cardNo,txt:d2.caze.txt+st};render();return}
-  if(a==="zoom"&&G){var zc=G.p[0].hand.find(function(c){return c.uid===nv});G.zoom=zc||null;render();return}
-  if(a==="unzoom"&&G){G.zoom=null;render();return}
-  if(a==="info"&&G){G.info=(G.info===nv?null:nv);render();return}
+  if(a==="log"&&G){closeSheets();G.logView=true;render();return}
+  if(a==="zoomp"&&G){var d=G.p[nv].def;lensOff();G.zoom={mine:nv===0,n:"Partner: "+d.partner.n,set:d.set,img:d.partnerNo,txt:"Partner (LP "+d.partner.lp+"). While active it can deduce, use Assist (moves to the FILE area) and declare Case Solved."};render();return}
+  if(a==="zoomk"&&G){var d2=G.p[nv].def,kc=window.CONAN_CARDS&&CONAN_CARDS.cards.find(function(x){return x.card_num===d2.cardNo}),st=kc&&window.conanStoryHTML?conanStoryHTML(kc.title,LANG==="vi"):"";lensOff();G.zoom={n:"Case: "+d2.caze.n,set:d2.set,img:d2.cardNo,txt:d2.caze.txt+st};render();return}
+  if(a==="info"&&G){lensOff();G.info=nv;render();return}
   if(a==="ask"&&G&&G.ask){var q=G.ask;G.ask=null;var val2=q.opts[+v].v;render();q.r(val2);return}
   if(a==="mull"&&G&&G.mull){G.mull.sel[nv]=!G.mull.sel[nv];render();return}
   if(a==="mullok"&&G&&G.mull){var m=G.mull;m.r(Object.keys(m.sel).filter(function(k){return m.sel[k]}).map(Number));return}
