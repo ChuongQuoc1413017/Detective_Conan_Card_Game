@@ -423,12 +423,14 @@ Object.keys(DECKS).forEach(function(k){
   d.cards.forEach(function(c,i){c.set=S[0];c.img=S[1]+("00"+(S[2]?S[2][i]:i+2)).slice(-3)});
 });
 var BASES=["Card_List/{s}/","Card_List/","Card_list/{s}/","Card list/{s}/","Card_List/Card list/{s}/","Card_List/Card_List/{s}/"];
-var baseOK=-1;
+var baseOK=-1,SMALLPIC=/^(sl|th|pt|cs|bkf|sayimg|dkp|lp|rm|rvim|fxim)$/;
 function imgUrl(set,no,b){return BASES[b].replace("{s}",set)+no+".webp"}
 function cimg(set,no,cls,alt){
   if(set==="remote")return no?'<img class="cimg remote '+cls+'" loading="lazy" referrerpolicy="no-referrer" alt="'+String(alt||"").replace(/"/g,"")+'" src="'+no+'">':"";
   if(!no||baseOK===-2)return "";
   var b=baseOK>=0?baseOK:0;
+  /* phones get small pictures (tools/small-cards.py) except where one is shown large */
+  if(FX&&FX.lite&&baseOK===0&&SMALLPIC.test(cls))return '<img class="cimg '+cls+'" data-b="0" data-small="1" data-s="'+set+'" data-n="'+no+'" alt="'+(alt||"")+'" src="Card_List/small/'+set+'/'+no+'.webp">';
   return '<img class="cimg '+cls+'" data-b="'+b+'" data-s="'+set+'" data-n="'+no+'" alt="'+(alt||"")+'" src="'+imgUrl(set,no,b)+'">';
 }
 function probe(){
@@ -442,6 +444,7 @@ function probe(){
 root.addEventListener("error",function(e){
   var im=e.target;if(!im||im.tagName!=="IMG"||!im.classList.contains("cimg"))return;
   if(im.classList.contains("remote")){im.style.display="none";return}
+  if(im.dataset.small){delete im.dataset.small;im.src=imgUrl(im.dataset.s,im.dataset.n,0);return}
   var b=+im.dataset.b+1;
   if(baseOK>=0&&b-1!==baseOK){im.dataset.b=baseOK;im.src=imgUrl(im.dataset.s,im.dataset.n,baseOK);return}
   if(baseOK===-1&&b<BASES.length){im.dataset.b=b;im.src=imgUrl(im.dataset.s,im.dataset.n,b);return}
@@ -484,7 +487,14 @@ function score(c){return c.lp*2+c.ap/2000+(c.swift?1:0)+(c.assault?0.6:0)+(c.cut
 function cardVal(c){if(c.t==="e")return c.ev==="snipeEv"?4:2.5;return score(c)+c.lv*0.1}
 function val(c,o){return lpOf(c)*2+apOf(c,o)/2000}
 function best(list){return list.slice().sort(function(a,b){return cardVal(b)-cardVal(a)})[0]}
-function log(t){if(G.hot&&!G.sim&&G.turn>0)t=seatTag(G.seat)+t;if(G.cur===1&&G.recap)G.recap.push(t);G.log.unshift(t);if(G.log.length>40)G.log.pop();if(!G.sim)pushFrame(t);render()}
+function log(t){if(G.hot&&!G.sim&&G.turn>0)t=seatTag(G.seat)+t;if(G.cur===1&&G.recap)G.recap.push(t);G.log.unshift(t);if(G.log.length>40)G.log.pop();if(!G.sim){pushFrame(t);renderSoon()}}
+/* several log lines often come at once: draw the table once for all of them, on the next frame. A direct render() draws at once. */
+var SOON=0;
+function renderSoon(){
+  if(SOON)return;
+  SOON=setTimeout(function(){render()},40);
+  if(typeof requestAnimationFrame==="function"&&!document.hidden)requestAnimationFrame(function(){if(SOON)render()});
+}
 function tip(t){G.tip=t;render()}
 function mkChar(b){var c=Object.assign({},b);c.base=b;c.state="active";c.fresh=true;c.mod=0;c.lpm=0;c.usedTurn=false;c.tmpAssault=false;return c}
 function trName(c){if(c.custom)return c.trTxt||"";var T={police:"Police",thief:"Phantom thief",magistrate:"Magistrate",suzuki:"Suzuki family",det:"Detective",mouri:"Mouri Detective Agency",boys:"Detective Boys",hs:"High schooler",karate:"Karate",inv:"Inventor",sci:"Scientist",org:"Black Organization",fbi:"FBI",akai:"Akai family",cia:"CIA",shogi:"Shogi player",mpd:"Metropolitan Police",koan:"Public Security"};return (c.tr||[]).map(function(x){return V(T[x])}).join(", ")}
@@ -4205,13 +4215,18 @@ async function rlImagine(pi,real,run){
    sequential halving: everyone gets the same number, the weaker half drops out, and the rest share the next round.
    Every option meets the same imagined shuffles. */
 async function rlSearch(pi,options,s,f){
-  var L=rlOf(pi),z=ConanBrain.scores(rlNet(pi),s,f),real=G,keep=Math.random,seed=lookSeed(),order=options.map(function(_,i){return i}).sort(function(a,b){return z[b]-z[a]}).slice(0,L.top),first=order[0],sum={},bad={},seen={},done=0;
+  var L=rlOf(pi),z=ConanBrain.scores(rlNet(pi),s,f),real=G,keep=Math.random,seed=lookSeed(),order=options.map(function(_,i){return i}).sort(function(a,b){return z[b]-z[a]}).slice(0,L.top),first=order[0],sum={},bad={},seen={},done=0,breath=Date.now(),left=false;
   function worth(i){return bad[i]?-99:sum[i]/done+(L.trust||RL_TRUST)*(z[i]-z[first])}
   order.forEach(function(i){sum[i]=0});
   try{
     for(var rounds=Math.max(1,Math.ceil(Math.log2(order.length))),k=0;k<rounds;k++){
       for(var n=Math.max(1,Math.round(L.look/rounds/order.length));n>0;n--,done++){
         for(var q=0;q<order.length;q++){
+          /* in a real match, let the page breathe now and then: on a phone this thinking can take seconds */
+          if(!real.sim&&Date.now()-breath>40){
+            Math.random=keep;await new Promise(function(r){setTimeout(r,0)});breath=Date.now();
+            if(G!==real){left=true;return {i:order[0],p:[1]}} /* the match was left meanwhile */
+          }
           var i=order[q];Math.random=seeded(seed+done*7919);
           var v=await rlImagine(pi,real,options[i].run);
           if(v===null){bad[i]=1;v=-1}
@@ -4222,7 +4237,7 @@ async function rlSearch(pi,options,s,f){
       order.sort(function(a,b){return worth(b)-worth(a)});
       if(k<rounds-1)order=order.slice(0,Math.ceil(order.length/2));
     }
-  }finally{Math.random=keep;G=real}
+  }finally{Math.random=keep;if(!left)G=real}
   if(RL_WATCH)RL_WATCH(pi,s,f,z,seen);
   return {i:order[0],p:ConanBrain.probs(order.map(worth),0.1)};
 }
@@ -4790,7 +4805,7 @@ function afterRender(before){
     var st=caseReady(p)?2:p.phase==="solution"?1:0,was=p._caseShown;p._caseShown=st;
     if(was===undefined||st<=was||G.over||!FX.caseMoment)return;
     var d=p.def,m=p.i===0?".mat-me":".mat-op",col=CALLCOL[d.color]||CALLCOL.blue;
-    FX.caseMoment({side:p.i===0?"me":"op",ready:st===2,img:cimg(d.set,d.cardNo,"fxim",""),color:col[0],spot:function(){return root.querySelector(m+" .c-case .imgbtn")},area:zoneRect({p:p.i,z:"scene"}),
+    FX.caseMoment({side:p.i===0?"me":"op",ready:st===2,img:cimg(d.set,d.cardNo,"fxbig",""),color:col[0],spot:function(){return root.querySelector(m+" .c-case .imgbtn")},area:zoneRect({p:p.i,z:"scene"}),
       title:st===2?TT("All evidence gathered!","Đã đủ chứng cứ!"):TT("Solution phase!","Giai đoạn phá án!"),
       sub:st===2?(d.caze.alt?TT("Evidence Destruction is possible","Có thể Xóa chứng cứ"):TT("The case can be solved","Có thể phá án")):TT("Evidence: ","Chứng cứ: ")+p.ev.length+" / "+p.lv});
   });
@@ -5212,7 +5227,7 @@ function puzzleMenu(){
     PUZZLES.map(function(z,i){return '<button class="btn '+(done[i]?'':'ghost')+'" data-a="puzzle" data-v="'+i+'">'+(done[i]?'✅ ':'')+(i+1)+'. '+(LANG==="vi"?z.name[1]:z.name[0])+'</button>'}).join("")+'</div></div>';
 }
 function findChar(uid){var r=null;G.p.forEach(function(o){o.scene.forEach(function(c){if(c.uid===uid)r=c})});return r}
-function render(){if(G&&G.sim)return;
+function render(){if(SOON){clearTimeout(SOON);SOON=0}if(G&&G.sim)return;
   /* the game redraws often (for example a new line from the opponent); keep typing in a prompt's search field */
   var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch"));
   render0();xlate(root);

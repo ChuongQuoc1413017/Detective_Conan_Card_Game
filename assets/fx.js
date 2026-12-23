@@ -12,6 +12,10 @@ try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");
   /* before version 2 the defaults were off and got saved along with any other change, so an old "off" that was only the default is dropped */
   if(saved&&!saved.v){delete saved.sound;if(reduce)delete saved.anim}
   if(saved)Object.keys(S).forEach(function(k){if(saved[k]!==undefined)S[k]=saved[k]})}catch(e){}
+/* phones, small tablets and devices with little memory: the same effects, drawn with much less (html.lite in arena.css).
+   A phone's browser reloads the page when it runs out of graphics memory, which looks like a crash. */
+var LITE=false;try{LITE=(matchMedia("(pointer: coarse)").matches&&Math.min(screen.width,screen.height)<=834)||(navigator.deviceMemory||8)<=3}catch(e){}
+if(LITE&&document.documentElement&&document.documentElement.classList)document.documentElement.classList.add("lite");
 function save(){try{localStorage.setItem(KEY,JSON.stringify(Object.assign({v:2},S)))}catch(e){}}
 function on(){return S.anim&&!!document.body&&typeof document.body.animate==="function"}
 function dur(ms){return Math.round(ms*(S.speed||1))}
@@ -83,10 +87,12 @@ function ring(r,kind){
 }
 /* ---------- the arena table ---------- */
 function put(cls,css){var e=document.createElement("div");e.className=cls;if(css)e.style.cssText=css;layer().appendChild(e);return e}
+/* too much is on screen already: leave the small decorations out */
+function crowded(){return layer().childElementCount>(LITE?26:90)}
 /* sparks flying out of a spot; kind "ko" adds torn pieces of card */
 function burst(r,kind){
-  if(!on()||!r)return;
-  var c=center(r),n=kind==="ko"?18:12;
+  if(!on()||!r||crowded())return;
+  var c=center(r),n=(kind==="ko"?18:12)/(LITE?2:1);
   for(var i=0;i<n;i++){
     var piece=kind==="ko"&&i%2,s=piece?8+Math.random()*12:4+Math.random()*6,a=Math.PI*2*i/n+Math.random()*.5,d=(kind==="ko"?90:55)*(.5+Math.random()*.8);
     var e=put("fx-spark"+(piece?" piece":""),"left:"+(c.x-s/2)+"px;top:"+(c.y-s/2)+"px;width:"+s+"px;height:"+(piece?s*1.4:s)+"px");
@@ -117,7 +123,7 @@ function strike(a,b){
 /* lights of evidence travelling to the evidence area */
 function orbs(from,to,n){
   if(!on()||!from||!to)return;var p=center(from),q=center(to);
-  for(var i=0;i<Math.min(n,5);i++)(function(i){
+  for(var i=0;i<Math.min(n,LITE?3:5);i++)(function(i){
     var e=put("fx-orb","left:"+(p.x-9)+"px;top:"+(p.y-9)+"px"),dx=q.x-p.x,dy=q.y-p.y,k=(i%2?1:-1)*40;
     e.animate([{transform:"scale(.2)",opacity:0},{transform:"translate("+(dx*.45+k)+"px,"+(dy*.45-30)+"px) scale(1.25)",opacity:1,offset:.5},{transform:"translate("+dx+"px,"+dy+"px) scale(.5)",opacity:.9}],{duration:dur(700),delay:dur(110*i),easing:"ease-in-out",fill:"backwards"}).onfinish=function(){e.remove()};
   })(i);
@@ -170,7 +176,7 @@ function celebrate(o){
   if(!on())return;
   var box=document.createElement("div");box.className="fx-end "+(o.win?"fx-win":"fx-lose");
   var bits="";
-  if(o.win)for(var i=0;i<46;i++){var x=Math.random()*100,d=Math.random()*0.8,r=Math.random()*360,c=["#c4392f","#f2c200","#1f5fbf","#1f8a3b","#fff"][i%5];bits+='<i style="left:'+x+'%;background:'+c+';animation-delay:'+d+'s;transform:rotate('+r+'deg)"></i>'}
+  if(o.win)for(var i=0;i<(LITE?20:46);i++){var x=Math.random()*100,d=Math.random()*0.8,r=Math.random()*360,c=["#c4392f","#f2c200","#1f5fbf","#1f8a3b","#fff"][i%5];bits+='<i style="left:'+x+'%;background:'+c+';animation-delay:'+d+'s;transform:rotate('+r+'deg)"></i>'}
   box.innerHTML='<div class="fx-confetti">'+bits+'</div><div class="fx-stamp"><span class="fx-lens">🔍</span><b>'+o.title+'</b><small>'+(o.sub||"")+'</small></div>';
   layer().appendChild(box);
   box.style.setProperty("--d",(S.speed||1));
@@ -336,7 +342,7 @@ function holo(get,side){
     var r=rectOf(get());if(!r)return;
     var e=put("fx-holo","left:"+r.x+"px;top:"+r.y+"px;width:"+r.w+"px;height:"+r.h+"px");
     e.animate([{backgroundPosition:"200% 0,0 0",opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.75},{backgroundPosition:"-100% 0,90px 60px",opacity:0}],{duration:dur(1500),easing:"ease-in-out",fill:"both"}).onfinish=function(){e.remove()};
-    for(var i=0;i<9;i++)(function(i){var s=put("fx-star","left:"+(r.x+Math.random()*r.w)+"px;top:"+(r.y+Math.random()*r.h)+"px");s.textContent="✦";s.animate([{transform:"scale(0) rotate(0)",opacity:0},{transform:"scale(1.3) rotate(60deg)",opacity:1,offset:.4},{transform:"scale(0) rotate(140deg)",opacity:0}],{duration:dur(700),delay:dur(i*110),fill:"both"}).onfinish=function(){s.remove()}})(i);
+    for(var i=0;i<(LITE?4:9);i++)(function(i){var s=put("fx-star","left:"+(r.x+Math.random()*r.w)+"px;top:"+(r.y+Math.random()*r.h)+"px");s.textContent="✦";s.animate([{transform:"scale(0) rotate(0)",opacity:0},{transform:"scale(1.3) rotate(60deg)",opacity:1,offset:.4},{transform:"scale(0) rotate(140deg)",opacity:0}],{duration:dur(700),delay:dur(i*110),fill:"both"}).onfinish=function(){s.remove()}})(i);
     sound("shine");
   },layer().querySelector(".fx-call."+side)?dur(1250):dur(380))},30);
 }
@@ -473,7 +479,7 @@ function toast(html){
 
 /* ---------- sounds, made on the fly (no sound files) ---------- */
 var AC=null;
-function ctx(){if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==="suspended")AC.resume();return AC}
+function ctx(){if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state!=="running"&&!document.hidden)try{AC.resume().catch(function(){})}catch(e){}return AC}
 function tone(f,t,len,type,vol,slide){
   var a=ctx();if(!a)return;var o=a.createOscillator(),g=a.createGain(),s=a.currentTime+t;
   o.type=type||"sine";o.frequency.setValueAtTime(f,s);if(slide)o.frequency.exponentialRampToValueAtTime(slide,s+len);
@@ -530,5 +536,5 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,versus:versus,deal:deal,ability:ability,cutin:cutin,walk:walk,holo:holo,rift:rift,accuse:accuse,fly:fly,deckDone:deckDone,manga:manga,toast:toast,sound:sound,shine:shine};
+window.ConanFX={settings:S,lite:LITE,audio:ctx,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,versus:versus,deal:deal,ability:ability,cutin:cutin,walk:walk,holo:holo,rift:rift,accuse:accuse,fly:fly,deckDone:deckDone,manga:manga,toast:toast,sound:sound,shine:shine};
 })();

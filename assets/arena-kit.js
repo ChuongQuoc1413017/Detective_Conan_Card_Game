@@ -9,7 +9,8 @@ function L(en,vi){return html.lang==="vi"?vi:en}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 /* each starter deck's partner card */
 var PARTNER={conan:"CT-D01/D01001",heiji:"CT-D02/D02001",kid:"CT-D03/D03001",akai:"CT-D04/D04001",amuro:"CT-D05/D05001",org:"CT-D07/D07001"};
-function pic(im){return im?'<img src="Card_List/'+im+'.webp" alt="" draggable="false" onerror="this.remove()">':""}
+/* phones get the small pictures (tools/small-cards.py), or the full one if a small one is missing */
+function pic(im){return im?'<img src="Card_List/'+(FX.lite?"small/":"")+im+'.webp" alt="" draggable="false" onerror="'+(FX.lite?"this.onerror=function(){this.remove()};this.src=this.src.replace('/small/','/')":"this.remove()")+'">':""}
 function phone(){return window.matchMedia("(max-width:640px),(max-width:820px) and (orientation:portrait)").matches}
 
 /* ---------- the full-screen table and the windows over it ---------- */

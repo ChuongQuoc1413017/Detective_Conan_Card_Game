@@ -294,7 +294,7 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 /* Multiverse: a tear in time */
 .fx-rift{position:fixed;inset:0;z-index:3;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center}
 .fx-tear{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,#9ee7ff 9%,#5a7bff 22%,#5b2bbd 40%,#170a3c 68%)}
-.fx-tear i{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax;background:repeating-conic-gradient(rgba(255,255,255,.28) 0 3deg,transparent 3deg 14deg),radial-gradient(circle,transparent 8%,rgba(255,255,255,.18) 9%,transparent 10%,transparent 18%,rgba(255,255,255,.16) 19%,transparent 20%);animation:fxrift 5s linear infinite}
+.fx-tear i{position:absolute;left:50%;top:50%;width:112vmax;height:112vmax;margin:-56vmax;background:repeating-conic-gradient(rgba(255,255,255,.28) 0 3deg,transparent 3deg 14deg),radial-gradient(circle,transparent 8%,rgba(255,255,255,.18) 9%,transparent 10%,transparent 18%,rgba(255,255,255,.16) 19%,transparent 20%);animation:fxrift 5s linear infinite}
 @keyframes fxrift{to{transform:rotate(-360deg)}}
 .fx-rift b{position:relative;color:#fff;font:900 italic clamp(2.1rem,7vw,5rem)/1 var(--font-display);-webkit-text-stroke:12px #170a3c;paint-order:stroke fill;filter:drop-shadow(0 0 16px #7fd8ff)}
 .fx-rift small{position:relative;color:#e6f4ff;font:800 clamp(.95rem,2vw,1.3rem) var(--font-body);text-shadow:0 0 8px #000,0 1px 4px #000}
@@ -349,10 +349,10 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fxon .zzz i{animation:arzzz 3s linear var(--t) infinite}.fxon .zzz i+i{animation-delay:calc(var(--t) - 1s)}.fxon .zzz i+i+i{animation-delay:calc(var(--t) - 2s)}
 @keyframes arzzz{0%{opacity:0;transform:translate(0,10px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translate(12px,-24px) scale(1.35)}}
 .fx-manga{--h:clamp(190px,44dvh,430px);position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:auto;cursor:pointer;background:rgba(4,6,14,.62)}
-.fx-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 1.2deg,transparent 1.2deg 5deg,rgba(0,0,0,.3) 5deg 6.4deg,transparent 6.4deg 11deg);-webkit-mask:radial-gradient(circle,transparent 18%,#000 45%);mask:radial-gradient(circle,transparent 18%,#000 45%);animation:fxrays .5s steps(3) infinite}
+.fx-rays{position:absolute;inset:-14%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 1.2deg,transparent 1.2deg 5deg,rgba(0,0,0,.3) 5deg 6.4deg,transparent 6.4deg 11deg);-webkit-mask:radial-gradient(circle,transparent 18%,#000 45%);mask:radial-gradient(circle,transparent 18%,#000 45%);animation:fxrays .5s steps(3) infinite}
 @keyframes fxrays{to{transform:rotate(11deg)}}
 .fx-slash{position:absolute;left:-12vw;width:124vw;top:calc(47dvh - var(--h)/2);height:var(--h);overflow:hidden;background:linear-gradient(90deg,var(--c2),var(--c) 35% 60%,var(--c2));border:solid #07070c;border-width:7px 0;box-shadow:0 -5px 0 #fff,0 5px 0 #fff,0 24px 60px rgba(0,0,0,.6);transform:rotate(9deg)}
-.fx-manga .fx-face{inset:9% 0 -9%;overflow:visible}
+.fx-manga .fx-face{inset:0;overflow:hidden}.fx-manga .fx-face img{margin-top:calc(var(--h)*.09)}
 .fx-manga .fx-face img{--z:calc(var(--zm)*1.4);-webkit-mask:radial-gradient(ellipse 34% 25% at calc(var(--ex)*100%) calc(var(--ey)*100%),#000 70%,transparent);mask:radial-gradient(ellipse 34% 25% at calc(var(--ex)*100%) calc(var(--ey)*100%),#000 72%,transparent)}
 .fx-white{position:absolute;inset:0;background:#fff;opacity:0}
 .fx-jp{position:absolute;right:max(3vw,14px);top:4dvh;writing-mode:vertical-rl;color:#fff;font:900 clamp(1.5rem,5.4dvh,3.2rem)/1.1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;-webkit-text-stroke:7px #07070c;paint-order:stroke fill}
@@ -521,3 +521,21 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   #practice .c-act{margin:0}
   #practice .saybub{right:8px;left:auto}
 }
+
+/* ---------- phones (html.lite, set in fx.js) ----------
+   Every moving, masked or blurred element is a picture the phone keeps in graphics memory, at three times the size in pixels.
+   So here nothing is larger than the screen, there are no masks or blend modes, and nothing repaints all the time. */
+.lite .fx-rays,.lite .fx-streaks,.lite .fx-tear i{inset:0;width:auto;height:auto;margin:0;animation:none}
+.lite .fx-rays,.lite .fx-face,.lite .fx-manga .fx-face img,.lite .fx-half .fx-face,.lite .fx-call .fx-face{-webkit-mask:none;mask:none}
+.lite .fx-caserays{width:calc(var(--h)*2);height:calc(var(--h)*2);margin:calc(var(--h)*-1);-webkit-mask:none;mask:none;opacity:.8}
+.lite .fx-swirl{-webkit-mask:none;mask:none;background:none;border:5px solid #a9dcff;border-top-color:transparent}
+.lite .fx-holo{mix-blend-mode:normal;opacity:.7}
+.lite .fx-solved,.lite .fx-vsmark,.lite .fx-mood,.lite .fx-case b,.lite .fx-rift b,.lite .fx-deckdone b{filter:none}
+.lite .fx-call.lost .fx-face img,.lite .fx-rem.foe .fx-face img{filter:none;opacity:.55}
+.lite .fxon .slot.ready .art,.lite .fxon .pc.ok .pcin,.lite .fxon .c-partner .pos-active img.pt{animation:none}
+.lite .fxon .slot.ready .art,.lite .fxon .pc.ok .pcin{box-shadow:0 0 0 2px #a5e0ff,0 0 12px 3px rgba(88,196,255,.7)}
+.lite .arena.fxon .c-case .imgbtn,.lite .arena.fxon .c-case .imgbtn::after{animation:none}
+.lite .arena.fxon .c-case .imgbtn::after{opacity:0}
+.lite .fx-spark,.lite .fx-orb{box-shadow:none}
+.lite #practice .pile,.lite #practice .bk{box-shadow:0 0 0 1px #f3ead9}
+.lite #practice .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}

@@ -48,6 +48,9 @@ var DANGER=[
   [39,[63,66,69],[[0,6,70],[6,2,69]]],[39,[63,67,70],[[0,8,75]]],[37,[61,64,67],[[0,4,73],[4,4,70]]],[37,[61,64,70],[[0,2,76],[2,2,73],[4,4,67]]]];
 var CREEP=[0,0,1,0,0,0,6,5];
 
+/* phones get fewer voices: every other trembling note, no extra string or hiss */
+var LITE=!!(window.ConanFX&&ConanFX.lite),shiver=0;
+
 /* ---------- instruments ---------- */
 function hz(m){return 440*Math.pow(2,(m-69)/12)}
 function env(c,out,t,a,peak,d,end){var g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0.0001,t+a,d);g.connect(out);return g}
@@ -65,7 +68,7 @@ var I={
   strings:function(c,o,t,m,len,soft,vol){
     var g=c.createGain(),l=low(c,soft?900:2300,g),e=t+len+0.25,v=vol||(soft?0.025:0.11);g.connect(o);
     g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+Math.min(0.09,len/2));g.gain.setValueAtTime(v,t+len*0.9);g.gain.linearRampToValueAtTime(0.0001,e);
-    [-9,8].forEach(function(d){osc(c,"sawtooth",hz(m),t,e,l,d)});osc(c,"sawtooth",hz(m-12),t,e,l,3);
+    [-9,8].forEach(function(d){osc(c,"sawtooth",hz(m),t,e,l,d)});if(!LITE)osc(c,"sawtooth",hz(m-12),t,e,l,3);
   },
   chord:function(c,o,t,notes){var l=low(c,1300,o);notes.forEach(function(m){osc(c,"triangle",hz(m),t,t+0.5,env(c,l,t,0.006,0.055,0.09))})},
   drum:function(c,o,t,vol){var g=env(c,o,t,0.004,vol||0.34,0.07),x=osc(c,"sine",110,t,t+0.4,g);x.frequency.exponentialRampToValueAtTime(46,t+0.12)},
@@ -78,8 +81,9 @@ var I={
   taiko:function(c,o,t,v){var g=env(c,o,t,0.004,v,0.15),x=osc(c,"sine",92,t,t+0.9,g);x.frequency.exponentialRampToValueAtTime(38,t+0.18);I.noise(c,o,t,v*0.22,0.03,"lowpass",420)},
   crash:function(c,o,t,v){I.noise(c,o,t,v,0.16,"highpass",4200)},
   bell:function(c,o,t,m){[[1,0.16,0.9],[2.02,0.07,0.6],[2.76,0.06,0.4],[5.4,0.025,0.15]].forEach(function(p){osc(c,"sine",hz(m)*p[0],t,t+3.4,env(c,o,t,0.004,p[1],p[2]))})},
-  tremolo:function(c,o,t,m){osc(c,"sawtooth",hz(m),t,t+0.16,env(c,low(c,950,o),t,0.01,0.045,0.03))},
+  tremolo:function(c,o,t,m){if(LITE&&shiver++%2)return;osc(c,"sawtooth",hz(m),t,t+0.16,env(c,low(c,950,o),t,0.01,0.045,0.03))},
   noise:function(c,o,t,peak,d,type,f){
+    if(LITE&&peak<0.04)return;
     if(!c._noise){var n=c.sampleRate,b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(var i=0;i<n;i++)x[i]=Math.random()*2-1;c._noise=b}
     var s=c.createBufferSource(),q=c.createBiquadFilter();s.buffer=c._noise;q.type=type;q.frequency.value=f;q.Q.value=type==="bandpass"?2.5:0.7;s.connect(q);q.connect(env(c,o,t,0.002,peak,d));s.loop=true;s.start(t,Math.random()*0.9);s.stop(t+Math.max(0.3,d*7));
   }
@@ -156,17 +160,20 @@ function cut(to){
   nextT=t+(to==="calm"?0.5:0.85);tick();
 }
 /* browsers allow sound only after a click or key press; until then the music waits */
-function wake(){if(playing&&AC&&AC.state==="suspended"&&!document.hidden)AC.resume().then(tick,function(){})}
+/* also after a phone call or a locked screen, when the phone has interrupted the sound */
+function wake(){if(playing&&AC&&AC.state!=="running"&&!document.hidden)AC.resume().then(tick,function(){})}
+function shared(){try{return window.ConanFX&&ConanFX.audio?ConanFX.audio():null}catch(e){return null}}
 function start(){
   var C=window.AudioContext||window.webkitAudioContext;if(playing||!C)return;
-  playing=true;n=0;nextT=0;AC=new C();bus=output(AC,0.0001);bus.gain.linearRampToValueAtTime(VOLUME,AC.currentTime+0.8);
+  playing=true;n=0;nextT=0;AC=shared()||new C();bus=output(AC,0.0001);bus.gain.linearRampToValueAtTime(VOLUME,AC.currentTime+0.8);
   timer=setInterval(tick,250);wake();tick();
 }
 function stop(){
   if(!playing)return;playing=false;clearInterval(timer);
-  var c=AC,g=bus.gain;AC=bus=null;
+  var c=AC,b=bus,g=bus.gain;AC=bus=null;
   try{g.cancelScheduledValues(c.currentTime);g.setTargetAtTime(0.0001,c.currentTime,0.12)}catch(e){}
-  setTimeout(function(){try{c.close()}catch(e){}},600);
+  /* the sound engine is shared with the effects (phones allow only a few), so it stays open */
+  setTimeout(function(){try{b.disconnect();if(c!==shared())c.close()}catch(e){}},700);
 }
 ["pointerdown","keydown"].forEach(function(k){document.addEventListener(k,wake,true)});
 /* silent while the tab is in the background */

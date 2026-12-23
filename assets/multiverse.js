@@ -897,7 +897,7 @@ function mapPic(c, deckKey) {
   if (p === undefined) {
     var f = DECKS[deckKey].cards.find(function (q) { return q.k === c.k; });
     p = PICS[id] = f && f.im && typeof Image === "function" ? new Image() : null;
-    if (p) { p.onload = function () { dirty = true; }; p.src = "Card_List/" + f.im + ".webp"; }
+    if (p) { p.onload = function () { dirty = true; }; p.src = "Card_List/" + (FX.lite ? "small/" : "") + f.im + ".webp"; }
   }
   return p && p.complete && p.naturalWidth ? p : null;
 }
