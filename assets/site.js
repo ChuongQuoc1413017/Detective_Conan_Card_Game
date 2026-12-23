@@ -533,5 +533,5 @@ applyStatic();if(LANG==="vi")window.__redraw();
 })();
 /* offline support: only when served over http(s); opening the files directly still works without it */
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+  window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(function(){})});
 }

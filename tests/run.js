@@ -1,9 +1,13 @@
 /* Runs every test. node tests/run.js         (about 3 minutes; most of it is the look-ahead bot)
-                     node tests/run.js --full  (more games, several minutes) */
+                     node tests/run.js --full  (more games, several minutes)
+                     node tests/run.js levels.js games.js        (only these)
+                     node tests/run.js --skip=levels.js,games.js (all but these) */
 "use strict";
 const { spawnSync } = require("child_process"), path = require("path");
 const full = process.argv.includes("--full");
-const TESTS = [
+const only = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const skip = (process.argv.find(a => a.startsWith("--skip=")) || "=").split("=")[1].split(",").filter(Boolean);
+const ALL = [
   ["Ability coverage", "coverage.js", []],
   ["Card ability checks", "cards.js", []],
   ["Card effects against their printed text", "effects.js", []],
@@ -19,6 +23,11 @@ const TESTS = [
   ["Cluedo Edition", "cluedo.js", [full ? "1000" : "200"]]
 ];
 
+/* a misspelt name must not look like a passed test */
+const unknown = only.concat(skip).filter(n => !ALL.some(t => t[1] === n));
+if (unknown.length) { console.log("No such test: " + unknown.join(", ")); process.exit(1); }
+const TESTS = ALL.filter(t => (!only.length || only.includes(t[1])) && !skip.includes(t[1]));
+
 let failed = [];
 for (const [name, file, args] of TESTS) {
   console.log(`\n=== ${name}`);
@@ -27,5 +36,5 @@ for (const [name, file, args] of TESTS) {
   console.log(`(${((Date.now() - t) / 1000).toFixed(1)}s)`);
   if (r.status !== 0) failed.push(name);
 }
-console.log(failed.length ? `\nFAILED: ${failed.join(", ")}` : "\nAll tests passed.");
+console.log(failed.length ? `\nFAILED: ${failed.join(", ")}` : `\nAll tests passed (${TESTS.length} of ${ALL.length} groups).`);
 process.exit(failed.length ? 1 : 0);
