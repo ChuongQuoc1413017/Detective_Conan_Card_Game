@@ -585,7 +585,7 @@ async function removeChar(o,c,why){
   if(why!=="switch"&&!G.payingCost&&await keepOnScene(o,c,why==="lost the Contact"?"contact":"fx"))return false;
   if(!leaveScene(o,c))return false;
   o.rem.push(c.base);
-  if(talkOK()&&rnd(3))say(o.i===0?"ko":"hurt");
+  if(talkOK()&&rnd(3)&&!(G.koBy&&fxOn()&&FX.on()))say(o.i===0?"ko":"hurt");
   log(c.n+" is removed from "+(o.i?"the opponent's":"your")+" Scene"+(why?" ("+why+")":"")+".");
   settleMR();
   await onLeave(o,c,why);
@@ -3479,7 +3479,9 @@ async function contactRun(){
   var fa=apOf(atk,p)+s.ba,fd=apOf(def,o)+s.bd;
   await strikeFx(atk,def.uid,dpi);
   if(fxOn())await clashFx(atk,def,p,o,s,fa,fd);
-  if(fa>=fd&&(has(def,"noContactKO")||(def.koShield&&def.koShield===s.no)))log(def.n+TT(" is not removed by this Contact."," không bị loại bỏ bởi lần Tiếp xúc này."));
+  var safe=has(def,"noContactKO")||(def.koShield&&def.koShield===s.no);
+  contactCalls(p,o,atk,def,fa>=fd&&!safe);
+  if(fa>=fd&&safe)log(def.n+TT(" is not removed by this Contact."," không bị loại bỏ bởi lần Tiếp xúc này."));
   else if(fa>=fd){
     log("Result: attacker AP "+fa+" vs "+fd+". "+def.n+" is removed.");
     G.koBy={c:atk,o:p};atk.koTurn=G.turn;
@@ -3488,6 +3490,7 @@ async function contactRun(){
     if(atk.heizodraw){draw(p,1);log(nm(pi)+" draw"+(pi?"s":"")+" 1 card (Heizo).")}
   }else log("Result: attacker AP "+fa+" vs "+fd+". Nothing happens.");
   atk.battle=0;def.battle=0;
+  if(fxOn()&&FX.on()&&FX.partnerCall)await FX.wait(FX.dur(1500));
 }
 async function chooseGuard(dpi,atk,tgt,guards,pi){
   var p=G.p[pi],o=G.p[dpi];
@@ -4497,30 +4500,37 @@ function sayHTML(){
   return '<div class="saybub say-'+G.say.ev+'" style="animation-delay:-'+age+'ms">'+(pic?'<span class="saypic">'+pic+'</span>':'')+'<div><b>'+d.partner.n+'</b><span>“'+TT(G.say.t[0],G.say.t[1])+'”</span></div></div>';
 }
 
-/* what a Partner calls out when one of their cards is played, and when they solve the case ({n} = the card's name).
+/* what a Partner calls out when one of their cards is played, when their character wins or loses a Contact, and when they solve the case ({n} = the card's name).
    Conan's famous line is quoted; everything else is original. jp: big Japanese lettering. x, y: where the eyes are on the
    Partner card, zoom: how close the picture gets (see paint in assets/fx.js) */
 var CALL={
  conan:{x:.5,y:.37,zoom:2.5,re:/Conan|Shinichi/i,jp:"真実はいつもひとつ！",
   play:[["{n}, I need your help!","{n}, giúp mình với!"],["Follow that clue, {n}!","Theo manh mối đó, {n}!"]],event:[["That's it! {n}!","Ra là vậy! {n}!"]],
+  won:[["Just as I deduced!","Đúng như mình suy luận!"],["Got you!","Bắt được rồi nhé!"]],lost:[["Damn… I missed something!","Chết tiệt… mình bỏ sót gì đó!"],["No way… think again!","Không thể nào… nghĩ lại xem!"]],
   solve:[["There is only one truth!","Sự thật luôn chỉ có một!"]]},
  org:{x:.44,y:.362,zoom:2.7,re:/Sherry|Haibara|Shiho|Gin\b|Vodka|Vermouth/i,jp:"事件解決",
   play:[["Your move, {n}.","Tới lượt rồi, {n}."],["{n}. Leave no trace.","{n}. Đừng để lại dấu vết."]],event:[["Just as calculated: {n}.","Đúng như tính toán: {n}."]],
+  won:[["As expected.","Đúng như dự đoán."],["You were never a match.","Chưa bao giờ là đối thủ cả."]],lost:[["A miscalculation…","Tính sai rồi…"],["Tch. Fall back.","Chậc. Rút lui."]],
   solve:[["The formula is complete. This case is over.","Công thức đã hoàn tất. Vụ án kết thúc."]],alt:[["No evidence left. It never happened.","Không còn chứng cứ. Chuyện chưa từng xảy ra."]]},
  heiji:{x:.5,y:.285,zoom:2.9,re:/Heiji|Kazuha/i,jp:"事件解決や！",
   play:[["You're up, {n}!","Lên đi, {n}!"],["Let's go, {n}!","Đi nào, {n}!"]],event:[["Got it! {n}!","Hiểu rồi! {n}!"]],
+  won:[["How's that, huh?!","Thấy sao hả?!"],["Bull's-eye!","Trúng phóc!"]],lost:[["Argh, not like this!","Á, không thể thế này!"],["Lucky shot… next time!","Ăn may thôi… lần sau nhé!"]],
   solve:[["I've cracked it! The West's great detective wins!","Phá được rồi! Thám tử miền Tây thắng!"]]},
  kid:{x:.55,y:.345,zoom:2.7,re:/Kid|Kaito/i,jp:"イッツ・ショータイム！",
   play:[["Presenting… {n}!","Xin giới thiệu… {n}!"],["Your cue, {n}!","Đến lượt diễn rồi, {n}!"]],event:[["Now for a trick: {n}!","Và đây là ảo thuật: {n}!"]],
+  won:[["And the crowd goes wild!","Khán giả vỡ òa!"],["Too easy. Did you blink?","Dễ quá. Bạn vừa chớp mắt à?"]],lost:[["Oh my, my trick was exposed.","Ôi chà, trò ảo thuật bị lộ rồi."],["Even magicians slip.","Ảo thuật gia cũng có lúc trượt tay."]],
   solve:[["The mystery vanishes, and so do I!","Bí ẩn tan biến, và tôi cũng vậy!"]]},
  akai:{x:.37,y:.275,zoom:2.9,re:/Akai|Okiya/i,jp:"チェックメイト",
   play:[["Take position, {n}.","Vào vị trí, {n}."],["Cover me, {n}.","Yểm trợ tôi, {n}."]],event:[["Target in sight. {n}.","Đã thấy mục tiêu. {n}."]],
+  won:[["Target down.","Đã hạ mục tiêu."],["Right on the mark.","Trúng đích."]],lost:[["Missed… Adjusting aim.","Trượt rồi… Chỉnh lại tầm ngắm."],["Not bad. I felt that.","Khá đấy. Đau thật."]],
   solve:[["One shot, one answer. Case closed.","Một phát súng, một đáp án. Khép lại vụ án."]]},
  amuro:{x:.55,y:.32,zoom:2.7,re:/Amuro|Furuya|Bourbon/i,jp:"事件解決",
   play:[["Right on time, {n}.","Đúng lúc lắm, {n}."],["I'm counting on you, {n}!","Trông cậy cả vào {n}!"]],event:[["All part of the plan: {n}.","Đều nằm trong kế hoạch: {n}."]],
+  won:[["Exactly as planned.","Đúng như kế hoạch."],["That's how it's done.","Phải làm như thế chứ."]],lost:[["That wasn't in the plan…","Chuyện này không có trong kế hoạch…"],["You're better than I thought.","Bạn giỏi hơn tôi nghĩ."]],
   solve:[["Every piece fits. The case is solved.","Mọi mảnh ghép đã khớp. Vụ án đã được phá."]]},
  any:{x:.5,y:.33,zoom:2.2,re:null,jp:"事件解決",
   play:[["Go, {n}!","Lên nào, {n}!"],["I'm counting on you, {n}!","Trông cậy vào {n}!"]],event:[["Now! {n}!","Ngay lúc này! {n}!"]],
+  won:[["We did it!","Được rồi!"],["Great work!","Làm tốt lắm!"]],lost:[["Oh no…","Ôi không…"],["We'll get them next time!","Lần sau sẽ thắng!"]],
   solve:[["I've solved the case!","Tôi đã phá được vụ án!"]],alt:[["All the evidence is gone.","Mọi chứng cứ đã biến mất."]]}
 };
 var CALLCOL={blue:["#1f6fe0","#5ad1ff"],black:["#4a3a78","#a884ff"],green:["#138a4b","#7be36a"],white:["#5f7fa8","#dfeaff"],red:["#c4231f","#ff9a4d"],yellow:["#d18a00","#ffe25a"]};
@@ -4535,10 +4545,17 @@ function callLine(list,n){var x=list[rnd2(list.length)],s=TT(x[0],x[1]);return n
 var DICE=0;function rnd2(n){return DICE++%n}
 function callFace(d){var c=callOf(d);return {img:cimg(d.set,d.partnerNo,"fxface",""),x:c.x,y:c.y,zoom:c.zoom}}
 function partnerCall(p,c){if(fxOn()&&FX.on()&&FX.partnerCall)(G.fxq=G.fxq||[]).push({k:"call",p:p.i,c:c})}
+/* a Contact is over: both Partners react. hit: the defending character was removed */
+function contactCalls(p,o,atk,def,hit){
+  if(!fxOn()||!FX.on()||!FX.partnerCall)return;
+  (G.fxq=G.fxq||[]).push({k:"call",p:p.i,c:atk,mood:hit?"won":"lost",stamp:hit?TT("Success!","Thành công!"):TT("Failed!","Thất bại!")},
+    {k:"call",p:o.i,c:def,mood:hit?"lost":"won",stamp:hit?TT("Defeated!","Bị hạ!"):TT("Defended!","Thủ vững!")});
+}
 function showCall(e){
+  if(e.mood&&!e.late){e.late=1;var g=G;setTimeout(function(){if(G===g&&!G.over)showCall(e)},FX.dur(260));return} /* the hit itself is seen first */
   var p=G.p[e.p],d=p.def,c=e.c,ev=c.t==="e",mat=root.querySelector(p.i===0?".mat-me":".mat-op");
   FX.partnerCall({spot:mat&&mat.querySelector(".c-partner .imgbtn"),area:zoneRect({p:p.i,z:"scene"}),face:callFace(d),name:nmz(d.partner.n),
-    line:callLine(callOf(d)[ev?"event":"play"],c.n),color:(CALLCOL[d.color]||CALLCOL.blue)[0],right:p.i===1,card:ev?cimg(c.set,c.img,"fxim",""):""});
+    mood:e.mood,stamp:e.stamp,line:callLine(callOf(d)[e.mood||(ev?"event":"play")],c.n),color:(CALLCOL[d.color]||CALLCOL.blue)[0],right:p.i===1,card:ev&&!e.mood?cimg(c.set,c.img,"fxim",""):""});
 }
 function solveFx(p){
   var d=p.def,c=callOf(d),col=CALLCOL[d.color]||CALLCOL.blue,alt=d.caze.alt;
@@ -4913,9 +4930,12 @@ function settingsHTML(){
   if(!FX)return "";
   var S=FX.settings;
   function b(k,v,l){return '<button class="btn '+(S[k]===v?'':'ghost')+'" data-a="fxset" data-v="'+k+':'+v+'" aria-pressed="'+(S[k]===v)+'">'+l+'</button>'}
+  var mu=!!window.ConanMusic&&ConanMusic.wanted(S);
+  function mb(v,l){return '<button class="btn '+(mu===v?'':'ghost')+'" data-a="fxset" data-v="music:'+v+'" aria-pressed="'+(mu===v)+'">'+l+'</button>'}
   return '<div class="note setbox"><b>'+TT("Settings","Cài đặt")+'</b><div class="pbtns"><span class="mono">'+TT("Animations","Hoạt ảnh")+'</span>'+b("anim",true,TT("On","Bật"))+b("anim",false,TT("Off","Tắt"))+'</div>'+
     '<div class="pbtns"><span class="mono">'+TT("Speed","Tốc độ")+'</span>'+b("speed",1.6,TT("Slow","Chậm"))+b("speed",1,TT("Normal","Vừa"))+b("speed",0.55,TT("Fast","Nhanh"))+'</div>'+
-    '<div class="pbtns"><span class="mono">'+TT("Sound","Âm thanh")+'</span>'+b("sound",true,TT("On","Bật"))+b("sound",false,TT("Off","Tắt"))+'</div></div>';
+    '<div class="pbtns"><span class="mono">'+TT("Sound","Âm thanh")+'</span>'+b("sound",true,TT("On","Bật"))+b("sound",false,TT("Off","Tắt"))+'</div>'+
+    (window.ConanMusic?'<div class="pbtns"><span class="mono">'+TT("Music","Nhạc nền")+'</span>'+mb(true,TT("On","Bật"))+mb(false,TT("Off","Tắt"))+'</div>':'')+'</div>';
 }
 var OPPKIND="bot";
 
@@ -5094,6 +5114,7 @@ function render(){if(G&&G.sim)return;
   /* the game redraws often (for example a new line from the opponent); keep typing in a prompt's search field */
   var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch"));
   render0();xlate(root);
+  if(window.ConanMusic&&FX)ConanMusic.sync(!!G,FX.settings);
   if(typing){var ps=root.querySelector(".psearch");if(ps){ps.focus();try{ps.setSelectionRange(ps.value.length,ps.value.length)}catch(e){}}}
 }
 /* the table fills the window while a game is open; the rest of the page is hidden (assets/arena.css) */

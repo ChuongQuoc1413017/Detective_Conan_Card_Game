@@ -1,0 +1,107 @@
+/* Background music for the practice game: "Moonlit Heist", an original phantom-thief theme written for this site.
+   There is no sound file: the notes below are played live by the browser (Web Audio), like the effects in fx.js.
+   D minor, swing. Form: a short intro, then A A B A twice (vibraphone first, then a reed), and round again.
+   The on/off choice is kept with the other game settings (assets/fx.js): music = null (follows Sound), true or false. */
+(function(){
+"use strict";
+var BPM=126,BEAT=60/BPM,SWING=0.64,VOLUME=0.4;
+/* a bar has 8 swung eighths. Chords: root of the bass, then the notes of the chord (MIDI numbers) */
+var CH={
+  Dm:[38,[53,57,59,62]],Gm:[43,[53,58,62,65]],Bb:[46,[53,56,62,65]],A7:[45,[55,58,61,64]],Em:[40,[55,58,62,64]],
+  C9:[36,[52,58,62,64]],F:[41,[52,57,60,64]],BM:[46,[53,57,62,65]]};
+var A_CH=["Dm","Dm","Bb","A7","Dm","Gm","Em","A7"],B_CH=["Gm","C9","F","BM","Em","A7","Dm","A7"];
+/* the tune: for each bar, [eighth it starts on, length in eighths, note] */
+var A=[
+  [[1,1,69],[2,1,68],[3,2,69],[6,2,77]],[[0,3,76],[4,1,74],[5,3,71]],
+  [[1,1,70],[2,1,69],[3,2,70],[6,2,80]],[[0,3,79],[4,1,76],[5,3,73]],
+  [[0,1,74],[1,1,77],[2,2,81],[5,1,79],[6,2,77]],[[0,2,79],[3,1,77],[4,1,74],[5,3,70]],
+  [[1,1,76],[2,1,74],[3,1,70],[4,2,67],[6,2,70]],[[0,2,69],[2,1,73],[3,1,76],[4,4,81]]];
+var A_END=A.slice(0,7).concat([[[0,1,73],[1,1,76],[2,5,74]]]);
+var B=[
+  [[0,4,82],[4,2,81],[6,2,79]],[[0,6,76],[6,2,79]],[[0,4,81],[4,2,79],[6,2,77]],[[0,6,74],[6,1,76],[7,1,77]],
+  [[0,3,79],[3,3,77],[6,2,76]],[[0,3,77],[3,3,76],[6,2,73]],
+  /* the flourish: up through the chord like a cape thrown open */
+  [[0,1,62],[1,1,65],[2,1,69],[3,1,71],[4,1,74],[5,1,77],[6,1,81],[7,1,83]],[[0,3,85],[4,1,81],[5,1,79],[6,1,76],[7,1,73]]];
+var BARS=[];
+function part(chords,tune,o){chords.forEach(function(c,i){BARS.push({c:c,m:tune?tune[i]:[],lead:o.lead,full:o.full,fill:i===7})})}
+part(["Dm","Dm","Dm","A7"],null,{full:0});
+[["vibe",1],["reed",2]].forEach(function(v){
+  part(A_CH,A,{lead:v[0],full:v[1]});part(A_CH.slice(0,7).concat("Dm"),A_END,{lead:v[0],full:v[1]});
+  part(B_CH,B,{lead:"strings",full:2});part(A_CH.slice(0,7).concat("Dm"),A_END,{lead:v[0],full:v[1]});
+});
+
+/* ---------- instruments ---------- */
+function hz(m){return 440*Math.pow(2,(m-69)/12)}
+function env(c,out,t,a,peak,d,end){var g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0.0001,t+a,d);g.connect(out);return g}
+function osc(c,type,f,t,end,to,detune){var o=c.createOscillator();o.type=type;o.frequency.value=f;if(detune)o.detune.value=detune;o.connect(to);o.start(t);o.stop(end);return o}
+function low(c,f,to){var l=c.createBiquadFilter();l.type="lowpass";l.frequency.value=f;l.connect(to);return l}
+var I={
+  bass:function(c,o,t,m,len){var g=env(c,low(c,620,o),t,0.008,0.2,0.16),e=t+Math.min(len,0.5)+0.35;osc(c,"triangle",hz(m),t,e,g);osc(c,"sine",hz(m),t,e,g)},
+  vibe:function(c,o,t,m,len){var e=t+len+1.1,g=env(c,o,t,0.004,0.3,0.36),h=env(c,o,t,0.002,0.1,0.07);osc(c,"sine",hz(m),t,e,g);osc(c,"sine",hz(m)*4,t,t+0.5,h)},
+  reed:function(c,o,t,m,len){
+    var g=c.createGain(),l=low(c,1500,g),e=t+len+0.12;g.connect(o);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.15,t+0.04);g.gain.setValueAtTime(0.15,Math.max(t+0.05,t+len-0.04));g.gain.linearRampToValueAtTime(0.0001,e);
+    var a=osc(c,"sawtooth",hz(m),t,e,l),b=osc(c,"square",hz(m),t,e,l,-6);
+    if(len>0.4){var v=c.createOscillator(),d=c.createGain();v.frequency.value=5.3;d.gain.setValueAtTime(0,t+0.2);d.gain.linearRampToValueAtTime(14,t+0.45);v.connect(d);d.connect(a.detune);d.connect(b.detune);v.start(t);v.stop(e)}
+  },
+  strings:function(c,o,t,m,len,soft){
+    var g=c.createGain(),l=low(c,soft?900:2300,g),e=t+len+0.25,v=soft?0.025:0.11;g.connect(o);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+Math.min(0.09,len/2));g.gain.setValueAtTime(v,t+len*0.9);g.gain.linearRampToValueAtTime(0.0001,e);
+    [-9,8].forEach(function(d){osc(c,"sawtooth",hz(m),t,e,l,d)});osc(c,"sawtooth",hz(m-12),t,e,l,3);
+  },
+  chord:function(c,o,t,notes){var l=low(c,1300,o);notes.forEach(function(m){osc(c,"triangle",hz(m),t,t+0.5,env(c,l,t,0.006,0.055,0.09))})},
+  noise:function(c,o,t,peak,d,type,f){
+    if(!c._noise){var n=c.sampleRate,b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(var i=0;i<n;i++)x[i]=Math.random()*2-1;c._noise=b}
+    var s=c.createBufferSource(),q=c.createBiquadFilter();s.buffer=c._noise;q.type=type;q.frequency.value=f;q.Q.value=type==="bandpass"?2.5:0.7;s.connect(q);q.connect(env(c,o,t,0.002,peak,d));s.start(t,Math.random()*0.4);s.stop(t+0.45);
+  }
+};
+/* when an eighth is played: the second of each pair comes late, which makes it swing */
+function at(e){return ((e>>1)+(e%2?SWING:0))*BEAT}
+/* plays bar number n (it goes round) starting at time t; returns when the next bar starts */
+function bar(c,out,n,t){
+  var b=BARS[n%BARS.length],next=BARS[(n+1)%BARS.length],ch=CH[b.c],r=ch[0],to=CH[next.c][0],i;
+  /* walking bass: root, chord notes, then a half step above or below the next root */
+  var third=ch[1].find(function(m){var d=(m-r)%12;return d===3||d===4})||r+7,walk=[r,r+(third-r)%12,r+7,to+(to>r?-1:1)];
+  if(b.c==="Em")walk[2]=r+6;
+  for(i=0;i<4;i++)I.bass(c,out,t+i*BEAT,walk[i],BEAT);
+  /* finger snaps on 2 and 4, brushes, off-beat chords */
+  [1,3].forEach(function(k){I.noise(c,out,t+k*BEAT,0.16,0.025,"bandpass",2300)});
+  if(b.full)for(i=0;i<8;i++)if(i%2===0||i%4===3)I.noise(c,out,t+at(i),i%4===2?0.05:0.03,0.03,"highpass",6500);
+  if(b.full)[1,n%2?6:5].forEach(function(e){I.chord(c,out,t+at(e),ch[1])});
+  if(b.full>1&&b.lead!=="strings")I.strings(c,out,t,ch[1][3]+(n%2?0:12)-12,BEAT*3.6,true);
+  if(b.fill)[5,6,7].forEach(function(e){I.noise(c,out,t+at(e),0.05+0.03*(e-5),0.04,"bandpass",900)});
+  b.m.forEach(function(x){var s=at(x[0]);I[b.lead](c,out,t+s,x[2],Math.max(0.12,(x[0]+x[1]>=8?4*BEAT:at(x[0]+x[1]))-s-0.03))});
+  return t+4*BEAT;
+}
+
+/* ---------- playing it ---------- */
+var AC=null,bus=null,timer=null,n=0,nextT=0,playing=false;
+/* everything goes through a gentle limiter, so chords and tune together never crackle */
+function output(c,vol){var g=c.createGain(),k=c.createDynamicsCompressor();g.gain.value=vol;k.threshold.value=-10;k.ratio.value=4;g.connect(k);k.connect(c.destination);return g}
+function tick(){if(!AC||AC.state!=="running")return;if(nextT<AC.currentTime)nextT=AC.currentTime+0.08;while(nextT<AC.currentTime+1.2)nextT=bar(AC,bus,n++,nextT)}
+/* browsers allow sound only after a click or key press; until then the music waits */
+function wake(){if(playing&&AC&&AC.state==="suspended"&&!document.hidden)AC.resume().then(tick,function(){})}
+function start(){
+  var C=window.AudioContext||window.webkitAudioContext;if(playing||!C)return;
+  playing=true;n=0;nextT=0;AC=new C();bus=output(AC,0.0001);bus.gain.linearRampToValueAtTime(VOLUME,AC.currentTime+0.8);
+  timer=setInterval(tick,250);wake();tick();
+}
+function stop(){
+  if(!playing)return;playing=false;clearInterval(timer);
+  var c=AC,g=bus.gain;AC=bus=null;
+  try{g.cancelScheduledValues(c.currentTime);g.setTargetAtTime(0.0001,c.currentTime,0.12)}catch(e){}
+  setTimeout(function(){try{c.close()}catch(e){}},600);
+}
+["pointerdown","keydown"].forEach(function(k){document.addEventListener(k,wake,true)});
+/* silent while the tab is in the background */
+document.addEventListener("visibilitychange",function(){if(!playing)return;if(document.hidden)AC.suspend();else wake()});
+/* S: the game's settings */
+function wanted(S){return S.music===null||S.music===undefined?!!S.sound:!!S.music}
+window.ConanMusic={wanted:wanted,
+  /* called after every redraw; open: a game is on the table */
+  sync:function(open,S){if(open&&wanted(S))start();else stop()},
+  state:function(){return {playing:playing,audio:AC&&AC.state,bar:n}},
+  /* for checking the sound without speakers: plays the first bars into any audio context */
+  score:{bars:BARS.length,seconds:BARS.length*4*BEAT,volume:VOLUME,play:function(c,count){var o=output(c,VOLUME),t=0.05;for(var i=0;i<count;i++)t=bar(c,o,i,t);return t}}
+};
+})();

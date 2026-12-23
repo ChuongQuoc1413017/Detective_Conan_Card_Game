@@ -7,7 +7,7 @@
 "use strict";
 var KEY="conanFx";
 var reduce=false;try{reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
-var S={anim:true,speed:1,sound:true};
+var S={anim:true,speed:1,sound:true,music:null}; /* music: see assets/music.js */
 try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");
   /* before version 2 the defaults were off and got saved along with any other change, so an old "off" that was only the default is dropped */
   if(saved&&!saved.v){delete saved.sound;if(reduce)delete saved.anim}
@@ -185,26 +185,34 @@ function paint(box,face){
   i.loading="eager";i.addEventListener("error",function(){i.remove()});
   i.style.cssText="--ex:"+face.x+";--ey:"+face.y+";--zm:"+face.zoom;
 }
-/* a card is played: the Partner hops in their place and a slanted panel with their face sweeps over their side of the table.
-   o: {spot: the Partner's picture, area: rectangle to cover, face, name, line, color, right: true to come from the right, card: <img> html for an Event} */
+/* a card is played (or a Contact ends): the Partner hops in their place and a slanted panel with their face sweeps over their side of the table.
+   o: {spot: the Partner's picture, area: rectangle to cover, face, name, line, color, right: true to come from the right, card: <img> html for an Event,
+   mood: "won" or "lost" after a Contact, stamp: the word stamped over it then} */
 function partnerCall(o){
   if(!on())return;
-  var T=dur(o.card?1700:1350),s=o.right?-1:1,side=o.right?"op":"me";
+  var T=dur(o.mood?1650:o.card?1700:1350),lost=o.mood==="lost",s=o.right?-1:1,side=o.right?"op":"me";
   if(o.spot){
-    o.spot.animate([{transform:"none"},{transform:"translateY(-14px) scale(1.16) rotate("+-5*s+"deg)",offset:.25},{transform:"translateY(3px) scale(.97)",offset:.5},{transform:"translateY(-5px) scale(1.05)",offset:.7},{transform:"none"}],{duration:dur(760),easing:"ease-out"});
-    ring(rectOf(o.spot),"call");
+    if(lost)o.spot.animate([{transform:"none"},{transform:"translate(-7px,3px) rotate(-5deg)",filter:"grayscale(1) brightness(.6)"},{transform:"translate(7px,4px) rotate(5deg)",filter:"grayscale(1) brightness(.6)"},{transform:"translate(-4px,6px) rotate(-3deg)",filter:"grayscale(1) brightness(.6)"},{transform:"none"}],{duration:dur(900),easing:"ease-out"});
+    else o.spot.animate([{transform:"none"},{transform:"translateY(-14px) scale(1.16) rotate("+-5*s+"deg)",offset:.25},{transform:"translateY(3px) scale(.97)",offset:.5},{transform:"translateY(-5px) scale(1.05)",offset:.7},{transform:"none"}],{duration:dur(760),easing:"ease-out"});
+    if(!lost)ring(rectOf(o.spot),"call");
   }
   if(!o.area)return;
   layer().querySelectorAll(".fx-call."+side).forEach(function(x){x.remove()});
   var h=Math.max(74,Math.min(150,o.area.h*.72));
-  var e=put("fx-call "+side+(o.card?" ev":""),"left:"+o.area.x+"px;width:"+o.area.w+"px;top:"+(o.area.y+(o.area.h-h)/2)+"px;height:"+h+"px;--h:"+h+"px;--c:"+o.color);
-  e.innerHTML='<div class="fx-callin"><i class="fx-streaks"></i><span class="fx-face">'+(o.face.img||"")+'</span><span class="fx-shout"><small></small><b></b></span>'+(o.card?'<span class="fx-evcard">'+o.card+'</span>':'')+'</div>';
+  var e=put("fx-call "+side+(o.card?" ev":"")+(o.mood?" "+o.mood:""),"left:"+o.area.x+"px;width:"+o.area.w+"px;top:"+(o.area.y+(o.area.h-h)/2)+"px;height:"+h+"px;--h:"+h+"px;--c:"+o.color);
+  e.innerHTML='<div class="fx-callin"><i class="fx-streaks"></i><span class="fx-face">'+(o.face.img||"")+'</span><span class="fx-shout"><small></small><b></b></span>'+(o.card?'<span class="fx-evcard">'+o.card+'</span>':'')+'</div>'+(o.stamp?'<span class="fx-mood"></span>':'');
   e.querySelector("small").textContent=o.name;e.querySelector("b").textContent=o.line;paint(e.querySelector(".fx-face"),o.face);
+  if(o.stamp){
+    var m=e.querySelector(".fx-mood");m.textContent=o.stamp;
+    m.animate([{transform:"rotate(-7deg) scale(3)",opacity:0},{transform:"rotate(-7deg) scale(.92)",opacity:1,offset:.2},{transform:"rotate(-7deg)",opacity:1,offset:.28},{transform:"rotate(-7deg)",opacity:1,offset:.85},{transform:"rotate(-7deg) scale(.8)",opacity:0}],{duration:T-dur(330),delay:dur(330),fill:"both"});
+    if(lost)setTimeout(function(){if(e.isConnected)shake(e.querySelector(".fx-face"))},dur(420));
+    else setTimeout(function(){if(e.isConnected)burst(rectOf(m))},dur(520));
+  }
   var W=o.area.w*s;
   e.firstChild.animate([{transform:"translateX("+-1.15*W+"px) skewX(-14deg)",easing:"cubic-bezier(.1,.9,.3,1)"},{transform:"skewX(-14deg)",offset:.2},{transform:"translateX("+.015*W+"px) skewX(-14deg)",offset:.78,easing:"cubic-bezier(.7,0,1,.6)"},{transform:"translateX("+1.15*W+"px) skewX(-14deg)"}],{duration:T,fill:"both"}).onfinish=function(){e.remove()};
   e.querySelector(".fx-shout").animate([{transform:"skewX(14deg) scale(1.7)",opacity:0},{transform:"skewX(14deg) scale(.96)",opacity:1,offset:.6},{transform:"skewX(14deg)",opacity:1}],{duration:dur(300),delay:dur(190),fill:"both"});
   if(o.card)e.querySelector(".fx-evcard").animate([{transform:"skewX(14deg) translateY(60%) rotate("+30*s+"deg) scale(.3)",opacity:0},{transform:"skewX(14deg) rotate("+8*s+"deg) scale(1.15)",opacity:1,offset:.6},{transform:"skewX(14deg) rotate("+6*s+"deg)",opacity:1}],{duration:dur(460),delay:dur(220),easing:"ease-out",fill:"both"});
-  sound("swoosh");
+  sound(o.mood||"swoosh");
 }
 /* a case is solved: a giant slanted manga panel with the Partner's eyes slashes across the screen, then their line.
    o: {face, color, color2, name, quote, jp, title}. A click or a key skips it. Resolves when it is over. */
@@ -265,6 +273,8 @@ var SOUNDS={
   win:function(){[523,659,784,1047].forEach(function(f,i){tone(f,i*0.11,0.3,"triangle",0.11)})},
   lose:function(){[392,330,262].forEach(function(f,i){tone(f,i*0.16,0.35,"sine",0.09)})},
   badge:function(){tone(988,0,0.12,"sine",0.08);tone(1480,0.09,0.25,"sine",0.07)},
+  won:function(){tone(660,0.1,0.12,"triangle",0.09);tone(990,0.2,0.24,"triangle",0.09)},
+  lost:function(){tone(330,0.1,0.18,"triangle",0.08,250);tone(220,0.27,0.32,"triangle",0.08,130)},
   swoosh:function(){noise(0,0.22,0.05,1400);tone(440,0.03,0.16,"triangle",0.05,900)},
   slash:function(){noise(0,0.4,0.12,2200);tone(1400,0,0.35,"sawtooth",0.05,180);tone(110,0.3,0.5,"sine",0.14,55)},
   turn:function(){tone(660,0,0.08,"sine",0.05)}

@@ -238,6 +238,13 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-call.ev .fx-shout b{font-size:clamp(.82rem,1.75vw,1.4rem)}
 .fx-call.ev .fx-face{width:calc(var(--h)*1.45)}
 .fx-call.ev .fx-shout{left:calc(var(--h)*1.45);right:calc(var(--h)*.85)}.fx-call.op.ev .fx-shout{right:calc(var(--h)*1.45);left:calc(var(--h)*.85)}
+.fx-call.lost .fx-callin{background:linear-gradient(90deg,#20242c,#3b414d)}
+.fx-call.lost .fx-face img{filter:grayscale(1) contrast(1.15) brightness(.75)}
+.fx-call.lost .fx-streaks{animation:none;background:repeating-linear-gradient(90deg,rgba(150,185,255,.2) 0 2px,transparent 2px 13px);-webkit-mask:linear-gradient(#000,transparent 85%);mask:linear-gradient(#000,transparent 85%)}
+.fx-call.won .fx-callin{background:linear-gradient(100deg,var(--c),var(--c) 45%,#ffd23f)}
+.fx-mood{position:absolute;right:7%;bottom:4%;color:#ffe25a;font:900 italic clamp(1.15rem,3vw,2.3rem)/1 var(--font-display);-webkit-text-stroke:7px #07070c;paint-order:stroke fill;filter:drop-shadow(3px 3px 0 #d3231c)}
+.fx-call.op .fx-mood{right:auto;left:7%}.fx-call.lost .fx-mood{color:#b9c9e8;filter:drop-shadow(3px 3px 0 #2c3f6e)}
+.fx-call.won .fx-shout,.fx-call.lost .fx-shout{bottom:26%}
 .fx-manga{--h:clamp(190px,44dvh,430px);position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:auto;cursor:pointer;background:rgba(4,6,14,.62)}
 .fx-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 1.2deg,transparent 1.2deg 5deg,rgba(0,0,0,.3) 5deg 6.4deg,transparent 6.4deg 11deg);-webkit-mask:radial-gradient(circle,transparent 18%,#000 45%);mask:radial-gradient(circle,transparent 18%,#000 45%);animation:fxrays .5s steps(3) infinite}
 @keyframes fxrays{to{transform:rotate(11deg)}}
