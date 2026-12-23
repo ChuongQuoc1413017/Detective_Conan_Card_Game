@@ -77,7 +77,27 @@ const ALL = ["hand", "deck", "file", "ev"], OWN = ["deck", "file", "ev"];
   check("lower levels make more clear mistakes than Master Sleuth", S.easy.big > S.hard.big && S.normal.big > S.hard.big, ["easy", "normal", "hard"].map(k => `${k} ${pc(S[k].big)}`).join(", "));
   check("no level is a script: the same position can be played more than one way", S.hard.variety > 0.03, "Master Sleuth uncertainty " + pc(S.hard.variety));
 
-  /* 3. strength against the fixed-rule bots */
+  /* 3. the look-ahead: exact enough arithmetic, used for every kind of decision, and blind to hidden cards */
+  {
+    const n = practiceNet, L = n.L, r = () => (Math.random() < 0.6 ? 0 : Math.random() * 2 - 1); let off = 0;
+    for (let t = 0; t < 200; t++) {
+      const s = Float32Array.from({ length: n.S }, r), f = Float32Array.from({ length: n.A }, r), h = [], k = []; let z = 0;
+      for (let j = 0; j < n.H; j++) { let x = n.w[L.bh + j]; for (let i = 0; i < n.S; i++) x += s[i] * n.w[L.ws + i * n.H + j]; for (let i = 0; i < n.A; i++) x += f[i] * n.w[L.wa + i * n.H + j]; h.push(Math.tanh(x)); }
+      for (let j = 0; j < n.K; j++) { let x = n.w[L.bk + j]; for (let i = 0; i < n.H; i++) x += h[i] * n.w[L.wk + i * n.K + j]; z += Math.tanh(x) * n.w[L.wo + j]; }
+      off = Math.max(off, Math.abs(z - B.scores(n, s, [f])[0]));
+    }
+    check("the fast network arithmetic matches the exact formula", off < 1e-3, "largest difference " + off.toExponential(1));
+  }
+  const kinds = {}, look = P.rl.levels.supreme.look, uids = q => q.hand.map(c => c.uid).join(); let games = 0, same2 = 0;
+  P.rl.levels.supreme.look = 6;
+  P.rl.watch((pi, s, f) => { const k = f[f.length - 1].slice(0, 15).indexOf(1); kinds[k] = (kinds[k] || 0) + 1; });
+  P.rl.dealt((pi, real, g) => { if (real.p[1 - pi].hand.length > 2) { games++; if (uids(real.p[1 - pi]) === uids(g.p[1 - pi])) same2++; } if (uids(real.p[pi]) !== uids(g.p[pi])) same2 = Infinity; });
+  for (let i = 0; i < 8; i++) await P.sim(starters[i % 6], starters[(i + 1) % 6], true, ["supreme", "supreme"]);
+  P.rl.watch(null); P.rl.dealt(null); P.rl.levels.supreme.look = look;
+  check("Supreme Detective looks ahead on turns, guards and Cut-ins", kinds[9] > 0 && kinds[11] > 0 && (kinds[13] > 0 || kinds[14] > 0), JSON.stringify(kinds));
+  check("imagined games deal the other player a new hand", games > 100 && same2 < games * 0.02, `${same2} of ${games} matched the real one`);
+
+  /* 4. strength against the fixed-rule bots */
   async function practice(a, b) { let w = 0, n = 0; for (let i = 0; i < N; i++) { const f = i % 2, g = await P.sim(starters[rnd(6)], starters[rnd(6)], true, f ? [b, a] : [a, b]); if (g.over.w < 0) continue; n++; if (g.over.w === f) w++; } return w / n; }
   function multi(a, b) {
     let w = 0, n = 0;

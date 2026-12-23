@@ -174,6 +174,61 @@ function celebrate(o){
   box.addEventListener("click",close);
   setTimeout(close,dur(o.win?3200:2200));
 }
+/* ---------- the Partner joins in ----------
+   face: {img: <img> html, x, y: where the eyes are on the card (0-1), zoom: how wide the card is drawn, in panel heights} */
+function paint(box,face){
+  var i=box.querySelector("img");if(!i)return;
+  i.loading="eager";i.addEventListener("error",function(){i.remove()});
+  i.style.cssText="--ex:"+face.x+";--ey:"+face.y+";--zm:"+face.zoom;
+}
+/* a card is played: the Partner hops in their place and a slanted panel with their face sweeps over their side of the table.
+   o: {spot: the Partner's picture, area: rectangle to cover, face, name, line, color, right: true to come from the right, card: <img> html for an Event} */
+function partnerCall(o){
+  if(!on())return;
+  var T=dur(o.card?1700:1350),s=o.right?-1:1,side=o.right?"op":"me";
+  if(o.spot){
+    o.spot.animate([{transform:"none"},{transform:"translateY(-14px) scale(1.16) rotate("+-5*s+"deg)",offset:.25},{transform:"translateY(3px) scale(.97)",offset:.5},{transform:"translateY(-5px) scale(1.05)",offset:.7},{transform:"none"}],{duration:dur(760),easing:"ease-out"});
+    ring(rectOf(o.spot),"call");
+  }
+  if(!o.area)return;
+  layer().querySelectorAll(".fx-call."+side).forEach(function(x){x.remove()});
+  var h=Math.max(74,Math.min(150,o.area.h*.72));
+  var e=put("fx-call "+side+(o.card?" ev":""),"left:"+o.area.x+"px;width:"+o.area.w+"px;top:"+(o.area.y+(o.area.h-h)/2)+"px;height:"+h+"px;--h:"+h+"px;--c:"+o.color);
+  e.innerHTML='<div class="fx-callin"><i class="fx-streaks"></i><span class="fx-face">'+(o.face.img||"")+'</span><span class="fx-shout"><small></small><b></b></span>'+(o.card?'<span class="fx-evcard">'+o.card+'</span>':'')+'</div>';
+  e.querySelector("small").textContent=o.name;e.querySelector("b").textContent=o.line;paint(e.querySelector(".fx-face"),o.face);
+  var W=o.area.w*s;
+  e.firstChild.animate([{transform:"translateX("+-1.15*W+"px) skewX(-14deg)",easing:"cubic-bezier(.1,.9,.3,1)"},{transform:"skewX(-14deg)",offset:.2},{transform:"translateX("+.015*W+"px) skewX(-14deg)",offset:.78,easing:"cubic-bezier(.7,0,1,.6)"},{transform:"translateX("+1.15*W+"px) skewX(-14deg)"}],{duration:T,fill:"both"}).onfinish=function(){e.remove()};
+  e.querySelector(".fx-shout").animate([{transform:"skewX(14deg) scale(1.7)",opacity:0},{transform:"skewX(14deg) scale(.96)",opacity:1,offset:.6},{transform:"skewX(14deg)",opacity:1}],{duration:dur(300),delay:dur(190),fill:"both"});
+  if(o.card)e.querySelector(".fx-evcard").animate([{transform:"skewX(14deg) translateY(60%) rotate("+30*s+"deg) scale(.3)",opacity:0},{transform:"skewX(14deg) rotate("+8*s+"deg) scale(1.15)",opacity:1,offset:.6},{transform:"skewX(14deg) rotate("+6*s+"deg)",opacity:1}],{duration:dur(460),delay:dur(220),easing:"ease-out",fill:"both"});
+  sound("swoosh");
+}
+/* a case is solved: a giant slanted manga panel with the Partner's eyes slashes across the screen, then their line.
+   o: {face, color, color2, name, quote, jp, title}. A click or a key skips it. Resolves when it is over. */
+function manga(o){
+  if(!on())return Promise.resolve();
+  layer().querySelectorAll(".fx-call,.fx-banner").forEach(function(x){x.remove()});
+  var e=put("fx-manga","--c:"+o.color+";--c2:"+(o.color2||o.color));
+  e.innerHTML='<i class="fx-rays"></i><div class="fx-slash"><i class="fx-streaks"></i><span class="fx-face">'+(o.face.img||"")+'</span></div><i class="fx-white"></i>'+
+    (o.jp?'<span class="fx-jp" lang="ja"></span>':'')+'<div class="fx-quote"><small></small><b></b></div><div class="fx-solved"></div>';
+  e.querySelector("small").textContent=o.name;e.querySelector(".fx-quote b").textContent=o.quote;e.querySelector(".fx-solved").textContent=o.title;
+  if(o.title.length>13)e.querySelector(".fx-solved").classList.add("long");
+  if(o.jp)e.querySelector(".fx-jp").textContent=o.jp;
+  paint(e.querySelector(".fx-face"),o.face);
+  var q=function(c){return e.querySelector(c)},T=dur(4300);
+  e.animate([{opacity:0},{opacity:1}],{duration:dur(160)});
+  q(".fx-slash").animate([{transform:"rotate(9deg) translateX(-130%) scaleY(.25)",easing:"cubic-bezier(.1,.9,.2,1)"},{transform:"rotate(9deg) scaleY(.25)",offset:.55,easing:"cubic-bezier(.2,1.5,.4,1)"},{transform:"rotate(9deg)"}],{duration:dur(560),fill:"both"});
+  q(".fx-face").animate([{transform:"translateX(-7%) scale(1.12)"},{transform:"translateX(2%) scale(1)"}],{duration:T,easing:"cubic-bezier(.1,.7,.3,1)",fill:"both"});
+  q(".fx-white").animate([{opacity:0},{opacity:0,offset:.45},{opacity:.95,offset:.55},{opacity:0}],{duration:dur(620),fill:"both"});
+  if(o.jp)q(".fx-jp").animate([{transform:"translateY(-30px)",opacity:0},{transform:"none",opacity:1}],{duration:dur(420),delay:dur(800),easing:"ease-out",fill:"both"});
+  q(".fx-quote").animate([{transform:"rotate(-3deg) scale(0)"},{transform:"rotate(-3deg) scale(1.12)",offset:.7},{transform:"rotate(-3deg)"}],{duration:dur(380),delay:dur(950),easing:"ease-out",fill:"both"});
+  q(".fx-solved").animate([{transform:"rotate(-6deg) scale(4)",opacity:0},{transform:"rotate(-6deg) scale(.92)",opacity:1,offset:.75},{transform:"rotate(-6deg)",opacity:1}],{duration:dur(340),delay:dur(1900),easing:"ease-in",fill:"both"});
+  sound("slash");setTimeout(function(){if(e.isConnected&&!done){sound("clash");shake(q(".fx-slash").firstChild)}},dur(2150));
+  var done=false;
+  return new Promise(function(r){
+    function end(){if(done)return;done=true;document.removeEventListener("keydown",end);e.animate([{opacity:1},{opacity:0}],{duration:240,fill:"forwards"}).onfinish=function(){e.remove()};r()}
+    e.addEventListener("click",end);document.addEventListener("keydown",end);setTimeout(end,T);
+  });
+}
 function toast(html){
   var e=document.createElement("div");e.className="fx-toast";e.innerHTML=html;layer().appendChild(e);
   sound("badge");
@@ -206,6 +261,8 @@ var SOUNDS={
   win:function(){[523,659,784,1047].forEach(function(f,i){tone(f,i*0.11,0.3,"triangle",0.11)})},
   lose:function(){[392,330,262].forEach(function(f,i){tone(f,i*0.16,0.35,"sine",0.09)})},
   badge:function(){tone(988,0,0.12,"sine",0.08);tone(1480,0.09,0.25,"sine",0.07)},
+  swoosh:function(){noise(0,0.22,0.05,1400);tone(440,0.03,0.16,"triangle",0.05,900)},
+  slash:function(){noise(0,0.4,0.12,2200);tone(1400,0,0.35,"sawtooth",0.05,180);tone(110,0.3,0.5,"sine",0.14,55)},
   turn:function(){tone(660,0,0.08,"sine",0.05)}
 };
 function sound(name){if(!S.sound||!SOUNDS[name])return;try{SOUNDS[name]()}catch(e){}}
@@ -227,5 +284,5 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,toast:toast,sound:sound,shine:shine};
+window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,manga:manga,toast:toast,sound:sound,shine:shine};
 })();

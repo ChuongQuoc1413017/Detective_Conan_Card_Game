@@ -73,6 +73,31 @@ async function drive(G, limit) {
   check("replay frames are recorded", frames > GAMES * 10, frames + " frames");
   check("a two-player game unlocks its badge", !!T.recGet().badges.hot);
 
+  // a card that makes the opponent show their hand: the game waits, shows that moment's cards, then hides them again
+  {
+    const decks = ctx.__practice.DECKS, has = k => decks[k].cards.find(c => c.enter === "reveal"), key = Object.keys(decks).find(k => decks[k] && has(k));
+    const run = T.startGame(key, "conan", false, ["easy", "easy"], {});
+    await tick();
+    const G = T.G();
+    for (let i = 0; i < 40000 && !(G.act && G.cur === 0) && !G.over; i++) { if (G.mull) { const m = G.mull; m.r([]); } else if (G.ask) { const q = G.ask; G.ask = null; q.r(q.opts[q.opts.length - 1].v); } await tick(); }
+    const me = G.p[0], op = G.p[1], card = Object.assign({ t: "c" }, has(key), { uid: 987654 });
+    while (me.file.length < 6) me.file.push(me.deck.pop());
+    me.deck.pop(); me.hand.push(card); me.usedHand = false; G.log.length = 0;
+    const cards = op.hand.map(c => c.n), f = G.act; G.act = null; f({ t: "hand", v: card.uid });
+    for (let i = 0; i < 200 && !G.ask; i++) await tick();
+    const q = G.ask, seen = q && q.reveal;
+    check("a hand reveal shows the opponent's hand", !!seen && cards.length > 0 && seen.map(c => c.n).join() === cards.join());
+    for (let i = 0; i < 50; i++) await tick();
+    check("the game waits while the hand is shown", G.ask === q && !G.act);
+    op.hand.push(op.deck.pop());
+    check("cards drawn afterwards are not shown", !!seen && seen.length === cards.length);
+    check("the log does not list the revealed cards", !G.log.some(l => /reveal/.test(l) && cards.some(n => l.includes(n))), G.log.join(" / "));
+    if (q) { G.ask = null; q.r(q.opts[0].v); }
+    for (let i = 0; i < 200 && !G.act; i++) await tick();
+    check("after continuing, the hand is hidden and the turn goes on", !!G.act && !G.ask);
+    G.over = { w: -1, why: "test" };
+  }
+
   // guided game against the Novice, and the record
   const before = T.recGet();
   const run = T.startGame("conan", "org", false, null, { tutor: true });

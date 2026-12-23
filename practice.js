@@ -1,7 +1,7 @@
 
 (function(){
 var root=document.getElementById("pgame"); if(!root) return;
-var OVER={over:true}, G=null, UID=0, OPP="random", OPP_HAND_REVEALED=false;
+var OVER={over:true}, G=null, UID=0, OPP="random";
 try{var savedOpp=localStorage.getItem("conanOpp");if(savedOpp)OPP=savedOpp}catch(e){}
 var BOTS={easy:{name:"Novice",tag:"Easy",desc:"Learning the game: overlooks good moves and misjudges others. Good for your first games."},
   normal:{name:"Sleuth",tag:"Normal",desc:"Knows the basics and plays sensibly, but still makes mistakes."},
@@ -525,6 +525,16 @@ async function pick(pi,title,note,opts,pref){
   if(isHuman(pi)){G.askFor=pi;return await ask(title,note,opts)}
   return pref===undefined?opts[0].v:pref;
 }
+/* the opponent shows their hand: the game waits while you look, then the cards are hidden again. You see the hand as it was
+   at that moment, and the log does not list the cards, so nothing stays visible as the game goes on. */
+async function seeHand(o){
+  log(o.hand.length?TT("The opponent reveals their hand to you.","Đối thủ lật bài trên tay cho bạn xem."):TT("The opponent has no cards in hand to reveal.","Đối thủ không có lá nào trên tay để lật."));
+  if(!o.hand.length)return;
+  if(fxOn()&&FX.on())await FX.wait(FX.dur(1350)); /* let the Partner finish their call first */
+  var cards=o.hand.slice(),shown=ask(TT("The opponent reveals their hand","Đối thủ lật bài trên tay"),TT("The game is paused. The cards are hidden again when you continue.","Ván đấu đang tạm dừng. Bài sẽ được úp lại khi bạn tiếp tục."),[{l:TT("Hide the cards and continue","Úp bài và tiếp tục"),v:true}]);
+  G.ask.reveal=cards;render();
+  await shown;
+}
 function waitAct(){return new Promise(function(r){G.act=r;render()})}
 function allChars(filter){var r=[];G.p.forEach(function(o){o.scene.forEach(function(c){if(!filter||filter(c,o))r.push({c:c,o:o})})});return r}
 /* effects of the starter-deck cards (no card text to read): the same rules as the others for who caused it, "cannot be chosen",
@@ -626,6 +636,7 @@ async function enterChar(p,b,opts){
   if(opts.sleep||(ch.fx||[]).some(function(a){return a.trig==="static"&&a.give.some(function(g){return g.kw==="entersSleep"})}))ch.state="sleep";
   if(opts.assault)ch.tmpAssault=true;
   p.scene.push(ch);
+  if(opts.fromHand)partnerCall(p,b);
   log(nm(p.i)+" enter"+(p.i?"s":"")+" "+b.n+" (level "+b.lv+")"+(opts.sleep?" asleep":"")+".");
   if(ch.mr)await mrEnters(p,ch);
   await onEnter(p,ch);
@@ -648,8 +659,8 @@ async function onEnter(p,ch){
   else if(ch.enter==="stungain")await stunGain(p,ch);
   else if(ch.enter==="reveal"){
     var ro=G.p[1-p.i];
-    if(p.i===0&&!G.sim){OPP_HAND_REVEALED=true;render()}
-    log(nm(ro.i)+" reveal"+(ro.i?"s":"")+" "+(ro.i?"their":"your")+" hand: "+(ro.hand.length?ro.hand.map(function(x){return x.n}).join(", "):"no cards")+".");
+    if(p.i===0&&!G.sim)await seeHand(ro);
+    else log(nm(ro.i)+" reveal"+(ro.i?"s":"")+" "+(ro.i?"their":"your")+" hand: "+(ro.hand.length?ro.hand.map(function(x){return x.n}).join(", "):"no cards")+".");
   }
   else if(ch.enter==="megure")await megure(p,ch);
   else if(ch.enter==="search4"){
@@ -909,9 +920,15 @@ function statics(c){
   var o=ownerOf(c);if(!o)return r;
   inStatic=true;
   try{
-    G.p.forEach(function(p){p.scene.concat(p.pa.length?paMR(p):[]).forEach(function(src){
-      var abs=abilitiesOf(src),inPA=p.scene.indexOf(src)<0;
-      if(!abs.length||(abs===src.fx&&!fxInfo(abs).st))return;
+    /* plain loops: this runs for every AP, LP and keyword check, and most cards have no continuous ability */
+    for(var pi=0;pi<G.p.length;pi++){var p=G.p[pi],srcs=p.pa.length?p.scene.concat(paMR(p)):p.scene;for(var si=0;si<srcs.length;si++){
+      var abs=abilitiesOf(srcs[si]);
+      if(abs.length&&(abs!==srcs[si].fx||fxInfo(abs).st))give(p,srcs[si],abs);
+    }}
+  }finally{inStatic=false}
+  return r;
+  function give(p,src,abs){
+      var inPA=p.scene.indexOf(src)<0;
       abs.forEach(function(a){
         if(inPA&&(!a.inPA||a.self))return;
         if(a.trig!=="static"||a.printed||a.hand||(!a.self&&!a.f))return;
@@ -930,9 +947,7 @@ function statics(c){
           else if(g.v==="ap"||g.v==="lp"||g.v==="lv")r[g.v]+=g.n*times;
         });
       });
-    })});
-  }finally{inStatic=false}
-  return r;
+  }
 }
 /* hasIn: the same check with continuous effects already worked out (statics is the slow part) */
 function hasIn(c,st,k){return !!((!c.blank&&!(c.lostKw&&c.lostKw[k])&&c[k])||(c.tmpKw&&c.tmpKw[k])||(c.lasting&&lastingKw(c)[k])||st.kw[k]||(k==="assault"&&c.tmpAssault))}
@@ -1558,8 +1573,8 @@ async function runOp(p,src,op,ctx){
     if(!p.deck.length)refresh(p);
     return isHit;
   case "reveal":
-    if(p.i===0&&!G.sim){OPP_HAND_REVEALED=true;render()}
-    log(TT("Revealed hand: ","Lật bài trên tay: ")+(o.hand.map(function(x){return x.n}).join(", ")||"-"));return true;
+    if(p.i===0&&!G.sim)await seeHand(o);
+    else log(TT("Revealed hand: ","Lật bài trên tay: ")+(o.hand.map(function(x){return x.n}).join(", ")||"-"));return true;
   case "oneOf":
     var opts=op.list.map(function(s,n){return {l:TT("Option ","Lựa chọn ")+(n+1)+": "+label(op.text[n],s),v:n}});
     if(op.bothCost&&await runOp(p,src,op.bothCost,ctx)){var rc0=false;for(var ci0=0;ci0<op.list.length;ci0++)rc0=await runSteps(p,src,op.list[ci0],ctx)||rc0;return true}
@@ -3268,6 +3283,7 @@ async function playFromHand(p,c,viaHint){
   }else{
     G.curSrc=keepSrc;
     p.hand=p.hand.filter(function(x){return x.uid!==c.uid});
+    partnerCall(p,c);
     log(nm(p.i)+" play"+(p.i?"s":"")+" the event "+c.n+".");
     if(!await resolveEvent(p,c))p.rem.push(c);
     await allyTriggers(p,c,"allyEvent");
@@ -3310,7 +3326,7 @@ async function assist(p){
   if(p.phase==="case"&&cap(p)>=7){p.phase="solution";log(nm(p.i)+(p.i?"'s":"r")+" case moves to the solution phase (7 or more FILE cards).");await caseSolved(p)}
 }
 function solveCase(p){
-  p.partner="sleep";
+  p.partner="sleep";G.solver=p;
   if(p.def.caze.alt){
     for(var i=0;i<p.lv;i++)p.rem.push(p.ev.pop());
     endGame(p.i,nm(p.i)+" used Evidence Destruction, removing "+p.lv+" evidence. "+(p.i?"You lose.":"The opponent loses."));
@@ -4006,18 +4022,20 @@ async function expertTurn(pi){
    A small network (assets/bot-brain.js) scores every move the bot could make from what a player at the table can see:
    both Scenes, evidence, FILE and hand sizes, and the bot's own hand. It never reads your hand or the order of a deck.
    t: how freely the bot strays from its favourite move (its chance of a move falls as the move looks worse, so lower levels
-   misjudge rather than play at random). miss: the % of its options it overlooks for a whole turn, as beginners do. look: futures imagined for each of its `top` best moves; weigh: how far those
-   futures can overrule its first instinct. */
-var RLV={easy:{t:10,miss:50},normal:{t:7.5},hard:{t:4.5},
-  expert:{t:2.5},supreme:{t:0.2,look:20,top:3},
+   misjudge rather than play at random). miss: the % of its options it overlooks for a whole turn, as beginners do. look: imagined games shared out between its `top` best
+   moves for every decision; cut: also think ahead about Cut-ins; turns: how many turns each imagined game lasts. */
+var RLV={easy:{t:10,miss:56},normal:{t:7.5},hard:{t:4.5},
+  expert:{t:2.5},supreme:{t:0.2,look:50,top:3,cut:true},
   sim:{t:0.6}};
 var RL_TURNS=4,RL_TRUST=0.05;
 var RL_T=["play","event","hint","skip","assist","decl","ded","case","char","end","noguard","guard","nocut","cut","disguise"];
 var RL_DECKS=starterKeys(),RL_ID={},RL_IDS=0;
 RL_DECKS.forEach(function(d){DECKS[d].cards.forEach(function(c){var k=c.set+"|"+c.k;if(RL_ID[k]===undefined)RL_ID[k]=RL_IDS++})});
-var RL_S=65+2*RL_DECKS.length,RL_CARD=27,RL_A=RL_T.length+RL_CARD+RL_IDS+9+19,RL_HOOK=null;
+var RL_S=65+2*RL_DECKS.length+3*RL_IDS,RL_CARD=27,RL_A=RL_T.length+RL_CARD+RL_IDS+9+19,RL_HOOK=null,RL_WATCH=null,RL_DEALT=null;
 var BRAIN=window.ConanBrain?ConanBrain.load(window.CONAN_WEIGHTS,"practice",RL_S,RL_A):null;
 function rlOf(pi){var l=rawLvl(pi);return (BRAIN||RL_HOOK)&&RLV[l]?RLV[l]:null}
+/* the network a player thinks with; a level may bring its own ("net"), which tools/bot-match.js uses to compare two */
+function rlNet(pi){return rlOf(pi).net||BRAIN}
 function b01(x){return x?1:0}
 /* what the card's text does, as 8 yes/no numbers (worked out once per card) */
 var RL_FX=new WeakMap();
@@ -4060,6 +4078,8 @@ function rlState(p){
   var t=o.scene.filter(isDown).map(function(c){return apOf(c,o)}),m=p.scene.filter(canAct).map(function(c){return apOf(c,p)}),g=guardsOf(o).length;
   add(g/5);add(b01(t.length&&m.length&&Math.max.apply(null,m)>=Math.min.apply(null,t)));add(b01(p.phase==="solution"&&p.partner==="active"));
   for(var i=0;i<RL_DECKS.length;i++){v[65+i]=b01(p.def.key===RL_DECKS[i]);v[65+RL_DECKS.length+i]=b01(o.def.key===RL_DECKS[i])}
+  /* which starter-deck cards are in the bot's hand, in its Scene and in the opposing Scene, so it can learn what works together */
+  [p.hand,p.scene,o.scene].forEach(function(list,k){var at=65+2*RL_DECKS.length+k*RL_IDS;list.forEach(function(c){var id=RL_ID[c.set+"|"+c.k];if(id!==undefined)v[at+id]+=k&&c.state!=="active"?0.5:1})});
   if(n!==65)throw new Error("rlState size "+n);
   return v;
 }
@@ -4090,7 +4110,7 @@ function rlPick(pi,feats,teach){
   if(feats.length<2)return {i:0,p:[1]};
   var s=rlState(G.p[pi]);
   if(RL_HOOK)return {i:RL_HOOK(pi,s,feats,teach),p:[1]};
-  var pr=ConanBrain.probs(ConanBrain.scores(BRAIN,s,feats),rlOf(pi).t);
+  var pr=ConanBrain.probs(ConanBrain.scores(rlNet(pi),s,feats),rlOf(pi).t);
   return {i:ConanBrain.sample(pr),p:pr};
 }
 /* thinks longer over close decisions, the way people do */
@@ -4161,43 +4181,49 @@ function rlHide(q,zones){
   zones.forEach(function(z){q[z]=q[z].map(function(c){return c.up?c:pool.pop()})});
 }
 async function rlImagine(pi,real,run){
-  var g=cloneState(real,new Map());
+  var g=cloneState(real,new Map()),L=rlOf(pi),was=BRAIN,net=rlNet(pi),v=null;
   g.sim=true;g.bot=["sim","sim"];g.log=[];g.recap=null;g.imagined=true;g.thinking=false;
-  rlHide(g.p[pi],["deck","file","ev"]);rlHide(g.p[1-pi],["hand","deck","file","ev"]);
-  G=g;
+  if(!L.peek){rlHide(g.p[pi],["deck","file","ev"]);rlHide(g.p[1-pi],["hand","deck","file","ev"])}
+  if(RL_DEALT)RL_DEALT(pi,real,g);
+  G=g;BRAIN=net;
   try{
     await run();
-    for(var k=0;k<RL_TURNS&&!G.over;k++)await imagineTurn();
-  }catch(e){if(e!==OVER){G=real;return null}}
-  var v;
+    for(var k=0;k<(L.turns||RL_TURNS)&&!G.over;k++)await imagineTurn();
+    if(!G.over){G.turn++;G.cur=1-G.cur;cleanup();autoPhase(G.p[G.cur]);v=ConanBrain.value(BRAIN,rlState(G.p[G.cur]));if(G.cur!==pi)v=-v}
+  }catch(e){if(e!==OVER){G=real;BRAIN=was;return null}}
   if(G.over)v=G.over.w===pi?1:G.over.w<0?0:-1;
-  else{G.turn++;G.cur=1-G.cur;cleanup();try{autoPhase(G.p[G.cur]);v=ConanBrain.value(BRAIN,rlState(G.p[G.cur]));if(G.cur!==pi)v=-v}catch(e){if(e!==OVER){G=real;return null}v=G.over.w===pi?1:-1}}
-  G=real;return v;
+  G=real;BRAIN=was;return v;
 }
-/* options: [{run}], pr: the first instinct. Every option meets the same imagined shuffles. */
-async function rlSearch(pi,options,z){
-  var L=rlOf(pi),real=G,keep=Math.random,seed=lookSeed(),order=options.map(function(_,i){return i}).sort(function(a,b){return z[b]-z[a]}).slice(0,L.top),sum={},bad={};
+/* options: [{run}], s and f: the position and the moves as the network sees them; z: its first instinct. Shares L.look imagined games between the L.top most promising options by
+   sequential halving: everyone gets the same number, the weaker half drops out, and the rest share the next round.
+   Every option meets the same imagined shuffles. */
+async function rlSearch(pi,options,s,f){
+  var L=rlOf(pi),z=ConanBrain.scores(rlNet(pi),s,f),real=G,keep=Math.random,seed=lookSeed(),order=options.map(function(_,i){return i}).sort(function(a,b){return z[b]-z[a]}).slice(0,L.top),first=order[0],sum={},bad={},seen={},done=0;
+  function worth(i){return bad[i]?-99:sum[i]/done+(L.trust||RL_TRUST)*(z[i]-z[first])}
+  order.forEach(function(i){sum[i]=0});
   try{
-    for(var r=0;r<L.look;r++){
-      for(var q=0;q<order.length;q++){
-        var i=order[q];Math.random=seeded(seed+r*7919);
-        var v=await rlImagine(pi,real,options[i].run);
-        if(v===null){bad[i]=1;v=-1}
-        sum[i]=(sum[i]||0)+v;
+    for(var rounds=Math.max(1,Math.ceil(Math.log2(order.length))),k=0;k<rounds;k++){
+      for(var n=Math.max(1,Math.round(L.look/rounds/order.length));n>0;n--,done++){
+        for(var q=0;q<order.length;q++){
+          var i=order[q];Math.random=seeded(seed+done*7919);
+          var v=await rlImagine(pi,real,options[i].run);
+          if(v===null){bad[i]=1;v=-1}
+          sum[i]+=v;
+        }
       }
-      /* half way through, drop the moves that are clearly behind */
-      if(r===(L.look>>1)-1&&order.length>2){order.sort(function(a,b){return sum[b]-sum[a]});order=order.slice(0,Math.max(2,order.length>>1))}
+      order.forEach(function(i){seen[i]=bad[i]?-1:sum[i]/done});
+      order.sort(function(a,b){return worth(b)-worth(a)});
+      if(k<rounds-1)order=order.slice(0,Math.ceil(order.length/2));
     }
   }finally{Math.random=keep;G=real}
-  var sc=order.map(function(i){return bad[i]?-99:sum[i]/L.look+RL_TRUST*(z[i]-z[order[0]])}),b=0;
-  sc.forEach(function(x,i){if(x>sc[b])b=i});
-  return {i:order[b],p:ConanBrain.probs(sc,0.1)};
+  if(RL_WATCH)RL_WATCH(pi,s,f,z,seen);
+  return {i:order[0],p:ConanBrain.probs(order.map(worth),0.1)};
 }
 function rlShowThinking(){if(G.sim)return Promise.resolve();if(!G.thinking){G.thinking=true;render()}return new Promise(function(r){setTimeout(r,60)})}
 async function rlThink(pi,ms){
-  var p=G.p[pi],f=ms.map(function(x){return rlFeat(p,x)}),z=ConanBrain.scores(BRAIN,rlState(p),f);
+  var p=G.p[pi],f=ms.map(function(x){return rlFeat(p,x)}),s=rlState(p);
   await rlShowThinking();
-  return rlSearch(pi,ms.map(function(m){return {run:function(){return rlTurn(pi,m)}}}),z);
+  return rlSearch(pi,ms.map(function(m){return {run:function(){return rlTurn(pi,m)}}}),s,f);
 }
 async function rlGuard(dpi,atk,tgt,guards,pi){
   var o=G.p[dpi],p=G.p[pi],a=apOf(atk,p),cut=Math.max.apply(null,[0].concat(o.hand.filter(function(c){return c.cutin}).map(function(c){return cutGuess(c,o,null)})));
@@ -4212,7 +4238,7 @@ async function rlGuard(dpi,atk,tgt,guards,pi){
       G.force={kind:"guard",v:g?g.uid:null};
       if(at2&&(!tc||t2.c)){await doActionInner(pi,at2,t2);await afterAction()}
       await rlResume(pi);
-    }}}),ConanBrain.scores(BRAIN,rlState(o),f))}finally{G.thinking=was}
+    }}}),rlState(o),f)}finally{G.thinking=was}
   }else k=rlPick(dpi,f,function(){return Math.max(0,list.indexOf(hardGuard(p,o,atk,tgt,guards)))});
   await rlPause(k.p);
   return list[k.i];
@@ -4225,14 +4251,22 @@ async function rlCutin(pl,cis,dis,my,their,mineA){
   f.push(rlMove(me,"nocut",null,null,x(0)));
   cis.forEach(function(c){var g=cutGuess(c,me,mine),k=c.k+"|"+c.n+"|"+g;if(seen[k])return;seen[k]=1;keys.push(c.uid);f.push(rlMove(me,"cut",c,null,x(g)))});
   dis.forEach(function(c){keys.push("d"+c.uid);f.push(rlMove(me,"disguise",c,null,x(0,c.ap)))});
-  var k=rlPick(pl,f,function(){
+  var L=rlOf(pl),k;
+  if(L.look&&L.cut&&!G.imagined&&!RL_HOOK&&f.length>1){
+    var was=G.thinking,turn=G.cc.pi;await rlShowThinking();
+    try{k=await rlSearch(pl,keys.map(function(v){return {run:async function(){
+      G.force={kind:"cut",pl:pl,v:v};
+      await contactRun();await afterAction();
+      await rlResume(turn);
+    }}}),rlState(me),f)}finally{G.thinking=was}
+  }else k=rlPick(pl,f,function(){
     var b=my<need?dis.find(function(c){return c.ap>=need}):null,CG=function(c){return cutGuess(c,me,mine)};if(b)return keys.indexOf("d"+b.uid);
     var h=my<need&&cis.slice().sort(function(x,y){return CG(x)-CG(y)}).find(function(c){return my+CG(c)>=need});
     return h?keys.findIndex(function(u){var c=u!==null&&findIn(cis,u);return c&&c.k===h.k&&c.n===h.n&&CG(c)===CG(h)}):0;
   });await rlPause(k.p);
   return keys[k.i];
 }
-var RLAPI={S:RL_S,A:RL_A,levels:RLV,ready:function(){return !!BRAIN},hook:function(f){RL_HOOK=f},setNet:function(n){BRAIN=n},state:function(pi){return rlState(G.p[pi])},moves:function(pi){var p=G.p[pi];return rlMoves(p).map(function(m){return rlFeat(p,m)})}};
+var RLAPI={S:RL_S,A:RL_A,levels:RLV,ready:function(){return !!BRAIN},hook:function(f){RL_HOOK=f},watch:function(f){RL_WATCH=f},dealt:function(f){RL_DEALT=f},setNet:function(n){BRAIN=n},state:function(pi){return rlState(G.p[pi])},moves:function(pi){var p=G.p[pi];return rlMoves(p).map(function(m){return rlFeat(p,m)})}};
 
 /* ---------- Sleuth ---------- */
 async function aiTurn(pi){
@@ -4463,6 +4497,54 @@ function sayHTML(){
   return '<div class="saybub say-'+G.say.ev+'" style="animation-delay:-'+age+'ms">'+(pic?'<span class="saypic">'+pic+'</span>':'')+'<div><b>'+d.partner.n+'</b><span>“'+TT(G.say.t[0],G.say.t[1])+'”</span></div></div>';
 }
 
+/* what a Partner calls out when one of their cards is played, and when they solve the case ({n} = the card's name).
+   Conan's famous line is quoted; everything else is original. jp: big Japanese lettering. x, y: where the eyes are on the
+   Partner card, zoom: how close the picture gets (see paint in assets/fx.js) */
+var CALL={
+ conan:{x:.5,y:.37,zoom:2.5,re:/Conan|Shinichi/i,jp:"真実はいつもひとつ！",
+  play:[["{n}, I need your help!","{n}, giúp mình với!"],["Follow that clue, {n}!","Theo manh mối đó, {n}!"]],event:[["That's it! {n}!","Ra là vậy! {n}!"]],
+  solve:[["There is only one truth!","Sự thật luôn chỉ có một!"]]},
+ org:{x:.44,y:.362,zoom:2.7,re:/Sherry|Haibara|Shiho|Gin\b|Vodka|Vermouth/i,jp:"事件解決",
+  play:[["Your move, {n}.","Tới lượt rồi, {n}."],["{n}. Leave no trace.","{n}. Đừng để lại dấu vết."]],event:[["Just as calculated: {n}.","Đúng như tính toán: {n}."]],
+  solve:[["The formula is complete. This case is over.","Công thức đã hoàn tất. Vụ án kết thúc."]],alt:[["No evidence left. It never happened.","Không còn chứng cứ. Chuyện chưa từng xảy ra."]]},
+ heiji:{x:.5,y:.285,zoom:2.9,re:/Heiji|Kazuha/i,jp:"事件解決や！",
+  play:[["You're up, {n}!","Lên đi, {n}!"],["Let's go, {n}!","Đi nào, {n}!"]],event:[["Got it! {n}!","Hiểu rồi! {n}!"]],
+  solve:[["I've cracked it! The West's great detective wins!","Phá được rồi! Thám tử miền Tây thắng!"]]},
+ kid:{x:.55,y:.345,zoom:2.7,re:/Kid|Kaito/i,jp:"イッツ・ショータイム！",
+  play:[["Presenting… {n}!","Xin giới thiệu… {n}!"],["Your cue, {n}!","Đến lượt diễn rồi, {n}!"]],event:[["Now for a trick: {n}!","Và đây là ảo thuật: {n}!"]],
+  solve:[["The mystery vanishes, and so do I!","Bí ẩn tan biến, và tôi cũng vậy!"]]},
+ akai:{x:.37,y:.275,zoom:2.9,re:/Akai|Okiya/i,jp:"チェックメイト",
+  play:[["Take position, {n}.","Vào vị trí, {n}."],["Cover me, {n}.","Yểm trợ tôi, {n}."]],event:[["Target in sight. {n}.","Đã thấy mục tiêu. {n}."]],
+  solve:[["One shot, one answer. Case closed.","Một phát súng, một đáp án. Khép lại vụ án."]]},
+ amuro:{x:.55,y:.32,zoom:2.7,re:/Amuro|Furuya|Bourbon/i,jp:"事件解決",
+  play:[["Right on time, {n}.","Đúng lúc lắm, {n}."],["I'm counting on you, {n}!","Trông cậy cả vào {n}!"]],event:[["All part of the plan: {n}.","Đều nằm trong kế hoạch: {n}."]],
+  solve:[["Every piece fits. The case is solved.","Mọi mảnh ghép đã khớp. Vụ án đã được phá."]]},
+ any:{x:.5,y:.33,zoom:2.2,re:null,jp:"事件解決",
+  play:[["Go, {n}!","Lên nào, {n}!"],["I'm counting on you, {n}!","Trông cậy vào {n}!"]],event:[["Now! {n}!","Ngay lúc này! {n}!"]],
+  solve:[["I've solved the case!","Tôi đã phá được vụ án!"]],alt:[["All the evidence is gone.","Mọi chứng cứ đã biến mất."]]}
+};
+var CALLCOL={blue:["#1f6fe0","#5ad1ff"],black:["#4a3a78","#a884ff"],green:["#138a4b","#7be36a"],white:["#5f7fa8","#dfeaff"],red:["#c4231f","#ff9a4d"],yellow:["#d18a00","#ffe25a"]};
+/* the lines for a deck's Partner; own decks use the Partner's name (the picture's framing is only known for starter cards) */
+function callOf(d){
+  if(CALL[d.key])return CALL[d.key];
+  var k=Object.keys(CALL).find(function(x){return CALL[x].re&&CALL[x].re.test(d.partner.n)});
+  return k?Object.assign({},CALL[k],{x:CALL.any.x,y:CALL.any.y,zoom:CALL.any.zoom}):CALL.any;
+}
+function callLine(list,n){var x=list[rnd2(list.length)],s=TT(x[0],x[1]);return n?s.replace("{n}",nmz(n)):s}
+/* decoration has its own dice, so it never changes how a game plays out */
+var DICE=0;function rnd2(n){return DICE++%n}
+function callFace(d){var c=callOf(d);return {img:cimg(d.set,d.partnerNo,"fxface",""),x:c.x,y:c.y,zoom:c.zoom}}
+function partnerCall(p,c){if(fxOn()&&FX.on()&&FX.partnerCall)(G.fxq=G.fxq||[]).push({k:"call",p:p.i,c:c})}
+function showCall(e){
+  var p=G.p[e.p],d=p.def,c=e.c,ev=c.t==="e",mat=root.querySelector(p.i===0?".mat-me":".mat-op");
+  FX.partnerCall({spot:mat&&mat.querySelector(".c-partner .imgbtn"),area:zoneRect({p:p.i,z:"scene"}),face:callFace(d),name:nmz(d.partner.n),
+    line:callLine(callOf(d)[ev?"event":"play"],c.n),color:(CALLCOL[d.color]||CALLCOL.blue)[0],right:p.i===1,card:ev?cimg(c.set,c.img,"fxim",""):""});
+}
+function solveFx(p){
+  var d=p.def,c=callOf(d),col=CALLCOL[d.color]||CALLCOL.blue,alt=d.caze.alt;
+  return FX.manga({face:callFace(d),color:col[0],color2:col[1],name:nmz(d.partner.n),jp:alt?"":c.jp,quote:callLine(alt&&(c.alt||CALL.any.alt)||c.solve),title:alt?TT("Evidence destroyed!","Đã xóa sạch chứng cứ!"):TT("Case solved!","Phá án!")});
+}
+
 /* ---------- hint for the player ---------- */
 var SUG=null;
 function suggest(){var t=suggest0();return t}
@@ -4608,6 +4690,7 @@ function afterRender(before){
   });
   (G.fxq||[]).splice(0).forEach(function(e){
     if(e.k==="ring"){var el=root.querySelector('[data-u="'+e.u+'"]');FX.ring(FX.rectOf(el),e.kind)}
+    else if(e.k==="call")showCall(e);
   });
 }
 /* where an Action is heading: kept in G.aim so the arrow survives redraws while someone chooses a guard */
@@ -4636,13 +4719,15 @@ function endFx(w,why){
   else if(G.puzzle!==undefined||G.daily)title=w===0?TT("Puzzle solved!","Giải được rồi!"):TT("Not yet","Chưa được");
   else title=w===0?TT("Case solved!","Phá án thành công!"):TT("The other side solved it","Đối thủ đã phá án");
   if(talkOK()){var sp=w===0?G.p[0]:G.p[1],ln=sayLine(sp.def.key,w===0?"mywin":"win");if(ln)why='<span class="fx-say">'+sp.def.partner.n+': “'+ln+'”</span>'+why}
-  FX.celebrate({win:win,title:title,sub:why});
+  var end=function(){FX.celebrate({win:win,title:title,sub:why})},g=G;
+  /* whoever solved the case gets the big manga panel first */
+  if(G.solver&&G.solver.i===w&&FX.on()&&FX.manga)solveFx(G.solver).then(function(){if(G===g)end()});else end();
 }
 
 /* ---------- two players on one device ---------- */
 function seatOf(p){return p.i===0?G.seat:1-G.seat}
 function seatTag(seat){return seat===0?"🔵P1 · ":"🔴P2 · "}
-function swapSeats(){G.p.reverse();G.p.forEach(function(q,i){q.i=i});G.seat=1-G.seat;G.cur=1-G.cur;OPP_HAND_REVEALED=false;G.remView=null;G.info=null;G.zoom=null;PREVZ={};PREVS={}}
+function swapSeats(){G.p.reverse();G.p.forEach(function(q,i){q.i=i});G.seat=1-G.seat;G.cur=1-G.cur;G.remView=null;G.info=null;G.zoom=null;PREVZ={};PREVS={}}
 function handOff(){swapSeats();return new Promise(function(r){G.cover={who:G.seat+1,r:r};render()})}
 function coverHTML(){
   return '<div class="panel cover"><div class="coverin"><span class="covericon">🔄</span><h3>'+TT("Pass the device to Player "+G.cover.who,"Đưa thiết bị cho Người chơi "+G.cover.who)+'</h3><p>'+
@@ -4706,7 +4791,7 @@ function tot(o){return Object.keys(o).reduce(function(s,k){return s+(o[k]||0)},0
 function checkBadges(){
   var r=recGet(),got=[];
   BADGES.forEach(function(b){if(!r.badges[b[0]]&&b[4](r)){r.badges[b[0]]=Date.now();got.push(b)}});
-  if(got.length){recSave(r);if(FX)got.forEach(function(b,i){setTimeout(function(){FX.toast('<span class="tb">'+b[1]+'</span><div><b>'+TT("Badge unlocked","Mở khóa huy hiệu")+'</b><br>'+(LANG==="vi"?b[2][1]:b[2][0])+'</div>')},900+i*1400)})}
+  if(got.length){recSave(r);if(FX)got.forEach(function(b,i){setTimeout(function(){FX.toast('<span class="tb">'+b[1]+'</span><div><b>'+TT("Badge unlocked","Mở khóa huy hiệu")+'</b><br>'+(LANG==="vi"?b[2][1]:b[2][0])+'</div>')},900+i*1400+(G&&G.solver&&G.over&&G.solver.i===G.over.w&&FX.on()&&FX.manga?FX.dur(4300):0))})}
 }
 function gameDone(){
   if(!G.over||G.puzzle!==undefined||G.daily)return;
@@ -4956,8 +5041,9 @@ function mat(p,isMe,panel){
   h+='<div class="cell c-remove"><div class="mono">'+TT("Removed","Đã loại")+'</div><button type="button" class="pile remp'+(last?'':' empty')+'" data-a="rem" data-v="'+p.i+'" aria-label="'+TT("Removed cards: ","Bài đã loại: ")+p.rem.length+'">'+(last&&last.img?cimg(last.set,last.img,"lp",""):'')+'<span class="big">'+p.rem.length+'</span></button></div>';
   h+='</div>';
   if(isMe)h+='<div class="cell c-hand" aria-label="Hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c,i){return handCard(c,p,i)}).join("")+'</div></div>'+panel;
-  else {var rev=OPP_HAND_REVEALED;h+='<div class="cell c-hand opp-hand" aria-label="Opponent hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div></div>';
-    if(rev)h+=sheet('<b>Opponent hand ('+p.hand.length+')</b> · <span>Revealed by card effect</span><div class="hand revealed">'+p.hand.map(opponentHandCard).join("")+'</div><button type="button" class="btn finish-reveal" data-a="finishReveal">Finish reveal</button>',"wide",true); }
+  else {h+='<div class="cell c-hand opp-hand" aria-label="Opponent hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div></div>';
+    var rv=G.ask&&G.ask.reveal;
+    if(rv)h+=sheet('<b>'+G.ask.title+' ('+rv.length+')</b><p class="small">'+G.ask.note+'</p><div class="hand revealed">'+rv.map(opponentHandCard).join("")+'</div><button type="button" class="btn finish-reveal" data-a="ask" data-v="0">'+G.ask.opts[0].l+'</button>',"wide",true); }
   return h+'</div>';
 }
 /* a window over the table; a click outside it, its button or Esc closes it */
@@ -5220,7 +5306,6 @@ root.addEventListener("click",function(e){
   if(a==="rvplay"&&G&&G.frames){if(RVT)stopReplay();else{if(G.rv>=G.frames.length-1)G.rv=0;RVT=setInterval(function(){if(!G||G.rv===null||G.rv===undefined||G.rv>=G.frames.length-1){stopReplay();render();return}G.rv++;render()},FX?FX.dur(900):900)}render();return}
   if(a==="puzzle"){if(G&&!G.over)return;startPuzzle(+v);return}
   if(a==="decktest"){if(TEST&&TEST.running)return;loadCustom();if(DECKS.custom)deckTest();return}
-  if(a==="finishReveal"){OPP_HAND_REVEALED=false;render();return}
   if(a==="start"){if(TEST&&TEST.running)return;loadCustom();if(!DECKS[nv]){render();return}if(!DECKS[OPP])OPP="random";var ks=starterKeys(),other=OPP==="random"?ks[rnd(ks.length)]:OPP;stopReplay();if(OPPKIND==="hot")startGame(nv,other,false,null,{hot:true});else startGame(nv,other,false);return}
   if(a==="menu"){stopReplay();G=null;PREVZ={};PREVS={};PREVT="";render();return}
   if(a==="rem"&&G){G.remView=(G.remView===nv?null:nv);render();return}
