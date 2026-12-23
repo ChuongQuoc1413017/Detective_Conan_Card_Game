@@ -449,7 +449,7 @@ var mc=$("#mailCopy");if(mc)mc.addEventListener("click",function(){
 });
 /* ===== Tap a game word to see what it means (meanings come from the glossary GL / GL_VI above) ===== */
 (function(){
-  var PAGES={"":1,"index.html":1,"board.html":1,"turn.html":1,"actions.html":1,"demo.html":1,"practice.html":1,"quiz.html":1,"strategy.html":1};
+  var PAGES={"":1,"index.html":1,"course.html":1,"board.html":1,"turn.html":1,"actions.html":1,"demo.html":1,"practice.html":1,"quiz.html":1,"strategy.html":1};
   var file=(location.pathname.split("/").pop()||"").toLowerCase(),main=document.querySelector("main");
   if(!PAGES[file]||!main||!window.MutationObserver)return;
   /* glossary row -> words to underline [English, Vietnamese]; very common words (Scene, Evidence, Level) are left out */
@@ -530,6 +530,13 @@ var mc=$("#mailCopy");if(mc)mc.addEventListener("click",function(){
 })();
 window.__redraw=function(){showArea();[["#phaseList",function(){renderSteps()}],["#lvlOut",function(){lvl()}],["#actTabs",function(){renderTabs()}],["#winOut",function(){win()}],["#contactOut",function(){contact()}],["#glList",function(){renderGl()}],["#quizBox",function(){renderQ()}],["#funfact",function(){funFact(false)}],["#homestats",homeStats],["#cotd",function(){if(COTD)cotd()}]].forEach(function(x){if($(x[0]))x[1]()})};
 applyStatic();if(LANG==="vi")window.__redraw();
+})();
+/* pictures with words in them have a Vietnamese version */
+(function(){
+  var p=[].slice.call(document.querySelectorAll("[data-vi-src]"));if(!p.length)return;
+  p.forEach(function(x){x.dataset.enSrc=x.getAttribute("src")});
+  function set(){p.forEach(function(x){var s=document.documentElement.lang==="vi"?x.dataset.viSrc:x.dataset.enSrc;if(x.getAttribute("src")!==s)x.src=s})}
+  document.addEventListener("conan-lang",function(){setTimeout(set,0)});set();window.addEventListener("load",set);
 })();
 /* offline support: only when served over http(s); opening the files directly still works without it */
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){

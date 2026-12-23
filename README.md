@@ -51,6 +51,7 @@ Steps 1–6 show a progress bar; tap a dot to jump. The **EN / VI** buttons swit
 
 ## ✨ Features
 
+- **🎥 Video course:** eight narrated lessons (`course.html`), from the story of the manga to building a deck, in English and Vietnamese with subtitles and a transcript. They are drawn and spoken by `python3 tools/course/make.py` (macOS; scripts in `tools/course/lessons.py`) and saved in `assets/course`.
 - **🎬 Demo match:** 24 steps from opening hand to “Case Solved!” (blue Conan vs black deck), with Back/Next, arrow keys or Auto play. Card order is scripted and some effects are skipped.
 - **🎮 Practice game:** play any of six starter decks or your own deck against five bot levels (see below). Includes 💡 hints, a guided first game with a coach, two players on one device, replays, a phone layout, the bot's partner talking in a speech bubble, 🧪 a deck tester (100 bot games per starter deck), a deck-suggestion quiz, a “Did you know?” fact box (`assets/facts.js`), and 19 badges. Animations and sound (`assets/fx.js`) can be tuned or turned off.
 - **📐 Compact pages:** choosing a deck fits on one screen (pick a character, pick the opponent, press Play), the Strategy guide shows one topic at a time, and the shared spacing lives in the “Compact layout” part of `assets/pro.css`.

@@ -774,7 +774,7 @@ async function resolveEvent(p,c){
 }
 async function hirameki(o,c){
   if(!c.hira)return;
-  if(G.p[1-o.i].scene.some(function(x){return has(x,"noFoeHira")})||G.noHira===o.i){log(TT(c.n+": Flash of insight cannot be activated now.",c.n+": không thể kích hoạt Lóe sáng lúc này."));return}
+  if(G.p[1-o.i].scene.some(function(x){return has(x,"noFoeHira")})||G.noHira===o.i){log(TT(c.n+": Flash of insight cannot be activated now.",c.n+": không thể kích hoạt Tia linh cảm lúc này."));return}
   var yes=await pick(o.i,"Flash of insight: "+c.n,"This card was removed from your evidence by an Action. Activate it?",[{l:"Activate",v:true},{l:"Skip",v:false}],true);
   if(!yes)return;
   log(nm(o.i)+" activate"+(o.i?"s":"")+" the Flash of insight on "+c.n+".");
@@ -2304,7 +2304,7 @@ SCRIPT.dropSelfSet=async function(p,src,ctx,P){
 /* run the Flash of insight of a face-up evidence card (it may leave the evidence) */
 async function runHira(p,c,question){
   var hs=(c.fx||[]).filter(function(a){return a.trig==="hira"});
-  if(!hs.length||!await yesNo(p,c,question||TT("Activate the Flash of insight of "+c.n+"?","Kích hoạt Lóe sáng của "+c.n+"?"),true))return false;
+  if(!hs.length||!await yesNo(p,c,question||TT("Activate the Flash of insight of "+c.n+"?","Kích hoạt Tia linh cảm của "+c.n+"?"),true))return false;
   var ctx={fromEvidence:true},at=p.ev.indexOf(c);
   if(at>-1)p.ev.splice(at,1);
   for(var h=0;h<hs.length;h++)if(ready(hs[h],p,c))await runSteps(p,c,hs[h].steps,ctx);
@@ -2314,7 +2314,7 @@ async function runHira(p,c,question){
 function hiraOf(list,trait){return list.filter(function(c){return c.hira&&(!trait||(c.jt||[]).indexOf(trait)>-1)})}
 SCRIPT.costHira=async function(p,src,ctx,P,Fs,op){
   var list=hiraOf((G.costFlipped||[]).filter(function(c){return p.ev.indexOf(c)>-1}),op.k);
-  var c=await chooseCard(p,src,list,TT("Activate the Flash of insight of which card?","Kích hoạt Lóe sáng của lá nào?"));
+  var c=await chooseCard(p,src,list,TT("Activate the Flash of insight of which card?","Kích hoạt Tia linh cảm của lá nào?"));
   return c?await runHira(p,c):false;
 };
 SCRIPT.flipHira=async function(p,src,ctx,P,Fs,op){
@@ -2325,7 +2325,7 @@ SCRIPT.flipHira=async function(p,src,ctx,P,Fs,op){
   return true;
 };
 SCRIPT.sceneHira=async function(p,src,ctx,P,Fs){
-  var c=await chooseCard(p,src,p.scene.filter(function(x){return match(x,p,Fs[0],p,src)&&(x.fx||[]).some(function(a){return a.trig==="hira"})}),TT("Activate whose Flash of insight?","Kích hoạt Lóe sáng của ai?"));
+  var c=await chooseCard(p,src,p.scene.filter(function(x){return match(x,p,Fs[0],p,src)&&(x.fx||[]).some(function(a){return a.trig==="hira"})}),TT("Activate whose Flash of insight?","Kích hoạt Tia linh cảm của ai?"));
   if(!c)return false;
   var hs=c.fx.filter(function(a){return a.trig==="hira"});for(var i=0;i<hs.length;i++)if(ready(hs[i],p,c))await runSteps(p,c,hs[i].steps,{});
   return true;

@@ -3,12 +3,12 @@
    minutes, mixing a new page with old styles after an update), fall back to the saved copy offline.
    Card images: saved the first time they are shown, then loaded from the saved copy.
    Change VERSION when the list of files below changes. */
-const VERSION = "conan-v27";
+const VERSION = "conan-v28";
 const CORE = [
   "./", "index.html", "board.html", "turn.html", "actions.html", "demo.html", "practice.html",
-  "deck.html", "quiz.html", "words.html", "about.html", "detective.html", "multiverse.html", "cluedo.html", "strategy.html",
+  "deck.html", "quiz.html", "words.html", "about.html", "detective.html", "multiverse.html", "cluedo.html", "strategy.html", "course.html",
   "assets/style.css", "assets/site.js", "assets/bot-brain.js", "assets/bot-weights.js", "assets/demo.js", "assets/deck.js",
-  "assets/cards-data.js", "assets/cards-i18n.js", "assets/cards-translate.js", "assets/card-effects.js", "assets/card-scripts.js", "assets/fx.js", "assets/motion.js", "assets/motion.css", "assets/pro.css", "assets/board.css", "assets/arena.css", "assets/arena-kit.js", "assets/strategy.js", "assets/facts.js", "assets/school.js", "assets/school-extra.js", "assets/stories.js", "assets/multiverse.js", "assets/multiverse-decks.js", "assets/multiverse.css", "assets/cluedo.js", "assets/cluedo.css",
+  "assets/cards-data.js", "assets/cards-i18n.js", "assets/cards-translate.js", "assets/card-effects.js", "assets/card-scripts.js", "assets/fx.js", "assets/motion.js", "assets/motion.css", "assets/pro.css", "assets/board.css", "assets/arena.css", "assets/arena-kit.js", "assets/strategy.js", "assets/course.js", "assets/course/list.js", "assets/facts.js", "assets/school.js", "assets/school-extra.js", "assets/stories.js", "assets/multiverse.js", "assets/multiverse-decks.js", "assets/multiverse.css", "assets/cluedo.js", "assets/cluedo.css",
   "practice.js", "assets/card-back.webp", "assets/faces/conan.webp", "assets/faces/org.webp", "assets/faces/heiji.webp", "assets/faces/kid.webp", "assets/faces/akai.webp", "assets/faces/amuro.webp", "logo.jpeg", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png"
 ];
 const IMAGES = VERSION + "-images", MAX_IMAGES = 400;
@@ -43,6 +43,8 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  /* lesson videos are large and are asked for in pieces: leave them to the browser */
+  if (url.pathname.endsWith(".mp4") || req.headers.get("range")) return;
   const fresh = req.destination === "image" ? req : new Request(req, { cache: "no-cache" });
   e.respondWith(fetch(fresh).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
