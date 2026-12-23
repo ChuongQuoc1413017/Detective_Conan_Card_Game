@@ -3,7 +3,7 @@
    minutes, mixing a new page with old styles after an update), fall back to the saved copy offline.
    Card images: saved the first time they are shown, then loaded from the saved copy.
    Change VERSION when the list of files below changes. */
-const VERSION = "conan-v31";
+const VERSION = "conan-v32";
 const CORE = [
   "./", "index.html", "board.html", "turn.html", "actions.html", "demo.html", "practice.html",
   "deck.html", "quiz.html", "words.html", "about.html", "detective.html", "multiverse.html", "cluedo.html", "strategy.html", "course.html",
