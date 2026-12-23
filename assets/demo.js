@@ -64,34 +64,47 @@ STEPS.forEach(function(s){
 });
 
 var i=0,timer=null;
-function img(id,extra,cls){
+/* The table is laid out like the one on the Play page: your case with the evidence below it on the left, the Scene with the partner
+   and the FILE row behind it, the deck and the Remove area on the right. The opponent's half is the same, turned around. */
+var PIC="Card_List/"+(matchMedia("(max-width:700px)").matches?"small/":"");
+function pic(path){return '<img src="'+PIC+path+'.webp" alt="" onerror="this.style.visibility=\'hidden\'">'}
+function img(id,extra){
   var c=C[id];
-  return '<figure class="dc '+(extra||"")+(cls||"")+'"><img src="Card_List/'+c[1]+'/'+c[2]+'.webp" alt="'+c[0]+'" onerror="this.style.visibility=\'hidden\'"><figcaption>'+c[0]+'</figcaption></figure>';
+  return '<figure class="dc '+(extra||"")+'">'+pic(c[1]+"/"+c[2])+'<figcaption>'+c[0]+'</figcaption></figure>';
+}
+/* a row (FILE) or a stack (evidence) of face-down cards, with a faint place for every card still missing */
+function backs(cards,places,end){
+  var n=Math.max(places,cards+(end?1:0)),h="";
+  for(var k=0;k<n;k++)h+='<i class="'+(k<cards?"":end&&k===cards?"up":"ghost")+'" style="--i:'+k+'">'+(end&&k===cards?pic(end):"")+'</i>';
+  return '<span class="dbk" aria-hidden="true" style="--n:'+n+'">'+h+'</span>';
 }
 function side(key,s,hl){
-  var vi=lang(),T=function(en,v){return vi?v:en};
+  var vi=lang(),T=function(en,v){return vi?v:en},me=key==="me";
   var on=function(z){return hl.indexOf(key+"."+z)>-1?" hl":""};
-  var need=key==="me"?7:6,pid=key==="me"?"me":"op";
-  var where={active:T("Awake","Đang thức"),sleep:T("Asleep","Đang ngủ"),file:T("In FILE","Ở Khu FILE")}[s.partner];
-  var zones='<div class="dzones">'+
-    '<div class="dz'+on("ev")+'"><small>'+T("Evidence","Chứng cứ")+'</small><strong>'+s.ev+' / '+need+'</strong></div>'+
-    '<div class="dz'+on("file")+'"><small>FILE</small>'+(s.file?'<i class="dzb" aria-hidden="true"></i>':'')+'<strong>'+s.file+(s.partner==="file"?" + 1":"")+'</strong>'+(s.partner==="file"?img(pid,"sleep"):"")+'</div>'+
-    '<div class="dz'+on("case")+'"><small>'+T("Case","Vụ án")+'</small><strong style="font-size:1rem">'+(s.phase?T("Solution","Giải đáp"):T("Case phase","Giai đoạn vụ án"))+'</strong></div>'+
-    '<div class="dz'+on("partner")+'"><small>'+T("Partner","Cộng sự")+'</small><strong style="font-size:1rem">'+where+'</strong></div>'+
-    '<div class="dz"><small>'+T("Deck","Bộ bài")+'</small><i class="dzb" aria-hidden="true"></i><strong>'+s.deck+'</strong></div>'+
-    '<div class="dz'+on("rem")+'"><small>'+T("Removed","Loại bỏ")+'</small><strong>'+s.rem+'</strong></div>'+
-    '<div class="dz'+on("hand")+'"><small>'+T("Hand","Tay")+'</small><strong>'+(key==="me"?s.hand.length:s.hand)+'</strong></div></div>';
-  var scene='<div class="drow'+on("scene")+'"><small>'+T("Scene","Hiện trường")+'</small>'+img(pid,s.partner==="active"?"":s.partner==="sleep"?"sleep":"away")+s.scene.map(function(x){return img(x[0],x[1])}).join("")+'</div>';
-  var head='<b>'+(key==="me"?T("🙂 You (blue)","🙂 Bạn (xanh)"):T("🦹 Opponent (black)","🦹 Đối thủ (đen)"))+'</b>';
-  if(key==="op")return '<div class="dside">'+head+zones+scene+'</div>';
-  var hand='<div class="drow'+on("hand")+'"><small>'+T("Your hand","Bài trên tay bạn")+'</small>'+s.hand.map(function(id){return img(id)}).join("")+'</div>';
-  return '<div class="dside me">'+head+scene+zones+hand+'</div>';
+  var need=me?7:6,p=C[key],where={active:T("Awake","Đang thức"),sleep:T("Asleep","Đang ngủ"),file:T("In FILE","Ở Khu FILE")}[s.partner];
+  var lab=function(t,v){return '<span class="dlab"><small>'+t+'</small>'+(v===undefined?"":'<strong class="dn">'+v+'</strong>')+'</span>'};
+  var cas='<div class="dz dcase'+on("case")+(s.phase?" solved":"")+'">'+lab(T("Case","Vụ án"))+pic(me?"CT-D01/D01016":"CT-D07/D07024")+'<em>'+(s.phase?T("Solution","Giải đáp"):T("Case phase","Vụ án"))+'</em></div>';
+  var ev='<div class="dz dev'+on("ev")+'">'+lab(T("Evidence","Chứng cứ"),s.ev+" / "+need)+backs(s.ev,need)+'</div>';
+  var deck='<div class="dz ddeck">'+lab(T("Deck","Bộ bài"))+'<span class="dpile" style="--d:'+s.deck+'"><strong class="dn">'+s.deck+'</strong></span></div>';
+  var rem='<div class="dz drem'+on("rem")+'">'+lab(T("Removed","Loại bỏ"))+'<span class="dpile '+(s.rem?"":"none")+'">'+(s.rem?pic(s.rem>1?"CT-D07/D07012":"CT-D07/D07020"):"")+'<strong class="dn">'+s.rem+'</strong></span></div>';
+  var part='<div class="dz dpart'+on("partner")+'"><figure class="dc '+(s.partner==="active"?"":s.partner==="sleep"?"sleep":"away")+'">'+pic(p[1]+"/"+p[2])+'</figure>'+
+    '<span class="dlab"><small>'+T("Partner","Cộng sự")+'</small><b>'+where+'</b></span></div>';
+  var file='<div class="dz dfile'+on("file")+'">'+lab("FILE",s.file+(s.partner==="file"?" + 1":""))+backs(s.file,7,s.partner==="file"?p[1]+"/"+p[2]:"")+'</div>';
+  var scene='<div class="dz dscene'+on("scene")+'" data-l="'+T("Scene","Hiện trường")+'">'+s.scene.map(function(x){return img(x[0],x[1])}).join("")+'</div>';
+  var n=me?s.hand.length:s.hand,hand='<div class="dz dhand'+on("hand")+'" style="--n:'+n+'" aria-label="'+T("Hand","Bài trên tay")+': '+n+'">';
+  if(me)hand+=s.hand.map(function(id){return img(id)}).join("");
+  else for(var k=0;k<n;k++)hand+='<i style="--o:'+(k-(n-1)/2)+'"></i>';
+  hand+='</div>';
+  var who='<b class="dwho">'+(me?T('<span aria-hidden="true">🙂&ensp;</span>You','<span aria-hidden="true">🙂&ensp;</span>Bạn'):T('<span aria-hidden="true">🦹&ensp;</span>Opponent','<span aria-hidden="true">🦹&ensp;</span>Đối thủ'))+'</b>';
+  return '<section class="dside '+(me?"me":"op")+'"><div class="dcol dl">'+(me?cas+ev:who+rem+deck)+'</div>'+
+    (me?scene+'<div class="dback">'+part+file+'</div>'+hand:hand+'<div class="dback">'+file+part+'</div>'+scene)+
+    '<div class="dcol dr">'+(me?deck+rem+who:ev+cas)+'</div></section>';
 }
 function render(){
   var s=STEPS[i],f=FRAMES[i],v=lang(),hl=s.hl||[],n=STEPS.length;
   $("#dBar").style.width=((i+1)/n*100)+"%";
   $("#dSay").innerHTML='<div class="face" aria-hidden="true">'+s.f+'</div><div><span class="mono">'+f.turn[v]+' · '+(v?"Bước ":"Step ")+(i+1)+' / '+n+'</span><h2>'+s.t[v]+'</h2><p>'+s.p[v]+'</p></div>';
-  $("#dTable").innerHTML=side("op",f.op,hl)+side("me",f.me,hl);
+  $("#dTable").innerHTML='<div class="dtab'+(f.me.phase||f.op.phase?" night":"")+'">'+side("op",f.op,hl)+side("me",f.me,hl)+"</div>";
   $("#dPrev").disabled=i===0;
   $("#dPrev").textContent=v?"◀ Quay lại":"◀ Back";
   $("#dNext").textContent=i===n-1?(v?"↻ Xem lại":"↻ Watch again"):(v?"Tiếp ▶":"Next ▶");

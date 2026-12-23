@@ -59,7 +59,8 @@ nav.top .menubtn{display:none}
   nav.top{position:sticky;top:0;padding:8px 12px 16px}
   nav.top .wrap{flex-wrap:wrap;gap:8px}
   nav.top .langsw{order:2;margin-left:auto}
-  nav.top .menubtn{order:3;display:inline-flex;border-width:1px;border-radius:8px;min-height:40px}
+  nav.top .menubtn{order:3;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;min-height:40px;background:var(--surface2);color:var(--fg);font:700 .95rem var(--font-display);cursor:pointer}
+  nav.top.open .menubtn{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
   .navlinks{display:none}
   .motionbtn,nav.top .motionbtn{display:none}
   nav.top.open .motionbtn{display:block;order:6;border-radius:8px}
@@ -274,7 +275,7 @@ main .mv-rules p,main .cl-rules p{font-size:.86rem;line-height:1.42}main .mv-h,m
 main .mv-rules h3,main .cl-rules h3{margin-bottom:3px;font-size:1rem}main>.mv-hint{margin-top:8px;font-size:.84rem}
 
 /* demo */
-.demogrid{gap:14px}.dside{padding:9px 12px}.dside+.dside{margin-top:12px!important}
+.demogrid{gap:14px}
 
 /* ========== Play page: choosing a deck ========== */
 #practice{padding:4px 0 0}
@@ -451,3 +452,6 @@ html:not(.mo) .dr-dark{opacity:.8}.solved .dr-dark{opacity:0!important}
   /* words you can tap for a meaning: the area around them counts too */
   .term{position:relative}.term::after{content:"";position:absolute;inset:-9px -5px}
 }
+
+/* very narrow phones */
+@media (max-width:340px){nav.top .wrap{gap:5px}nav.top .brand img{width:88px;height:33px}nav.top .langsw{padding-left:0}nav.top .langsw button{padding:6px 7px}nav.top .menubtn{padding:6px 8px;font-size:.88rem}.cc .btn{padding-left:4px;padding-right:4px;font-size:.72rem}}

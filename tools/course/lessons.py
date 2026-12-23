@@ -4,27 +4,40 @@ from engine import *
 
 
 class Table:
-    """the table as on the Play page: you at the bottom, the opponent mirrored at the top"""
-    FILE, DECK, REM = (1040, 565), (1134, 565), (1228, 565)
+    """the table as on the Play page, laid out like the official one. You: the case with the evidence going down below it on the left;
+    the Scene, then the partner and the FILE row; the deck with the Remove area below it on the right. The opponent: turned around.
+    The bottom of the picture stays free for the subtitles."""
+    ME, FOE, SAY, HAND = 357, 171, 264, 598                     # heights: your Scene, their Scene, the line between them, your hand
+    PARTNER, CASE, DECK, REM = (226, 479), (92, 346), (1188, 346), (1188, 458)
+    OPARTNER, OCASE, ODECK, OREM = (1054, 52), (1188, 188), (92, 180), (92, 64)
+    EV, OEV, PILE = 72, 54, 58                                   # widths of evidence cards (yours, theirs) and of the piles
 
-    def __init__(self, sc, me="D01001", mycase="D01016", opp="D07001", oppcase="D07024", labels=True):
+    def __init__(self, sc, me="D01001", mycase="D01016", opp="D07001", oppcase="D07024", labels=True, night=False, theirfile=4, sayx=640):
+        self.sayx = sayx                                        # beside the middle when an arrow crosses it
         self.sc, k = sc, dict(at=0, anim="none")
-        sc.bg = "felt"
-        for y in (205, 400):
-            sc.add(panel(690, 152, (0, 0, 0, 60), 16, (255, 255, 255, 26)), 640, y, **k)
-        self.partner = sc.card(me, 66, 84, 555, **k)
-        self.case = sc.card(mycase, 100, 192, 570, **k)
-        sc.card("back", 62, *self.DECK, **k)
-        self.opartner = sc.card(opp, 66, 1196, 100, **k)
-        self.ocase = sc.card(oppcase, 100, 1088, 86, **k)
-        sc.card("back", 62, 146, 100, r=180, **k)
-        self.ofile = sc.card("back", 62, 240, 100, r=180, **k)
-        sc.add(rounded((62, 87), 5, None, (255, 255, 255, 90), 1), *self.REM, **k)
-        sc.add(rounded((62, 87), 5, None, (255, 255, 255, 90), 1), 52, 100, **k)
+        sc.bg = "night" if night else "felt"
+        for y in (self.FOE, self.ME):
+            sc.add(mat(916, 140, True), 640, y, **k)
+        sc.add(mat(620, 90), 788, 479, **k); sc.add(mat(620, 84), 492, 52, **k)
+        self.partner = sc.card(me, 62, *self.PARTNER, **k)
+        self.case = sc.card(mycase, 122, *self.CASE, **k)
+        self.opartner = sc.card(opp, 56, *self.OPARTNER, r=180, **k)
+        self.ocase = sc.card(oppcase, 116, *self.OCASE, r=180, **k)
+        for i in range(5):                                      # a deck is a stack
+            sc.card("back", self.PILE, self.DECK[0], self.DECK[1] + 8 - i * 2, **k)
+            sc.card("back", self.PILE, self.ODECK[0], self.ODECK[1] - 8 + i * 2, r=180, **k)
+        for x, y in (self.REM, self.OREM):
+            sc.add(place(58, 81), x, y, **k)
+        for i in range(7):
+            sc.add(place(66, 47), 700 - i * 62 - 34, 52, **k)
+        for i in range(theirfile):
+            sc.card("back", 47, 666 - i * 62, 52, r=270, **k)
+        self.steps_file = 58
         if labels:
-            for en, vi, x, y in (("Partner", "Cộng sự", 84, 492), ("Case", "Vụ án", 192, 518), ("FILE", "FILE", 1040, 505), ("Deck", "Bộ bài", 1134, 505), ("Removed", "Đã loại", 1228, 505),
-                                 ("Partner", "Cộng sự", 1196, 163), ("Case", "Vụ án", 1088, 137), ("FILE", "FILE", 240, 160), ("Deck", "Bộ bài", 146, 160), ("Removed", "Đã loại", 52, 160)):
-                sc.text(en, vi, x, y, 15, color="#cfe0dc", **k)
+            for en, vi, x, y in (("Partner", "Cộng sự", 300, 479), ("Case", "Vụ án", 92, 292), ("Deck", "Bộ bài", 1188, 293), ("Removed", "Đã loại", 1188, 408),
+                                 ("Partner", "Cộng sự", 985, 52), ("Case", "Vụ án", 1188, 134), ("FILE", "FILE", 766, 52), ("Deck", "Bộ bài", 92, 128), ("Removed", "Đã loại", 92, 14),
+                                 ("Evidence", "Chứng cứ", 1188, 14)):
+                sc.text(en, vi, x, y, 15, color="#cfd9ee", **k)
 
     def number(self, x, y, first, steps=(), color="#ffffff", size=22):
         """a counter that changes: steps = (beat, offset, value)"""
@@ -34,14 +47,25 @@ class Table:
             if i + 1 < len(seq):
                 e.out(seq[i + 1][0], seq[i + 1][1], 0.12)
 
-    def file(self, first, steps=()):
-        if first == 0:
-            self.sc.card("back", 62, *self.FILE, at=steps[0][0], off=steps[0][1], anim="fade")
-        else:
-            self.sc.card("back", 62, *self.FILE, at=0, anim="none")
+    def slot(self, i):
+        """where FILE card number i lies"""
+        return 622 + i * self.steps_file, 479
+
+    def file(self, first, steps=(), slots=7):
+        """the FILE row. steps: (beat, offset, new total); slots: how many places there are"""
+        sc = self.sc; slots = max([slots, first] + [v for _, _, v in steps])
+        self.steps_file = min(62, 420 / (slots - 1))
+        for i in range(slots):
+            sc.add(place(92, 66), *self.slot(i), at=0, anim="none")
+        self.files = [sc.card("back", 66, *self.slot(i), at=0, anim="none", r=90) for i in range(first)]
+        n = first
         for at, off, v in steps:
-            self.fly("back", self.DECK, self.FILE, at, off - 0.5 if off >= 0.5 else off, 62)
-        self.number(*self.FILE, first, steps)
+            for i in range(n, v):
+                e = sc.card("back", 66, *self.DECK, at=at, off=max(0, off - 0.5), anim="none", z=4)
+                x, y = self.slot(i); e.move(at, max(0, off - 0.5) + 0.03, 0.5, x=x, y=y, r=90); self.files.append(e)
+            n = v
+        sc.text("FILE", "FILE", 522, 462, 15, color="#cfd9ee", at=0, anim="none")
+        self.number(522, 490, "%d / 7" % first, [(at, off, "%d / 7" % v) for at, off, v in steps], color=BLUE, size=20)
 
     def fly(self, name, a, b, at, off=0.0, w=62, dur=0.5, keep=False, r0=0, r1=0):
         e = self.sc.card(name, w, a[0], a[1], at=at, off=off, anim="none", r=r0, z=4)
@@ -50,34 +74,47 @@ class Table:
             e.out(at, off + dur + 0.05, 0.12)
         return e
 
-    def evidence(self, mine, theirs=0, my=(), their=()):
-        """rows of small face-down cards. my: (beat, offset, how many more); their: (beat, offset) one is lost"""
+    def spot(self, i):
+        return 92, 490 + i * 19
+
+    def ospot(self, i):
+        return 1188, 100 - i * 11
+
+    def evidence(self, mine, theirs=0, my=(), need=7):
+        """your evidence goes down under your case, theirs goes up above theirs. my: (beat, offset, how many more)"""
         sc = self.sc
-        sc.text("Evidence", "Chứng cứ", 40, 404, 16, "left", color="#cfe0dc", at=0, anim="none")
-        sc.text("Evidence", "Chứng cứ", 1192, 262, 16, color="#cfe0dc", at=0, anim="none")
-        for i in range(mine):
-            sc.card("back", 34, 56 + i * 25, 446, at=0, anim="none")
-        n = mine
+        for i in range(max(need, mine)):
+            sc.add(place(101, 72), *self.spot(i), at=0, anim="none")
+        for i in range(max(6, theirs)):
+            sc.add(place(75, 54), *self.ospot(i), at=0, anim="none")
+        self.mine = [sc.card("back", self.EV, *self.spot(i), at=0, anim="none", r=90) for i in range(mine)]
+        n, count = mine, []
         for at, off, k in my:
             for j in range(k):
-                self_e = sc.card("back", 34, *self.DECK, at=at, off=off + j * 0.25, anim="none", z=4)
-                self_e.move(at, off + j * 0.25 + 0.03, 0.55, x=56 + n * 25, y=446)
-                n += 1
-        self.theirs = [sc.card("back", 34, 1226 - i * 25, 220, at=0, anim="none", r=180) for i in range(theirs)]
+                e = sc.card("back", self.EV, *self.DECK, at=at, off=off + j * 0.25, anim="none", z=4)
+                x, y = self.spot(n); e.move(at, off + j * 0.25 + 0.03, 0.55, x=x, y=y, r=90); self.mine.append(e)
+                n += 1; count.append((at, off + j * 0.25 + 0.5, "%d / %d" % (n, need)))
+        sc.text("Evidence", "Chứng cứ", 58, 438, 15, color="#cfd9ee", at=0, anim="none")
+        self.number(134, 438, "%d / %d" % (mine, need), count, color=BLUE, size=17)
+        self.theirs = [sc.card("back", self.OEV, *self.ospot(i), at=0, anim="none", r=270) for i in range(theirs)]
         return n
 
     def me(self, name, x, **k):
-        return self.sc.card(name, 92, x, 400, **k)
+        return self.sc.card(name, 90, x, self.ME, **k)
 
     def foe(self, name, x, sleeping=False, **k):
-        return self.sc.card(name, 92, x, 205, r=270 if sleeping else 180, **k)
+        return self.sc.card(name, 90, x, self.FOE, r=270 if sleeping else 180, **k)
 
     def hand(self, names, at=0, step=0.0, anim="none"):
         x0 = 640 - (len(names) - 1) * 47
-        return [self.sc.card(n, 86, x0 + i * 94, 575, at=at, off=i * step, anim=anim) for i, n in enumerate(names)]
+        return [self.sc.card(n, 82, x0 + i * 94, self.HAND, at=at, off=i * step, anim=anim) for i, n in enumerate(names)]
+
+    def gone(self, e, at, off):
+        """one of the opponent's cards goes to their Remove area"""
+        return e.move(at, off, 0.6, x=self.OREM[0], y=self.OREM[1], r=180, s=0.64)
 
     def say(self, en, vi, at, out=None, color=INK, box=GOLD):
-        e = self.sc.pill(en, vi, 640, 84, 26, at=at, color=color, box=box)
+        e = self.sc.pill(en, vi, self.sayx, self.SAY, 22, at=at, color=color, box=box)
         if out is not None:
             e.out(out)
         return e
@@ -236,9 +273,9 @@ def lesson2():
     t.file(3); t.number(*t.DECK, 32); t.evidence(2)
     for i, n in enumerate(("D01011", "D01009", "D01002")):
         t.me(n, 520 + i * 120, at=b, off=0.6 + i * 0.3)
-    s.ring(690, 152, 640, 400, at=b, off=0.2).out(c)
-    s.ring(236, 270, 134, 505, at=c, off=0.2).out(d)
-    s.ring(280, 130, 1134, 552, at=d, off=0.2)
+    s.ring(916, 140, 640, t.ME, at=b, off=0.2).out(c)
+    s.ring(180, 90, 268, 479, at=c, off=0.2).out(d); s.ring(140, 380, 92, 474, at=c, off=1.4).out(d)
+    s.ring(620, 90, 788, 479, at=d, off=0.2); s.ring(96, 232, 1188, 396, at=d, off=1.6)
     t.hand(["D01005", "D01010", "D01007", "D01015"])
     S.append(s)
 
@@ -300,8 +337,8 @@ def lesson3():
     t.partner.base.update(r=90); t.partner.move(b, 0.4, 0.5, r=0)
     x = t.me("D01009", 560, at=0, anim="none", r=90); x.move(b, 0.8, 0.5, r=0)
     y = t.me("D01011", 690, at=0, anim="none", r=90); y.move(b, 1.1, 0.5, r=0)
-    t.fly("back", t.DECK, (828, 575), b, 2.9, 86, keep=True).out(b, 3.6, 0.1)
-    s.card("D01007", 86, 828, 575, at=b, off=3.5, anim="fade")
+    t.fly("back", t.DECK, (828, t.HAND), b, 2.9, 82, keep=True).out(b, 3.6, 0.1)
+    s.card("D01007", 82, 828, t.HAND, at=b, off=3.5, anim="fade")
     t.say("Auto phase", "Giai đoạn Tự động", a, b); t.say("Wake up · draw 1", "Đánh thức · rút 1 lá", b, c); t.say("2 cards into FILE", "2 lá vào Khu FILE", c)
     S.append(s)
 
@@ -316,24 +353,24 @@ def lesson3():
               "Vậy Ayumi, cấp bốn, có thể vào Hiện trường ngay bây giờ. Còn Conan cấp bảy thì phải chờ.")
     d = s.say("The FILE area grows every turn, so your cards grow stronger as the game goes on.",
               "Khu FILE lớn lên mỗi lượt, nên các lá bạn đánh được sẽ ngày càng mạnh hơn.")
-    s.ring(62, 87, *t.FILE, at=b).out(d)
-    s.ring(86, 120, 593, 575, GREEN, at=b, off=2.2).out(c, 0.5)
-    H1[1].move(c, 0.8, 0.7, x=640, y=400, s=1.06)
-    s.pill("Level 7: not yet", "Cấp 7: chưa được", 700, 492, 19, "#ffffff", "#8a2f22", at=c, off=3.2).out(d)
+    s.ring(620, 90, 788, 479, at=b).out(d)
+    s.ring(82, 114, 593, t.HAND, GREEN, at=b, off=2.2).out(c, 0.5)
+    H1[1].move(c, 0.8, 0.7, x=640, y=t.ME, s=1.1)
+    s.pill("Level 7: not yet", "Cấp 7: chưa được", 687, 548, 18, "#ffffff", "#8a2f22", at=c, off=3.2).out(d)
     t.say("Main phase", "Giai đoạn Chính", a, b); t.say("4 FILE cards = level 4 or lower", "4 lá FILE = cấp 4 trở xuống", b, d); t.say("FILE grows by 2 each turn", "FILE tăng 2 lá mỗi lượt", d)
     S.append(s)
 
     # p.12
-    s = Scene("felt"); t = Table(s); t.file(6, []); t.number(*t.FILE, 6)
+    s = Scene("felt"); t = Table(s); t.file(6)
     a = s.say("There is a second way to play a card, called Next Hint. Take the top FILE card into your hand. Then you may play one card.",
               "Còn một cách nữa để đánh bài, gọi là Gợi ý kế tiếp. Lấy lá FILE trên cùng lên tay. Sau đó bạn được đánh một lá.")
     b = s.say("But your FILE area is now one card smaller, so think before you use it. And after a Next Hint, you can no longer play from your hand the normal way this turn.",
               "Nhưng Khu FILE của bạn giờ ít đi một lá, nên hãy suy nghĩ trước khi dùng. Và sau Gợi ý kế tiếp, trong lượt này bạn không thể đánh bài từ tay theo cách thường nữa.")
     c = s.say("When you are finished, the End phase ends your turn, and your opponent goes.", "Khi xong việc, giai đoạn Kết thúc khép lại lượt của bạn, và đến lượt đối thủ.")
     t.hand(["D01005", "D01010"])
-    t.fly("back", t.FILE, (734, 575), a, 2.6, 86, 0.6, keep=True).out(a, 3.4, 0.1)
-    s.card("D01012", 86, 734, 575, at=a, off=3.3, anim="fade").move(a, 6.6, 0.7, x=640, y=400, s=1.06)
-    s.pill("5", "5", 1040, 565, 22, "#ffffff", (9, 18, 30, 255), at=a, off=3.1, z=6)
+    t.files[5].move(a, 2.6, 0.6, x=734, y=t.HAND, r=0, s=1.24).out(a, 3.4, 0.1)
+    s.card("D01012", 82, 734, t.HAND, at=a, off=3.3, anim="fade").move(a, 6.6, 0.7, x=640, y=t.ME, s=1.1)
+    s.pill("5 / 7", "5 / 7", 522, 490, 20, BLUE, (9, 18, 30, 255), at=a, off=3.1, z=6)
     t.say("Next Hint: FILE 6 − 1 = 5", "Gợi ý kế tiếp: FILE 6 − 1 = 5", a, c); t.say("End phase", "Giai đoạn Kết thúc", c)
     S.append(s)
     S.append(ending([("Auto: wake up, draw 1, put 2 in FILE", "Tự động: đánh thức, rút 1, đặt 2 lá vào FILE"), ("Main: play one card from hand, and take your moves", "Chính: đánh một lá từ tay, và ra chiêu"),
@@ -349,7 +386,7 @@ def lesson4():
     S = [opening(4, "Finding evidence", "Tìm chứng cứ", [("Lesson four. Evidence is how you win, and the simplest way to get it is to deduce.",
          "Bài bốn. Chứng cứ giúp bạn chiến thắng, và cách đơn giản nhất để có nó là suy luận.")], ["D01002", "D01001", "D01004"])]
     # p.15
-    s = Scene("felt"); t = Table(s); t.file(6); t.evidence(1, 2, my=[(1, 4.2, 1), (2, 2.4, 2)])
+    s = Scene("felt"); t = Table(s); t.file(6); t.evidence(1, 2, my=[(1, 4.2, 1), (2, 2.4, 2), (3, 1.5, 1)])
     k = t.me("D01009", 540, at=0, anim="none"); sh = t.me("D01004", 740, at=0, anim="none")
     a = s.say("Evidence cards sit face down in your evidence area. Your Case tells you how many you need: usually seven if you go first, and six if you go second.",
               "Lá chứng cứ nằm úp trong Khu chứng cứ. Vụ án cho biết bạn cần bao nhiêu: thường là bảy nếu đi trước, và sáu nếu đi sau.")
@@ -357,10 +394,9 @@ def lesson4():
               "Để suy luận, hãy xoay ngang một nhân vật đang hoạt động, và nhận số chứng cứ bằng LP của nhân vật đó. Ayumi có một LP, nên lấy lá trên cùng của bộ bài làm chứng cứ.")
     c = s.say("Shinichi has two LP. One deduction, two pieces of evidence!", "Shinichi có hai LP. Một lần suy luận, hai chứng cứ!")
     d = s.say("Your Partner can deduce as well, every turn, and even on your very first turn.", "Cộng sự của bạn cũng suy luận được, mỗi lượt, kể cả ngay lượt đầu tiên.")
-    s.ring(100, 72, 192, 570, at=a, off=2.6).out(b)
+    s.ring(122, 87, *t.CASE, at=a, off=2.6).out(b)
     k.move(b, 2.4, 0.5, r=90); sh.move(c, 0.8, 0.5, r=90)
     t.partner.move(d, 1.0, 0.5, r=90)
-    e = s.card("back", 34, *t.DECK, at=d, off=1.5, anim="none", z=4); e.move(d, 1.55, 0.55, x=56 + 4 * 25, y=446)
     t.say("Goal: 7 going first · 6 going second", "Mục tiêu: 7 nếu đi trước · 6 nếu đi sau", a, b); t.say("Deduce: LP 1 = 1 evidence", "Suy luận: LP 1 = 1 chứng cứ", b, c)
     t.say("LP 2 = 2 evidence", "LP 2 = 2 chứng cứ", c, d); t.say("Your Partner deduces too", "Cộng sự cũng suy luận", d)
     S.append(s)
@@ -370,9 +406,9 @@ def lesson4():
               "Có một điều cần nhớ. Nhân vật vừa vào sân không thể suy luận hay tấn công ngay trong lượt đó. Nó phải chờ đến lượt sau của bạn.")
     b = s.say("Unless it has Swift, like this Conan. A Swift character can act at once.", "Trừ khi nó có Nhanh nhẹn, như lá Conan này. Nhân vật Nhanh nhẹn có thể hành động ngay.")
     x = t.me("D01012", 640, at=a, off=0.6).out(b)
-    s.pill("Just arrived: wait", "Vừa vào: phải chờ", 640, 484, 18, "#ffffff", "#8a2f22", at=a, off=2.0).out(b)
+    s.pill("Just arrived: wait", "Vừa vào: phải chờ", 640, 432, 18, "#ffffff", "#8a2f22", at=a, off=2.0).out(b)
     y = t.me("D01002", 640, at=b, off=0.4); y.move(b, 3.2, 0.5, r=90)
-    s.pill("Swift", "Nhanh nhẹn", 640, 484, 18, at=b, off=1.0)
+    s.pill("Swift", "Nhanh nhẹn", 640, 432, 18, at=b, off=1.0)
     S.append(s)
 
     s = Scene("felt"); t = Table(s); t.file(6); t.evidence(3, 2)
@@ -380,7 +416,7 @@ def lesson4():
     a = s.say("Your opponent has a way to stop you: Misdirect. Kir has Misdirect one.", "Đối thủ có cách để cản bạn: Đánh lạc hướng. Kir có Đánh lạc hướng một.")
     b = s.say("When you deduce, they can put Kir to sleep, and your character counts one LP less. Conan has one LP, so this time he finds nothing.",
               "Khi bạn suy luận, họ có thể cho Kir ngủ, và nhân vật của bạn bị trừ một LP. Conan có một LP, nên lần này cậu không tìm được gì.")
-    s.ring(92, 128, 640, 205, RED, at=a, off=1.6).out(b)
+    s.ring(90, 126, 640, t.FOE, RED, at=a, off=1.6).out(b)
     c0.move(b, 0.4, 0.5, r=90); m.move(b, 1.8, 0.5, r=270)
     t.say("Misdirect 1", "Đánh lạc hướng 1", a, b); t.say("LP 1 − 1 = 0 evidence", "LP 1 − 1 = 0 chứng cứ", b)
     S.append(s)
@@ -397,7 +433,7 @@ def lesson5():
     S = [opening(5, "Attack\nand defend", "Tấn công\nvà phòng thủ", [("Lesson five. Deducing finds evidence quietly. An Action goes out and fights for it.",
          "Bài năm. Suy luận là lặng lẽ tìm chứng cứ. Còn Hành động là lao ra để giành lấy nó.")], ["D01006", "D07012"])]
     # p.16-17
-    s = Scene("felt"); t = Table(s); t.file(6); t.evidence(3, 4)
+    s = Scene("felt"); t = Table(s, sayx=330); t.file(6); t.evidence(3, 4)
     r = t.me("D01006", 560, at=0, anim="none"); t.me("D01009", 700, at=0, anim="none")
     v = t.foe("D07012", 560, True, at=0, anim="none"); ki = t.foe("D07016", 740, at=0, anim="none")
     a = s.say("To take an Action, put one of your active characters to sleep and choose a target. There are two kinds: a character, or the opponent's Case.",
@@ -406,10 +442,10 @@ def lesson5():
               "Hãy tấn công nhân vật trước. Bạn chỉ được chọn nhân vật đang ngủ hoặc bị choáng. Vodka đã tấn công ở lượt trước, nên đang ngủ.")
     c = s.say("Now they meet in a Contact, and you compare AP. Ran has six thousand. Vodka has five thousand. Ran wins, and Vodka is removed.",
               "Giờ hai bên Tiếp xúc, và ta so sánh AP. Ran có sáu nghìn. Vodka có năm nghìn. Ran thắng, và Vodka bị loại bỏ.")
-    s.ring(128, 92, 560, 205, RED, at=b, off=2.0).out(c, 2)
-    s.arrow(560, 330, 560, 262, at=b, off=4.0, bend=0).out(c, 5.5)
+    s.ring(126, 90, 560, t.FOE, RED, at=b, off=2.0).out(c, 2)
+    s.arrow(560, 304, 560, 226, at=b, off=4.0, bend=0).out(c, 5.5)
     r.move(b, 4.0, 0.5, r=90)
-    v.move(c, 6.6, 0.6, x=52, y=100, r=180, s=0.68)
+    t.gone(v, c, 6.6)
     t.say("Action: a character, or the Case", "Hành động: vào nhân vật, hoặc Vụ án", a, b); t.say("Only asleep or stunned targets", "Chỉ nhắm nhân vật ngủ hoặc choáng", b, c); t.say("AP 6000  vs  AP 5000", "AP 6000  đấu  AP 5000", c)
     S.append(s)
 
@@ -426,19 +462,19 @@ def lesson5():
         s.text(en, vi, 810, yy, 27, "left", weight="bold", color=col, at=at, off=0.3, anim="left")
     S.append(s)
 
-    s = Scene("felt"); t = Table(s); t.file(6); t.evidence(3, 4)
+    s = Scene("felt"); t = Table(s, sayx=330); t.file(6); t.evidence(3, 4)
     r = t.me("D01002", 560, at=0, anim="none")
     v = t.foe("D07012", 560, True, at=0, anim="none"); ki = t.foe("D07010", 740, at=0, anim="none")
     a = s.say("But your opponent can guard. Any one of their active characters may step in, even one that has just arrived.",
               "Nhưng đối thủ có thể đỡ đòn. Bất kỳ một nhân vật đang hoạt động nào của họ cũng có thể bước ra, kể cả nhân vật vừa vào sân.")
     b = s.say("The guard goes to sleep and takes the place of the target. Now the Contact is with Rum, who also has six thousand AP. A tie, so Rum is removed!",
               "Nhân vật đỡ đòn chuyển sang ngủ và thay chỗ mục tiêu. Giờ Tiếp xúc diễn ra với Rum, cũng có sáu nghìn AP. Bằng nhau, nên Rum bị loại!")
-    s.arrow(560, 330, 560, 262, at=a, off=0.3, bend=0).out(b, 0.3)
+    s.arrow(560, 304, 560, 226, at=a, off=0.3, bend=0).out(b, 0.3)
     r.move(a, 0.3, 0.5, r=90)
-    s.ring(92, 128, 740, 205, BLUE, at=a, off=2.6).out(b, 0.4)
+    s.ring(90, 126, 740, t.FOE, BLUE, at=a, off=2.6).out(b, 0.4)
     ki.move(b, 0.4, 0.5, r=270)
-    s.arrow(600, 330, 720, 262, at=b, off=1.8, bend=0).out(b, 6.4)
-    ki.move(b, 8.4, 0.6, x=52, y=100, r=180, s=0.68)
+    s.arrow(600, 308, 718, 228, at=b, off=1.8, bend=0).out(b, 6.4)
+    t.gone(ki, b, 8.4)
     t.say("Guard: an active character steps in", "Đỡ đòn: một nhân vật đang thức bước ra", a, b); t.say("AP 6000  =  AP 6000: attacker wins", "AP 6000  =  AP 6000: bên tấn công thắng", b)
     S.append(s)
 
@@ -449,9 +485,9 @@ def lesson5():
               "Mục tiêu thứ hai là Vụ án của đối thủ. Nếu không ai đỡ đòn, hãy loại bỏ chứng cứ mới nhất của họ, và bạn nhận một chứng cứ.")
     b = s.say("They lose one, you gain one. That is a swing of two in the race, whatever your character's LP is. You can only attack a Case that has evidence, and if someone guards, it becomes a Contact.",
               "Họ mất một, bạn được một. Đó là chênh lệch hai trong cuộc đua, dù LP của nhân vật là bao nhiêu. Bạn chỉ tấn công được Vụ án có chứng cứ, và nếu có người đỡ đòn, sẽ thành Tiếp xúc.")
-    s.arrow(660, 330, 1040, 120, at=a, off=1.0, bend=0.1).out(b, 1)
+    s.arrow(712, 336, 1112, 200, at=a, off=1.0, bend=0.1).out(b, 1)
     r.move(a, 1.0, 0.5, r=90)
-    t.theirs[-1].move(b, 0.5, 0.6, x=52, y=100, s=1.7)
+    t.theirs[-1].move(b, 0.5, 0.6, x=t.OREM[0], y=t.OREM[1], r=180, s=1.07)
     t.say("Action on the Case", "Hành động vào Vụ án", a, b); t.say("Them −1, you +1", "Họ −1, bạn +1", b)
     S.append(s)
     S.append(ending([("Attack characters that are asleep, or the Case", "Tấn công nhân vật đang ngủ, hoặc Vụ án"), ("Higher AP wins, and the attacker wins ties", "AP cao hơn thắng, bằng nhau thì bên tấn công thắng"),
@@ -467,10 +503,10 @@ def lesson6():
     S = [opening(6, "Tricks\nand keywords", "Mánh\nvà từ khóa", [("Lesson six. A fight is not over until the hidden cards have spoken.",
          "Bài sáu. Trận đấu chưa kết thúc khi những lá bài giấu kín chưa lên tiếng.")], ["D01007", "D03001", "D07002"])]
     # p.17-18
-    s = Scene("felt"); t = Table(s); t.file(7); t.evidence(4, 4)
+    s = Scene("felt"); t = Table(s, sayx=390); t.file(7); t.evidence(4, 4)
     H1 = t.hand(["D01007", "D01010", "D01005"])
     c0 = t.me("D01002", 640, at=0, anim="none", r=90); g = t.foe("D07004", 640, True, at=0, anim="none")
-    s.arrow(640, 340, 640, 264, at=0, bend=0)
+    s.arrow(640, 304, 640, 226, at=0, bend=0)
     a = s.say("Conan, with six thousand AP, attacks Gin, who has seven thousand. It looks like Conan will fail. But each player may do one more thing.",
               "Conan có sáu nghìn AP, tấn công Gin có bảy nghìn. Có vẻ Conan sẽ thất bại. Nhưng mỗi người chơi còn được làm thêm một việc.")
     b = s.say("This is a Cut-in. Remove a card with Cut-in from your hand, and here, add two thousand AP. Conan now has eight thousand!",
@@ -479,9 +515,9 @@ def lesson6():
               "Người có AP thấp hơn được làm trước. Sau đó, người kia có thể đáp lại bằng Cut-in của mình.")
     d = s.say("If nobody answers, Gin is removed. Cut-ins work with cards of any colour, so even a weak character can be a strong surprise.",
               "Nếu không ai đáp lại, Gin bị loại. Cut-in dùng được với lá màu bất kỳ, nên ngay cả nhân vật yếu cũng có thể là bất ngờ lớn.")
-    H1[0].move(b, 1.4, 0.6, x=850, y=400, s=1.06).move(c, 0.2, 0.5, x=t.REM[0], y=t.REM[1], s=0.72)
-    s.pill("+2000", "+2000", 850, 484, 24, at=b, off=2.2).out(c, 0.2)
-    g.move(d, 1.2, 0.6, x=52, y=100, r=180, s=0.68)
+    H1[0].move(b, 1.4, 0.6, x=850, y=t.ME, s=1.1).move(c, 0.2, 0.5, x=t.REM[0], y=t.REM[1], s=0.7)
+    s.pill("+2000", "+2000", 850, 430, 22, at=b, off=2.2).out(c, 0.2)
+    t.gone(g, d, 1.2)
     t.say("AP 6000  vs  AP 7000", "AP 6000  đấu  AP 7000", a, b); t.say("6000 + 2000 = 8000", "6000 + 2000 = 8000", b, c); t.say("Lower AP acts first", "AP thấp hơn làm trước", c, d); t.say("Conan wins the Contact", "Conan thắng Tiếp xúc", d)
     S.append(s)
 
@@ -504,13 +540,13 @@ def lesson6():
     b = s.say("If it has a Flash of insight, you may use that effect for free. This one says: draw a card. So attacking a Case always carries a little risk.",
               "Nếu lá đó có Tia linh cảm, bạn được dùng hiệu ứng ấy miễn phí. Lá này ghi: rút một lá. Vì vậy tấn công Vụ án luôn có chút rủi ro.")
     o.move(a, 1.4, 0.5, r=270)
-    s.arrow(600, 270, 250, 540, at=a, off=1.4, bend=-0.12).out(b)
-    e = s.card("back", 34, 156, 446, at=0, anim="none", z=5); e.out(a, 5.0, 0.1)
-    f = s.card("D01003", 200, 156, 446, at=a, off=5.0, anim="none", s=0.17, z=9); f.move(a, 5.05, 0.7, x=640, y=360, s=1.35)
-    f.move(b, 7.2, 0.6, x=t.REM[0], y=t.REM[1], s=0.31)
-    t.fly("back", t.DECK, (640, 575), b, 5.6, 86, keep=True)
+    s.arrow(588, 214, 166, 330, at=a, off=1.4, bend=-0.12).out(b)
+    t.mine[3].out(a, 5.0, 0.1)
+    f = s.card("D01003", 200, *t.spot(3), at=a, off=5.0, anim="none", s=0.36, r=90, z=9); f.move(a, 5.05, 0.7, x=640, y=352, s=1.3, r=0)
+    f.move(b, 7.2, 0.6, x=t.REM[0], y=t.REM[1], s=0.29)
+    t.fly("back", t.DECK, (640, t.HAND), b, 5.6, 82, keep=True)
     t.say("They attack your Case", "Họ tấn công Vụ án của bạn", a).out(a, 5.0)
-    s.pill("Flash of insight: draw 1 card", "Tia linh cảm: rút 1 lá", 640, 84, 26, at=b, off=0.3).out(b, 7.0)
+    s.pill("Flash of insight: draw 1 card", "Tia linh cảm: rút 1 lá", 640, 122, 26, at=b, off=0.3).out(b, 7.0)
     S.append(s)
 
     s = Scene("wall")
@@ -539,32 +575,33 @@ def lesson7():
     S = [opening(7, "Solving the case", "Phá án", [("Lesson seven. Collecting evidence is not enough. You must also be ready to say: Case Solved!",
          "Bài bảy. Thu thập chứng cứ thôi là chưa đủ. Bạn còn phải sẵn sàng để hô: Phá án!")], ["D01016", "D01001"])]
     # p.13, p.5
-    s = Scene("felt"); t = Table(s); t.evidence(5, 3); t.file(7)
+    s = Scene("felt"); t = Table(s); t.evidence(5, 3); t.file(7, slots=8)
     a = s.say("Your Case has two phases. It starts in the case phase, and you cannot win yet. You need the solution phase.",
               "Vụ án có hai giai đoạn. Nó bắt đầu ở giai đoạn vụ án, và bạn chưa thể thắng. Bạn cần giai đoạn giải đáp.")
     b = s.say("To get there, use Assist. Your Partner goes to sleep and moves into the FILE area, where it counts as one more card.",
               "Để đến đó, hãy dùng Hỗ trợ. Cộng sự của bạn chuyển sang ngủ và vào Khu FILE, ở đó nó được tính là thêm một lá.")
     c = s.say("If you now have seven or more FILE cards, counting the Partner, your Case flips to the solution phase. And it never flips back.",
               "Nếu bây giờ bạn có từ bảy lá FILE trở lên, tính cả Cộng sự, Vụ án lật sang giai đoạn giải đáp. Và nó không bao giờ lật lại.")
-    s.ring(100, 72, 192, 570, at=a, off=0.4).out(b)
-    s.pill("Case phase", "Giai đoạn vụ án", 192, 632, 17, "#ffffff", "#3b4a5c", at=0, anim="none").out(c, 3.6)
-    t.partner.move(b, 1.4, 0.4, r=90).move(b, 2.2, 0.8, x=960, y=565)
-    s.pill("7 + 1 = 8", "7 + 1 = 8", 1000, 640, 22, at=b, off=3.4)
-    s.pill("Solution phase", "Giai đoạn giải đáp", 192, 632, 17, at=c, off=3.8)
-    s.ring(100, 72, 192, 570, at=c, off=3.8)
+    s.ring(122, 87, *t.CASE, at=a, off=0.4).out(b)
+    s.pill("Case phase", "Giai đoạn vụ án", 92, 406, 14, "#ffffff", "#3b4a5c", at=0, anim="none").out(c, 3.6)
+    t.partner.move(b, 1.4, 0.4, r=90).move(b, 2.2, 0.8, x=t.slot(7)[0], y=479)
+    s.pill("7 + 1 = 8", "7 + 1 = 8", 788, 556, 24, at=b, off=3.4)
+    s.pill("Solution phase", "Giai đoạn giải đáp", 92, 406, 14, at=c, off=3.8)
+    s.ring(122, 87, *t.CASE, at=c, off=3.8)
+    s.add(panel(W, H, (1, 3, 12, 135), 0), 640, 360, at=c, off=3.8, anim="fade", dur=1.2, z=-5)      # the lights go down, as in the game
     t.say("Two phases", "Hai giai đoạn", a, b); t.say("Assist: Partner into FILE", "Hỗ trợ: Cộng sự vào Khu FILE", b, c); t.say("7 or more FILE cards: solution phase", "Từ 7 lá FILE: giai đoạn giải đáp", c)
     S.append(s)
 
-    s = Scene("felt"); t = Table(s); t.evidence(7, 4); t.file(9)
+    s = Scene("felt"); t = Table(s, night=True); t.evidence(7, 4); t.file(9, slots=10)
     a = s.say("In your next Auto phase, the Partner comes back and wakes up. Now check three things.",
               "Ở giai đoạn Tự động kế tiếp, Cộng sự quay về và thức dậy. Giờ hãy kiểm tra ba điều.")
     b = s.say("One: your Case is in the solution phase. Two: you have as much evidence as your Case asks for. Three: your Partner is awake.",
               "Một: Vụ án đang ở giai đoạn giải đáp. Hai: bạn có đủ số chứng cứ mà Vụ án yêu cầu. Ba: Cộng sự đang thức.")
     c = s.say("Put your Partner to sleep, and declare Case Solved. You win the game!", "Cho Cộng sự ngủ, và tuyên bố Phá án. Bạn thắng!")
-    s.pill("Solution phase", "Giai đoạn giải đáp", 192, 632, 17, at=0, anim="none")
-    t.partner.base.update(x=960, r=90); t.partner.move(a, 1.4, 0.8, x=84, r=0)
-    for i, (off, en, vi, x, y, w, h) in enumerate(((0.3, "1. Solution phase", "1. Giai đoạn giải đáp", 192, 570, 100, 72), (3.2, "2. Enough evidence", "2. Đủ chứng cứ", 131, 446, 190, 50), (6.4, "3. Partner awake", "3. Cộng sự đang thức", 84, 555, 66, 92))):
-        s.pill(en, vi, 640, 330 + i * 62, 25, at=b, off=off, box=(9, 18, 30, 235), color=GREEN, z=9).out(c, 1.4)
+    s.pill("Solution phase", "Giai đoạn giải đáp", 92, 406, 14, at=0, anim="none")
+    t.partner.base.update(x=t.slot(9)[0], r=90); t.partner.move(a, 1.4, 0.8, x=t.PARTNER[0], r=0)
+    for i, (off, en, vi, x, y, w, h) in enumerate(((0.3, "1. Solution phase", "1. Giai đoạn giải đáp", 92, 346, 122, 87), (3.2, "2. Enough evidence", "2. Đủ chứng cứ", 92, 547, 101, 186), (6.4, "3. Partner awake", "3. Cộng sự đang thức", 226, 479, 62, 87))):
+        s.pill(en, vi, 640, 300 + i * 58, 24, at=b, off=off, box=(9, 18, 30, 235), color=GREEN, z=9).out(c, 1.4)
         s.ring(w, h, x, y, GREEN, at=b, off=off)
     t.partner.move(c, 0.4, 0.5, r=90)
     s.add(panel(W, 190, (33, 14, 6, 225), 0), 640, 330, at=c, off=1.6, anim="fade", z=10)
@@ -591,14 +628,14 @@ def lesson7():
     S.append(s)
 
     # p.20
-    s = Scene("felt"); t = Table(s); t.evidence(5, 5); t.file(8); t.number(*t.DECK, 1, [(0, 3.0, 0), (1, 2.6, 24)])
+    s = Scene("felt"); t = Table(s, night=True); t.evidence(5, 5); t.file(8); t.number(*t.DECK, 1, [(0, 3.0, 0), (1, 2.6, 24)])
     a = s.say("One last warning: watch your deck. Every draw, every FILE card, and every piece of evidence comes from it.",
               "Một cảnh báo cuối: hãy để ý bộ bài của bạn. Mỗi lần rút, mỗi lá FILE và mỗi chứng cứ đều lấy từ đó.")
     b = s.say("When it runs out, your Remove area is shuffled into a new deck, and your opponent gains one evidence. And if your Remove area is empty at that moment, you lose.",
               "Khi hết bài, Khu loại bỏ được xáo thành bộ bài mới, và đối thủ nhận một chứng cứ. Còn nếu lúc đó Khu loại bỏ trống, bạn thua.")
-    rm = s.card("D01005", 62, *t.REM, at=0, anim="none"); rm.move(b, 1.4, 0.6, x=t.DECK[0]).out(b, 2.1, 0.2)
-    s.ring(62, 87, *t.DECK, RED, at=a, off=0.5).out(b, 2)
-    n5 = s.card("back", 34, 146, 100, at=b, off=4.4, anim="none", z=4); n5.move(b, 4.45, 0.7, x=1226 - 5 * 25, y=220, r=180)
+    rm = s.card("D01005", 58, *t.REM, at=0, anim="none"); rm.move(b, 1.4, 0.6, y=t.DECK[1]).out(b, 2.1, 0.2)
+    s.ring(58, 81, *t.DECK, RED, at=a, off=0.5).out(b, 2)
+    n5 = s.card("back", t.OEV, *t.ODECK, at=b, off=4.4, anim="none", z=4); n5.move(b, 4.45, 0.7, x=t.ospot(5)[0], y=t.ospot(5)[1], r=270)
     t.say("Your deck runs out", "Bộ bài đã hết", a, b); t.say("New deck · opponent +1 evidence", "Bộ bài mới · đối thủ +1 chứng cứ", b)
     S.append(s)
     S.append(ending([("Assist with 7 or more FILE cards: solution phase", "Hỗ trợ khi có từ 7 lá FILE: giai đoạn giải đáp"), ("Enough evidence and an active Partner: Case Solved!", "Đủ chứng cứ và Cộng sự đang thức: Phá án!"),

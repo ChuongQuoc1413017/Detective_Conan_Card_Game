@@ -316,41 +316,21 @@ details.more .tool{margin-top:0;border:0;padding:0;box-shadow:none;background:no
 .say .face{font-size:2.6rem;line-height:1}
 .say h2{font-size:1.4rem;margin-bottom:6px}
 .say p{margin:0}
-.dside{margin-top:14px;padding:12px;border-radius:20px;background:var(--surface);border:3px solid var(--line);display:grid;gap:10px}
-.dside.me{border-color:var(--brown-line)}
-.dside>b{font-family:var(--font-display)}
-.dzones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.dz{border:2px solid var(--line);border-radius:14px;padding:8px;text-align:center;background:var(--bg);min-width:0}
-.dz small{display:block;color:var(--muted);font-weight:700}
-.dz strong{font-family:var(--font-display);font-size:1.35rem;display:block;line-height:1.2}
-.drow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;min-height:118px;border:2px dashed var(--line);border-radius:14px;padding:8px}
-.drow>small{width:100%;color:var(--muted);font-weight:700}
-.dc{width:84px;margin:0;font-size:.75rem;line-height:1.2;text-align:center}
-.dc img{width:100%;height:auto;aspect-ratio:215/300;border-radius:8px;display:block;margin-bottom:3px;background:var(--surface2)}
-.dc.sleep img{transform:rotate(90deg) scale(.72)}
-.dc.sleep figcaption::after{content:" 💤"}
-.dc.new figcaption::after{content:" ✨"}
 .hl{border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--accent);animation:pop .5s ease}
-.dc.hl{border-radius:10px}
 @keyframes pop{50%{transform:scale(1.04)}}
 .democtl{position:sticky;bottom:0;z-index:8;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:12px 0;background:var(--bg)}
-@media (max-width:560px){.dzones{grid-template-columns:repeat(2,minmax(0,1fr))}.dc{width:68px}}
+
 @media (prefers-reduced-motion:reduce){.hl{animation:none}.tile:hover{transform:none}}
 .goal div .t{display:block;background:none;border:0;box-shadow:none;padding:0}
 .goal div .t b{font-size:1.15rem}
 .goal i.ico{font-style:normal;font-size:2rem}
 .brand img{height:56px;width:150px}
-@media (min-width:760px){.dzones{grid-template-columns:repeat(7,minmax(0,1fr))}.dz{padding:6px 3px}.dz small{font-size:.75rem}.dz strong{font-size:1.15rem}}
 .demoside .democtl{position:static;background:none}
 .demoside .say{grid-template-columns:1fr;gap:6px;padding:16px}
 .demoside .say h2{font-size:1.25rem}
 @media (min-width:900px){
   .demogrid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start;margin-top:8px}
   .demoside{position:sticky;top:100px}
-  #dTable .dside:first-child{margin-top:16px}
-  #dTable .dzones{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #dTable .dc{width:68px}
-  #dTable .drow{min-height:0}
 }
 @media (max-width:899px){
   .demoside{position:sticky;bottom:0;z-index:8;display:flex;flex-direction:column;background:var(--bg);padding-bottom:4px}
@@ -397,9 +377,6 @@ footer{margin-left:auto;margin-right:auto;max-width:1080px}
 .c-partner .imgbtn.pos-file{opacity:.22;filter:grayscale(1);outline:2px dashed var(--brown-line);outline-offset:2px}
 .filepartner{display:block;width:max-content}
 .filepartner img.pt{display:block;height:110px;width:auto}
-.dc.away img{opacity:.22;filter:grayscale(1)}
-.dz .dc{margin:4px auto 0;width:56px}
-.dz .dc figcaption{display:none}
 
 /* ===== Deck builder ===== */
 main.wrap.deckpage{max-width:1240px}

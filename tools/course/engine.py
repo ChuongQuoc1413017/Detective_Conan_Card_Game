@@ -2,7 +2,8 @@
 
 A scene is a list of spoken lines (beats). Everything on screen is placed relative to a beat, so the same scene fits the
 English and the Vietnamese voice although their lines have different lengths. Only frames in which something moves are drawn.
-Needs macOS (for the encoder in encode.swift), Python 3 with Pillow and numpy, and the voices of voices.py.
+Needs macOS (for the encoder in encode.swift) and Python 3 with Pillow and numpy. The voices of voices.py are needed only for
+new or changed lines: to draw a lesson again with the same words, its recorded sound is taken from the finished video.
 """
 import os, re, json, shutil, struct, subprocess, wave, math, hashlib
 import numpy as np
@@ -63,12 +64,27 @@ def felt():
     return Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
 
 
+def brick(dark=0.0):
+    """the Play table's blue brick wall; dark: how far the lights are down (they go down in the solution phase)"""
+    im = Image.new("RGB", (W, H), "#0c2f72")
+    d = ImageDraw.Draw(im)
+    for row in range(H // 22 + 1):
+        for col in range(-1, W // 44 + 1):
+            x, y = col * 44 + (22 if row % 2 else 0), row * 22
+            d.rectangle([x + 1, y + 1, x + 42, y + 20], fill=("#0f3680", "#0d3278", "#113a87")[(row * 5 + col * 3) % 3])
+    yy, xx = np.mgrid[0:H, 0:W]
+    glow = np.exp(-(((xx - W / 2) / 560) ** 2 + ((yy - 330) / 330) ** 2))[..., None]
+    a = np.asarray(im).astype(float) * (0.5 + 0.5 * glow) + np.array([10, 34, 78]) * glow * 0.5
+    a = a * (1 - 0.55 * dark)
+    return Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+
+
 _bg = {}
 
 
 def background(name):
     if name not in _bg:
-        _bg[name] = {"wall": wall, "felt": felt}[name]()
+        _bg[name] = {"wall": wall, "felt": brick, "night": lambda: brick(1.0)}[name]()
     return _bg[name]
 
 
@@ -139,6 +155,24 @@ def ring(w, h, color=GOLD, r=12):
 
 def panel(w, h, fill=(8, 18, 24, 150), r=16, line=None):
     return rounded((w, h), r, fill, line, 2 if line else 0)
+
+
+def mat(w, h, tape=False):
+    """a dark zone of the table; tape: police tape in two corners, as in a Scene"""
+    im = panel(w, h, (9, 10, 13, 176), 13, (255, 255, 255, 30))
+    if tape:
+        d = ImageDraw.Draw(im)
+        for x0, y0 in ((13, 0), (w - 13 - 120, h - 9)):
+            strip = Image.new("RGBA", (120, 9), (12, 12, 12, 230)); sd = ImageDraw.Draw(strip)
+            for i in range(-1, 9):
+                sd.polygon([(i * 24, 9), (i * 24 + 12, 9), (i * 24 + 21, 0), (i * 24 + 9, 0)], fill=(224, 186, 34, 215))
+            im.paste(strip, (x0, y0), strip)
+    return im
+
+
+def place(w, h):
+    """a faint place for a card that is still missing"""
+    return rounded((w, h), 5, (255, 255, 255, 16), (255, 255, 255, 64), 1)
 
 
 def arrow(x0, y0, x1, y1, color="#ff6248", bend=0.18):
@@ -317,6 +351,41 @@ def speech(line, lang):
     return np.where(over, np.sign(x) * (0.5 + 0.28 * np.tanh((np.abs(x) - 0.5) / 0.28)), x)
 
 
+def recorded(lesson, lang, folder):
+    """The sound of a video made earlier, so its pictures can be drawn again without the voice models: -> (seconds of every spoken
+    line, samples) or None. The subtitles say when each line is spoken; if a line has changed since, this gives up."""
+    base = os.path.join(folder, "%s-%s" % (lesson["id"], lang))
+    if not (os.path.exists(base + ".vtt") and os.path.exists(base + ".mp4")):
+        return None
+    sec = lambda s: sum(float(x) * k for x, k in zip(s.split(":"), (3600, 60, 1)))
+    cues = [(sec(a), sec(b), t) for a, b, t in re.findall(r"(\S+) --> (\S+)\n(.+)", open(base + ".vtt", encoding="utf8").read())]
+    lens, i = [], 0
+    for sc in lesson["scenes"]:
+        for b in sc.beats:
+            cs = captions(b[lang])
+            if [c[2] for c in cues[i:i + len(cs)]] != cs:
+                return None
+            lens.append(cues[i + len(cs) - 1][1] - cues[i][0]); i += len(cs)
+    wav = os.path.join(WORK, "recorded-%s-%s.wav" % (lesson["id"], lang))
+    if not os.path.exists(wav):                                 # kept, so drawing several times does not wear the sound down
+        subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@44100", "-c", "1", base + ".mp4", wav], check=True)
+    with wave.open(wav) as f:
+        return lens, np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").astype(float) / 32768
+
+
+def has_voice(lesson, lang):
+    return all(os.path.exists(voice_file(b[lang], lang)) for sc in lesson["scenes"] for b in sc.beats)
+
+
+def lengths(lesson, lang, folder):
+    """-> (seconds of every spoken line, the finished sound of the old video or None)"""
+    if not has_voice(lesson, lang):
+        old = recorded(lesson, lang, folder)
+        if old:
+            return old
+    return [len(speech(b[lang], lang)) / SR for sc in lesson["scenes"] for b in sc.beats], None
+
+
 def music(seconds):
     """a quiet minor-key loop, made here from sine waves (so there is nothing to license)"""
     n = int(seconds * SR)
@@ -377,22 +446,23 @@ def captions(line):
     return [c.strip() for c in out]
 
 
-def build(lesson, lang, outdir, stills=None, rate=300000):
+def build(lesson, lang, outdir, stills=None, rate=300000, folder=None):
     """lesson: dict(n, id, title=(en, vi), scenes). Returns the length in seconds. stills: only draw these moments (for review)."""
     title = lesson["title"][0 if lang == "en" else 1]
+    said, sound = lengths(lesson, lang, folder or outdir); said = iter(said)
     t, plan, track, vtt = 0.0, [], [], ["WEBVTT", ""]
     for sc in lesson["scenes"]:
-        t0 = []; start = t; u = t + 0.5
+        t0, lens = [], []; start = t; u = t + 0.5
         for b in sc.beats:
-            x = speech(b[lang], lang); t0.append(u - start); track.append((u, x))
-            d = len(x) / SR
+            d = next(said); t0.append(u - start); lens.append(d)
+            if sound is None:
+                track.append((u, speech(b[lang], lang)))
             cs = captions(b[lang]); total = sum(len(c) for c in cs); c0 = u
             for c in cs:
                 c1 = c0 + d * len(c) / total
                 vtt += [stamp(c0) + " --> " + stamp(c1), c, ""]; c0 = c1
             u += d + b["pause"]
         t = u + 0.35
-        lens = [len(speech(b[lang], lang)) / SR for b in sc.beats]
         far = [max([off for e in sc.els for at, off, dur, to in e.keys if at == i] or [0]) for i in range(len(lens))]
         squeeze = [min(1.0, 0.86 * d / m) if m else 1.0 for d, m in zip(lens, far)]
         for e in sc.els:
@@ -426,7 +496,7 @@ def build(lesson, lang, outdir, stills=None, rate=300000):
             if v["a"] < 0.99:
                 m = m.point(lambda q, k=v["a"]: int(q * k))
             im.paste(p.convert("RGB") if p.mode != "RGB" else p, (round(x), round(y)), m)
-        im.paste(small, (W - small.size[0] - 18, 8), small)
+        im.paste(small, (W - small.size[0] - 18, 8 if sc.bg == "wall" else H - small.size[1] - 10), small)
         return im
 
     if stills is not None:
@@ -446,16 +516,16 @@ def build(lesson, lang, outdir, stills=None, rate=300000):
                 if "x" in to or "y" in to:
                     hits.append(a + at)
     n = int(math.ceil(total * SR))
-    mix = music(total) * 0.42
+    mix = music(total) * 0.42 if sound is None else sound[:n]
     sw = swish(); last = -1
-    for h in sorted(hits):
+    for h in sorted(hits) if sound is None else ():
         if h - last > 0.12:
             i = int(h * SR); mix[i:i + len(sw)] += sw[:max(0, len(mix) - i)]; last = h
     mix = np.pad(mix, (0, max(0, n - len(mix))))
     for at, x in track:
         i = int(at * SR); mix[i:i + len(x)] += x[:max(0, len(mix) - i)]
     peak = np.abs(mix).max()
-    mix = np.tanh(mix * 1.15) if peak > 0.8 else mix
+    mix = np.tanh(mix * 1.15) if peak > 0.8 and sound is None else mix
     os.makedirs(outdir, exist_ok=True)
     base = os.path.join(outdir, "%s-%s" % (lesson["id"], lang))
     wav = os.path.join(WORK, "%s-%s.wav" % (lesson["id"], lang))

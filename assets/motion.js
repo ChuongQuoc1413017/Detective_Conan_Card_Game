@@ -142,8 +142,8 @@ document.addEventListener("click",function(e){
 var counts=null;
 watch("#dSay",function(el){enter($$("h2,p",el),"left",60,300)});
 watch("#dTable",function(el){
-  var now=$$(".dz strong",el).map(function(s){return s.textContent});
-  if(counts)$$(".dz strong",el).forEach(function(s,i){if(counts[i]!==now[i])s.animate([{scale:1},{scale:1.55,color:"#c4392f"},{scale:1}],{duration:520,easing:"ease-out"})});
+  var now=$$(".dn",el).map(function(s){return s.textContent});
+  if(counts)$$(".dn",el).forEach(function(s,i){if(counts[i]!==now[i])s.animate([{scale:1},{scale:1.55,color:"#c4392f"},{scale:1}],{duration:520,easing:"ease-out"})});
   counts=now;
   enter($$(".dc.new",el),"deal",80,520);
 });

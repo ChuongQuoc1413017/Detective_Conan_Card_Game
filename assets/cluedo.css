@@ -263,3 +263,6 @@
   #clBtns .btn,#clBtns .btn:last-child{min-height:46px;font-size:.95rem}
   .arena .clp.asks .act-scroll{height:150px}.arena .tb-ask p,.arena .tb-ask .pbtns .btn{font-size:.95rem}
 }
+
+/* very narrow phones */
+@media (max-width:340px){.cl-picks{gap:4px}.cl-pick1{min-width:0;padding:8px 2px 6px}.cl-pawn.pick{--s:60px}.cl-pick1 b{font-size:.7rem;overflow-wrap:anywhere}}

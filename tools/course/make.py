@@ -16,13 +16,13 @@ def one(job):
     L = dict(COURSE[n - 1]); L["scenes"] = L["make"]()
     if not look:
         return n, lang, E.build(L, lang, OUT)
-    t, at = 0.0, []
+    t, at = 0.0, []; said = iter(E.lengths(L, lang, OUT)[0])
     for sc in L["scenes"]:                      # the last moment of every spoken line, when everything of it is on screen
         u = t + 0.5
         for b in sc.beats:
-            u += len(E.speech(b[lang], lang)) / E.SR; at.append(u); u += b["pause"]
+            u += next(said); at.append(u); u += b["pause"]
         t = u + 0.35
-    pics, total = E.build(L, lang, None, stills=[max(1.01, q) for q in at])
+    pics, total = E.build(L, lang, None, stills=[max(1.01, q) for q in at], folder=OUT)
     w, h = 480, 270; cols = 4
     sheet = E.Image.new("RGB", (cols * w, -(-len(pics) // cols) * h))
     for i, p in enumerate(pics):
@@ -40,7 +40,13 @@ if __name__ == "__main__":
     if not os.path.exists(enc) or os.path.getmtime(enc) < os.path.getmtime(src):
         subprocess.run(["swiftc", "-O", src, "-o", enc], check=True, stderr=subprocess.DEVNULL)
     jobs = [(n, l, opt.get("look")) for n in nums for l in langs]
-    E.speak_all([(b[l], l) for n in nums for sc in COURSE[n - 1]["make"]() for b in sc.beats for l in langs])
+    speak = []
+    for n in nums:
+        L = dict(COURSE[n - 1]); L["scenes"] = L["make"]()
+        for l in langs:
+            if E.has_voice(L, l) or not E.recorded(L, l, OUT):  # with the same words as before, the old recording is used
+                speak += [(b[l], l) for sc in L["scenes"] for b in sc.beats]
+    E.speak_all(speak)
     secs = {}
     with ProcessPoolExecutor(5) as pool:
         for n, l, s in pool.map(one, jobs):
