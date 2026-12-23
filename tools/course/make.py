@@ -40,6 +40,7 @@ if __name__ == "__main__":
     if not os.path.exists(enc) or os.path.getmtime(enc) < os.path.getmtime(src):
         subprocess.run(["swiftc", "-O", src, "-o", enc], check=True, stderr=subprocess.DEVNULL)
     jobs = [(n, l, opt.get("look")) for n in nums for l in langs]
+    E.speak_all([(b[l], l) for n in nums for sc in COURSE[n - 1]["make"]() for b in sc.beats for l in langs])
     secs = {}
     with ProcessPoolExecutor(5) as pool:
         for n, l, s in pool.map(one, jobs):

@@ -2,16 +2,15 @@
 
 A scene is a list of spoken lines (beats). Everything on screen is placed relative to a beat, so the same scene fits the
 English and the Vietnamese voice although their lines have different lengths. Only frames in which something moves are drawn.
-Needs macOS (the `say` voices and the encoder in encode.swift), Python 3 with Pillow and numpy.
+Needs macOS (for the encoder in encode.swift), Python 3 with Pillow and numpy, and the voices of voices.py.
 """
-import os, re, shutil, struct, subprocess, wave, math, hashlib
+import os, re, json, shutil, struct, subprocess, wave, math, hashlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WORK = os.environ.get("COURSE_WORK", "/tmp/conan-course")
 W, H, FPS, SR = 1280, 720, 30, 44100
-VOICE = {"en": ("Samantha", 172), "vi": ("Linh", 170)}
 AVENIR = "/System/Library/Fonts/Avenir Next.ttc"
 FACE = {"bold": 0, "demi": 2, "medium": 5, "heavy": 0}
 PAPER, GOLD, CREAM, INK = "#f8f2e8", "#ffc56b", "#fff4e2", "#21140c"
@@ -175,9 +174,9 @@ class El:
     def out(self, at, off=0.0, dur=0.3):
         return self.key(at, off, dur, a=0.0)
 
-    def resolve(self, t0):
-        """beats -> seconds"""
-        self.tl = sorted(((t0[at] + off, dur, to) for at, off, dur, to in self.keys), key=lambda k: k[0])
+    def resolve(self, t0, squeeze):
+        """beats -> seconds; squeeze: per beat, how much its movements are drawn together to fit a quickly spoken line"""
+        self.tl = sorted(((t0[at] + off * squeeze[at], dur, to) for at, off, dur, to in self.keys), key=lambda k: k[0])
 
     def state(self, t):
         v = dict(self.base)
@@ -212,7 +211,7 @@ class Scene:
     def __init__(self, bg="wall"):
         self.bg, self.beats, self.els = bg, [], []
 
-    def say(self, en, vi, pause=0.35):
+    def say(self, en, vi, pause=0.5):
         self.beats.append(dict(en=en, vi=vi, pause=pause))
         return len(self.beats) - 1
 
@@ -278,30 +277,44 @@ class Scene:
 
 
 # ---------------------------------------------------------------- sound
-SPOKEN = {
-    "en": [(r"\bAP\b", "A P"), (r"\bLP\b", "L P"), (r"\bFILE\b", "file"), (r"\bTCG\b", "T C G"), (r"\bCut-in", "cut in"), (r"\bGosho Aoyama\b", "Gosho Aoyama")],
-    "vi": [(r"\bAP\b", "A P"), (r"\bLP\b", "L P"), (r"\bFILE\b", "phai"), (r"\bTCG\b", "T C G"), (r"\bCut-in\b", "cắt in"), (r"\bbot\b", "bót"), (r"\bCase Closed\b", "Cây Clâu")],
-}
+VOICE_VERSION = "2"                                             # change this to have every line spoken again
+
+
+def voice_file(line, lang):
+    d = os.path.join(WORK, "voice"); os.makedirs(d, exist_ok=True)
+    return os.path.join(d, hashlib.md5(("%s|%s|%s" % (VOICE_VERSION, lang, line)).encode()).hexdigest() + ".wav")
+
+
+def speak_all(lines):
+    """lines: [(line, lang)]. Lines already spoken are kept, so a small change does not speak everything again."""
+    home = os.environ.get("COURSE_VOICES")
+    todo = {l: sorted({x for x, q in lines if q == l and not os.path.exists(voice_file(x, l))}) for l in ("en", "vi")}
+    if not any(todo.values()):
+        return
+    if not home:
+        raise SystemExit("Set COURSE_VOICES to the folder with the voice models: see voices.py")
+    runs = []
+    for l, xs in todo.items():
+        if xs:
+            p = os.path.join(WORK, "jobs-%s.json" % l)
+            json.dump([[x, voice_file(x, l)] for x in xs], open(p, "w", encoding="utf8"), ensure_ascii=False)
+            runs.append(subprocess.Popen([os.path.join(home, "env/bin/python"), os.path.join(os.path.dirname(__file__), "voices.py"), l, p], stderr=subprocess.DEVNULL))
+    if any([r.wait() for r in runs]):
+        raise SystemExit("the voices stopped with an error")
 
 
 def speech(line, lang):
-    """-> samples of one spoken line (kept, so a small change does not speak everything again)"""
-    for a, b in SPOKEN[lang]:
-        line = re.sub(a, b, line)
-    v, rate = VOICE[lang]
-    d = os.path.join(WORK, "voice"); os.makedirs(d, exist_ok=True)
-    p = os.path.join(d, hashlib.md5(("%s|%s|%s" % (v, rate, line)).encode()).hexdigest() + ".wav")
-    if not os.path.exists(p):
-        q = p[:-4] + ".%d.wav" % os.getpid()
-        subprocess.run(["say", "-v", v, "-r", str(rate), "-o", q, "--data-format=LEI16@22050", line], check=True)
-        os.replace(q, p)
-    with wave.open(p) as f:
+    """-> samples of one spoken line"""
+    with wave.open(voice_file(line, lang)) as f:
         x = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").astype(float) / 32768
-    loud = np.flatnonzero(np.abs(x) > 0.004)
+    loud = np.flatnonzero(np.abs(x) > 0.006)
     if not len(loud):
         raise RuntimeError("the voice said nothing: " + line)
-    x = x[max(0, loud[0] - 400):loud[-1] + 1600]
-    return np.interp(np.arange(len(x) * 2) / 2, np.arange(len(x)), x) * (0.13 / max(1e-6, np.sqrt(np.mean(x ** 2))))
+    x = x[max(0, loud[0] - 900):loud[-1] + 3500]
+    x = x * np.minimum(1, np.minimum(np.arange(len(x)) / 300, (len(x) - np.arange(len(x))) / 2500))
+    x = x * (0.13 / np.sqrt(np.mean(x ** 2)))
+    over = np.abs(x) > 0.5                                      # round off the loudest syllables instead of letting them crackle
+    return np.where(over, np.sign(x) * (0.5 + 0.28 * np.tanh((np.abs(x) - 0.5) / 0.28)), x)
 
 
 def music(seconds):
@@ -379,8 +392,11 @@ def build(lesson, lang, outdir, stills=None, rate=300000):
                 vtt += [stamp(c0) + " --> " + stamp(c1), c, ""]; c0 = c1
             u += d + b["pause"]
         t = u + 0.35
+        lens = [len(speech(b[lang], lang)) / SR for b in sc.beats]
+        far = [max([off for e in sc.els for at, off, dur, to in e.keys if at == i] or [0]) for i in range(len(lens))]
+        squeeze = [min(1.0, 0.86 * d / m) if m else 1.0 for d, m in zip(lens, far)]
         for e in sc.els:
-            e.cache, e.tl = {}, []; e.__dict__.pop("_s", None); e.resolve(t0)
+            e.cache, e.tl = {}, []; e.__dict__.pop("_s", None); e.resolve(t0, squeeze)
         plan.append((sc, start, t))
     total = t + 0.6
     small = tag(lesson["n"], lang, title)
