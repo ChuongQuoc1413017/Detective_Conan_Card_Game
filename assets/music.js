@@ -4,7 +4,7 @@
    The on/off choice is kept with the other game settings (assets/fx.js): music = null (follows Sound), true or false. */
 (function(){
 "use strict";
-var BPM=126,BEAT=60/BPM,SWING=0.64,VOLUME=0.4;
+var BPM=126,BEAT0=60/BPM,BEAT=BEAT0,mood=0,SWING=0.64,VOLUME=0.4;
 /* a bar has 8 swung eighths. Chords: root of the bass, then the notes of the chord (MIDI numbers) */
 var CH={
   Dm:[38,[53,57,59,62]],Gm:[43,[53,58,62,65]],Bb:[46,[53,56,62,65]],A7:[45,[55,58,61,64]],Em:[40,[55,58,62,64]],
@@ -50,6 +50,8 @@ var I={
     [-9,8].forEach(function(d){osc(c,"sawtooth",hz(m),t,e,l,d)});osc(c,"sawtooth",hz(m-12),t,e,l,3);
   },
   chord:function(c,o,t,notes){var l=low(c,1300,o);notes.forEach(function(m){osc(c,"triangle",hz(m),t,t+0.5,env(c,l,t,0.006,0.055,0.09))})},
+  drum:function(c,o,t){var g=env(c,o,t,0.004,0.34,0.07),x=osc(c,"sine",110,t,t+0.4,g);x.frequency.exponentialRampToValueAtTime(46,t+0.12)},
+  tremolo:function(c,o,t,m){osc(c,"sawtooth",hz(m),t,t+0.16,env(c,low(c,950,o),t,0.01,0.045,0.03))},
   noise:function(c,o,t,peak,d,type,f){
     if(!c._noise){var n=c.sampleRate,b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(var i=0;i<n;i++)x[i]=Math.random()*2-1;c._noise=b}
     var s=c.createBufferSource(),q=c.createBiquadFilter();s.buffer=c._noise;q.type=type;q.frequency.value=f;q.Q.value=type==="bandpass"?2.5:0.7;s.connect(q);q.connect(env(c,o,t,0.002,peak,d));s.start(t,Math.random()*0.4);s.stop(t+0.45);
@@ -57,8 +59,11 @@ var I={
 };
 /* when an eighth is played: the second of each pair comes late, which makes it swing */
 function at(e){return ((e>>1)+(e%2?SWING:0))*BEAT}
-/* plays bar number n (it goes round) starting at time t; returns when the next bar starts */
+/* plays bar number n (it goes round) starting at time t; returns when the next bar starts.
+   mood 1 (a case is in its solution phase): the whole band plays. mood 2 (about to be solved): faster, with a drum on every
+   beat, a ticking clock and trembling strings underneath. A change of mood is heard from the next bar. */
 function bar(c,out,n,t){
+  BEAT=BEAT0*(mood===2?0.91:mood===1?0.97:1);
   var b=BARS[n%BARS.length],next=BARS[(n+1)%BARS.length],ch=CH[b.c],r=ch[0],to=CH[next.c][0],i;
   /* walking bass: root, chord notes, then a half step above or below the next root */
   var third=ch[1].find(function(m){var d=(m-r)%12;return d===3||d===4})||r+7,walk=[r,r+(third-r)%12,r+7,to+(to>r?-1:1)];
@@ -66,9 +71,15 @@ function bar(c,out,n,t){
   for(i=0;i<4;i++)I.bass(c,out,t+i*BEAT,walk[i],BEAT);
   /* finger snaps on 2 and 4, brushes, off-beat chords */
   [1,3].forEach(function(k){I.noise(c,out,t+k*BEAT,0.16,0.025,"bandpass",2300)});
-  if(b.full)for(i=0;i<8;i++)if(i%2===0||i%4===3)I.noise(c,out,t+at(i),i%4===2?0.05:0.03,0.03,"highpass",6500);
-  if(b.full)[1,n%2?6:5].forEach(function(e){I.chord(c,out,t+at(e),ch[1])});
-  if(b.full>1&&b.lead!=="strings")I.strings(c,out,t,ch[1][3]+(n%2?0:12)-12,BEAT*3.6,true);
+  var full=Math.max(b.full,mood);
+  if(mood===2){
+    for(i=0;i<4;i++)I.drum(c,out,t+i*BEAT);
+    for(i=0;i<8;i++)I.noise(c,out,t+i*BEAT/2,i%2?0.05:0.08,0.012,"bandpass",i%2?3200:4200);
+    for(i=0;i<16;i++)I.tremolo(c,out,t+i*BEAT/4,ch[1][i%8<4?0:1]);
+  }
+  if(full)for(i=0;i<8;i++)if(i%2===0||i%4===3)I.noise(c,out,t+at(i),i%4===2?0.05:0.03,0.03,"highpass",6500);
+  if(full)[1,n%2?6:5].forEach(function(e){I.chord(c,out,t+at(e),ch[1])});
+  if(full>1&&b.lead!=="strings")I.strings(c,out,t,ch[1][3]+(n%2?0:12)-12,BEAT*3.6,true);
   if(b.fill)[5,6,7].forEach(function(e){I.noise(c,out,t+at(e),0.05+0.03*(e-5),0.04,"bandpass",900)});
   b.m.forEach(function(x){var s=at(x[0]);I[b.lead](c,out,t+s,x[2],Math.max(0.12,(x[0]+x[1]>=8?4*BEAT:at(x[0]+x[1]))-s-0.03))});
   return t+4*BEAT;
@@ -99,9 +110,9 @@ document.addEventListener("visibilitychange",function(){if(!playing)return;if(do
 function wanted(S){return S.music===null||S.music===undefined?!!S.sound:!!S.music}
 window.ConanMusic={wanted:wanted,
   /* called after every redraw; open: a game is on the table */
-  sync:function(open,S){if(open&&wanted(S))start();else stop()},
-  state:function(){return {playing:playing,audio:AC&&AC.state,bar:n}},
+  sync:function(open,S,m){mood=m||0;if(open&&wanted(S))start();else stop()},
+  state:function(){return {playing:playing,audio:AC&&AC.state,bar:n,mood:mood}},
   /* for checking the sound without speakers: plays the first bars into any audio context */
-  score:{bars:BARS.length,seconds:BARS.length*4*BEAT,volume:VOLUME,play:function(c,count){var o=output(c,VOLUME),t=0.05;for(var i=0;i<count;i++)t=bar(c,o,i,t);return t}}
+  score:{bars:BARS.length,seconds:BARS.length*4*BEAT0,volume:VOLUME,play:function(c,count,from,m){var o=output(c,VOLUME),t=0.05,was=mood;mood=m||0;for(var i=0;i<count;i++)t=bar(c,o,(from||0)+i,t);mood=was;return t}}
 };
 })();

@@ -877,7 +877,7 @@ function pickBoard(sx, sy) {
 /* ---------- drawing ---------- */
 var STARS = []; for (var si = 0; si < 170; si++) STARS.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.3 + 0.3, d: Math.random() * 0.6 + 0.2, a: Math.random() * 0.6 + 0.25 });
 var fxList = [];
-function fxAt(l, p, big) { var o = boardPos(l, p); fxList.push({ x: o.x + BW / 2, y: o.y + BH / 2, t0: performance.now(), big: big }); dirty = true; }
+function fxAt(l, p, big) { var o = boardPos(l, p); fxList.push({ x: o.x + BW / 2, y: o.y + BH / 2, t0: performance.now(), big: big }); dirty = true; if (big && FX.rift && K.on()) FX.rift(L("New timeline!", "Dòng thời gian mới!"), L("The past has changed", "Quá khứ đã thay đổi")); }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function hexA(hex, a) { var v = parseInt(hex.slice(1), 16); return "rgba(" + (v >> 16 & 255) + "," + (v >> 8 & 255) + "," + (v & 255) + "," + a + ")"; }
 function arrow(a, b, col, w) {

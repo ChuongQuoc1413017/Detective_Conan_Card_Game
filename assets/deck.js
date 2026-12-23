@@ -93,6 +93,26 @@ function add(num){
   else{var why=blocked(c);if(why){say(why);return}deck.list[num]=(deck.list[num]||0)+1}
   say(T("Added ","Đã thêm ")+c.name+".");save();renderAll();
 }
+/* effects (assets/fx.js): the card flies into the deck list, and a complete deck gets a moment of its own */
+function complete(){return !!byNum[deck.partner]&&!!byNum[deck.caze]&&total()===DECK_SIZE}
+function flyIn(b){
+  var F=window.ConanFX,c=byNum[b.dataset.add];if(!F||!F.fly||!F.on()||!c)return;
+  var box=b.closest(".cc,#view,li"),img=box&&box.querySelector(".cc-img img,img"),from=F.rectOf(img||b),was=JSON.stringify(deck),full=complete();
+  if(!img){var d=document.createElement("div");d.innerHTML=pic(c,"");img=d.firstChild;from={x:from.x-20,y:from.y-30,w:63,h:88}}
+  setTimeout(function(){
+    if(JSON.stringify(deck)===was)return; /* the limit was reached: nothing was added */
+    function spot(){var t=$("#deck .dcount"),r=t&&F.rectOf(t);return r&&r.y<innerHeight-20&&r.y+r.h>0?t:$("#jump")}
+    F.fly(img,from,F.rectOf(spot())||{x:innerWidth/2,y:innerHeight,w:10,h:10},function(){
+      var t=spot();if(t&&t.animate)t.animate([{scale:"1"},{scale:"1.08"},{scale:"1"}],{duration:F.dur(260)});
+      if(!full&&complete())celebrateDeck();
+    });
+  },0);
+}
+function celebrateDeck(){
+  var picks=mainCards().filter(function(c,i,a){return c.img&&a.indexOf(c)===i}).sort(function(a,b){return isRare(b)-isRare(a)||b.cost-a.cost}).slice(0,5);
+  picks.splice(Math.floor(picks.length/2),0,byNum[deck.partner]);
+  ConanFX.deckDone({pics:picks.map(function(c){return pic(c,"")}),title:T("Deck complete!","Bộ bài hoàn chỉnh!"),sub:T("40 cards, a Partner and a Case. Ready to play!","40 lá, một Cộng sự và một Vụ án. Sẵn sàng chơi!")});
+}
 function remove(num){
   if(deck.partner===num)deck.partner=null;
   else if(deck.caze===num)deck.caze=null;
@@ -355,7 +375,7 @@ document.addEventListener("click",function(e){
   if(e.target.closest("#samplebtn")){sampleHand();return}
   var b=e.target.closest("[data-add],[data-remove],[data-view],[data-close]");if(!b||b.disabled)return;
   if(b.hasAttribute("data-close"))$("#view").close();
-  if(b.dataset.add)add(b.dataset.add);
+  if(b.dataset.add){flyIn(b);add(b.dataset.add)}
   else if(b.dataset.remove)remove(b.dataset.remove);
   else if(b.dataset.view)view(b.dataset.view);
 });

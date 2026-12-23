@@ -331,7 +331,8 @@ var E = (function () {
       if (dry) return "";
       var txt = [clueName(a.s, 0) + " · " + clueName(a.t, 0) + " · " + clueName(a.p, 0), clueName(a.s, 1) + " · " + clueName(a.t, 1) + " · " + clueName(a.p, 1)];
       say(st, "📣 " + nm(st, pi) + " accuses: " + txt[0] + "!", "📣 " + nmv(st, pi) + " buộc tội: " + txt[1] + "!");
-      if (a.s === st.cf[0] && a.t === st.cf[1] && a.p === st.cf[2]) {
+      st.acc = { pi: pi, a: [a.s, a.t, a.p], ok: a.s === st.cf[0] && a.t === st.cf[1] && a.p === st.cf[2] };
+      if (st.acc.ok) {
         st.over = { w: pi, why: "accuse" };
         say(st, "🏆 Correct! " + nm(st, pi) + " cracked the mystery.", "🏆 Chính xác! " + nmv(st, pi) + " đã giải được bí ẩn.");
       } else {
@@ -777,13 +778,20 @@ function nextTurn() {
   if (G.s.turn !== HUMAN) { G.busy = true; render(); setTimeout(runBot, 700); }
   else { G.busy = false; render(); }
 }
+/* the last accusation, played out before the table shows what came of it */
+async function accuseScene() {
+  var x = G.s.acc; if (!x || x === G.accSeen) return; G.accSeen = x;
+  if (!FX.accuse || !FX.on() || !K.on()) return;
+  await FX.accuse({ face: face(G.s.P[x.pi].key, "big", null, seatName(x.pi)), name: x.pi === HUMAN ? L("You", "Bạn") : seatName(x.pi), says: x.pi === HUMAN ? L("accuse…", "buộc tội…") : L("accuses…", "buộc tội…"), ok: x.ok,
+    cards: x.a.map(function (c) { return { icon: clueIcon(c), name: E.clueInfo(c).n[li()] }; }), verdict: x.ok ? L("Correct!", "Chính xác!") : L("Wrong!", "Sai rồi!") });
+}
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 async function runBot() {
   var st = G.s, pi = st.turn, me = G;
   function alive() { return G === me && !st.over; }
   var sol = E.solution(st, pi);
   E.botMove(st, pi); render(); await sleep(650); if (G !== me) return;
-  if (sol || E.rl.on(st, pi)) { E.botAccuse(st, pi); render(); if (st.over) return finish(); }
+  if (sol || E.rl.on(st, pi)) { E.botAccuse(st, pi); await accuseScene(); if (G !== me) return; render(); if (st.over) return finish(); }
   E.botCards(st, pi); await strikes(); if (G !== me) return; render(); await sleep(650); if (!alive()) return st.over && G === me ? finish() : void 0;
   while (!E.canSuggest(st, pi)) {
     var pk = E.botPick(st, pi), sg = E.startSuggest(st, pi, pk.s, pk.t, pk.p); render(); await sleep(700); if (G !== me) return;
@@ -795,7 +803,7 @@ async function runBot() {
     } else if (sg.j >= 0) E.finishSuggest(st, sg, E.botShow(st, sg.j, sg));
     render(); await sleep(600); if (G !== me) return;
   }
-  E.botAccuse(st, pi); render();
+  E.botAccuse(st, pi); await accuseScene(); if (G !== me) return; render();
   if (st.over) return finish();
   await sleep(350); if (G !== me) return;
   E.endTurn(st);
@@ -807,6 +815,7 @@ async function doAct(name, a) {
   if (!G || G.busy || G.s.turn !== HUMAN) return;
   var n = G.s.log.length ? G.s.log[G.s.log.length - 1].n : 0, me = G, err = E.act(G.s, HUMAN, name, a);
   if (err) { flash(errText(err)); return; }
+  if (name === "accuse") { G.busy = true; await accuseScene(); if (G !== me) return; G.busy = false; }
   if (name === "attack") {
     G.busy = true; await strikes(); if (G !== me) return; G.busy = false;
     /* guards and Cut-ins are automatic: say how it went */
@@ -887,8 +896,8 @@ $("clModal").addEventListener("click", function (e) {
     render();
   } else if (m === "accuse") {
     var a = { s: val("s"), t: val("t"), p: val("p") }; if (a.s < 0 || a.t < 0 || a.p < 0) { modalErr(); return; }
-    closeModal(); doAct("accuse", a);
-    if (!G.s.over) openModal('<h3>❌ ' + L("Not quite!", "Chưa đúng!") + "</h3><p>" + L("At least one of those is wrong. You can't suggest or accuse any more, but you can still win by solving your own case in the card game.", "Ít nhất một lá sai. Bạn không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn có thể thắng bằng cách phá vụ án của mình trong phần chơi bài.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
+    closeModal(); var g0 = G;
+    doAct("accuse", a).then(function () { if (G === g0 && G.s.acc && G.s.acc.pi === HUMAN && !G.s.over) openModal('<h3>❌ ' + L("Not quite!", "Chưa đúng!") + "</h3><p>" + L("At least one of those is wrong. You can't suggest or accuse any more, but you can still win by solving your own case in the card game.", "Ít nhất một lá sai. Bạn không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn có thể thắng bằng cách phá vụ án của mình trong phần chơi bài.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>'); });
   }
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("clModal").hidden && !showResolve) closeModal(); });

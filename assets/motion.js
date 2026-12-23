@@ -105,6 +105,7 @@ function confetti(){
     bit(left?-10:w+10,innerHeight*.75,(left?1:-1)*(40+Math.random()*w*.5),-(120+Math.random()*innerHeight*.6),{size:8,tall:1.5,color:COLORS[i%5],fall:innerHeight*.8,peak:.35,ms:1900+Math.random()*1200});
   }
 }
+document.addEventListener("mo-confetti",confetti);
 function shake(el){if(on()&&el)el.animate([{translate:"0"},{translate:"-8px"},{translate:"7px"},{translate:"-5px"},{translate:"3px"},{translate:"0"}],{duration:380})}
 
 /* ---------- parts of a page that are redrawn when you use them ---------- */

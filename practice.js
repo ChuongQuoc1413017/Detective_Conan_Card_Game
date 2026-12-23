@@ -602,6 +602,7 @@ async function onLeave(o,c,why){
   if(why==="lost the Contact"&&G.p[1-o.i].scene.some(function(x){return has(x,"noFoeLeaveOnKO")})){log(TT(c.n+"'s leave-the-Scene ability does not activate.","Năng lực rời sân của "+c.n+" không kích hoạt."));return}
   if(c.custom){G.leaving={c:c,o:o};try{await trigger(o,c,"leave",{byContact:why==="lost the Contact",byOwnFx:G.curOwner===o.i&&!G.payingCost&&why!=="lost the Contact"&&why!=="switch"})}finally{G.leaving=null}return}
   if(G.cur===o.i)return;
+  if(c.leave)abilityFx(o,c,"leave");
   if(c.leave==="jiro"){draw(o,1);log(nm(o.i)+" draw"+(o.i?"s":"")+" 1 card (Jirokichi).")}
   else if(c.leave==="jodie"){
     var op2=G.p[1-o.i];
@@ -652,6 +653,7 @@ async function mrEnters(p,ch){
   paMR(p).forEach(function(x){p.pa.splice(p.pa.indexOf(x),1);p.rem.push(x.base);log(x.n+TT(" is removed from the Partner area (MR rule: a new MR entered)."," bị loại khỏi khu Cộng sự (luật MR: có MR mới vào sân)."))});
 }
 async function onEnter(p,ch){
+  if(!ch.custom&&ch.enter)abilityFx(p,ch,"enter");
   if(ch.custom)await trigger(p,ch,"enter",{});
   else if(ch.enter==="snipe")await snipe(p,ch);
   else if(ch.enter==="boost")await boost(p,ch);
@@ -1175,6 +1177,7 @@ async function runAbility(p,src,a,ctx){
   if((G.depth||0)>10)return;
   G.depth=(G.depth||0)+1;
   var prevSrc=G.curSrc,prevOwner=G.curOwner,prevHits=G.hits,prevCost=G.costHits;G.curSrc=src;G.curOwner=p.i;G.hits=[];
+  if((a.steps||[]).length)abilityFx(p,src,a.trig);
   try{
     var did=await runSteps(p,src,a.steps||[],ctx||{});
     if(did&&a.once)markUsed(src,a);
@@ -3359,7 +3362,7 @@ function declReason(p,c){
 }
 async function useDecl(p,c){
   if(c.decl==="fx"||!c.decl)return useCustomDecl(p,c);
-  c.usedTurn=true;
+  c.usedTurn=true;abilityFx(p,c,"decl");
   if(c.decl==="conan4"){
     var others=p.scene.filter(function(x){return x!==c&&x.state==="active"});
     var opts=others.map(function(x){return {l:x.n+" (AP "+apOf(x,p)+")",v:x.uid}});
@@ -3461,6 +3464,7 @@ async function contactRun(){
       G.p[pl].hand=G.p[pl].hand.filter(function(c){return c.uid!==card.uid});G.p[pl].rem.push(card);
       var gain=CV(card),granted=handCut(me,card)&&gain===handCut(me,card)&&!(card.cut&&ready(card.cut,me,card));
       log(nm(pl)+" play"+(pl?"s":"")+" the Cut-in "+card.n+" (AP +"+gain+").");
+      if(fxOn()&&FX.on()&&FX.cutin)await FX.cutin({img:cimg(card.set,card.img,"fxim",""),name:nmz(card.n),gain:"AP +"+gain,side:pl===0?"me":"op",color:(CALLCOL[me.def.color]||CALLCOL.blue)[0]});
       var uc=await foeUsed(me,"oppCutin",{card:card,contact:s.pair,negate:false});
       if(!uc.negate)await foeUsed(me,"oppCutinOrDisguise",{card:card,contact:s.pair});
       if(uc.negate){gain=0;log(TT("The Cut-in's effect is cancelled.","Hiệu ứng Cut-in bị vô hiệu."))}
@@ -4373,6 +4377,8 @@ async function startGame(keyA,keyB,sim,bots,opts){
   try{
     log((G.hot?"Player "+(first+1)+" goes":first===0?"You go":"The opponent goes")+" first (coin toss). Case levels: first player "+G.p[first].lv+" evidence, second player "+G.p[1-first].lv+". Each side draws 5 cards.");
     [0,1].forEach(function(i){draw(G.p[i],5)});
+    var intro=fxOn()&&FX.on()&&!!FX.versus;
+    if(intro){render();await vsIntro(first)}
     var humanMull=!G.sim;
     for(var hm=0;humanMull&&hm<(G.hot?2:1);hm++){
       if(hm===1)await handOff();
@@ -4397,7 +4403,7 @@ async function startGame(keyA,keyB,sim,bots,opts){
         log(nm(i)+" redraw"+(i?"s ":" ")+ab.length+" card"+(ab.length>1?"s":"")+".");
       }
     });
-    say("start");
+    if(!intro)say("start");
     for(;;){
       G.turn++;G.cur=(first+G.turn-1)%2;
       if(G.sim&&G.turn>200){G.over={w:-1,why:"turn cap"};throw OVER}
@@ -4603,6 +4609,31 @@ function solveFx(p){
   return FX.manga({face:callFace(d),color:col[0],color2:col[1],name:nmz(d.partner.n),jp:alt?"":c.jp,quote:callLine(alt&&(c.alt||CALL.any.alt)||c.solve),title:alt?TT("Evidence destroyed!","Đã xóa sạch chứng cứ!"):TT("Case solved!","Phá án!")});
 }
 
+/* the start of a match (assets/fx.js, versus) */
+async function vsIntro(first){
+  function one(p){var d=p.def;return {face:callFace(d),color:(CALLCOL[d.color]||CALLCOL.blue)[0],name:nmz(d.partner.n),line:sayLine(CALL[d.key]?d.key:"any","start"),
+    who:G.hot?TT("Player "+(p.i+1),"Người chơi "+(p.i+1)):p.i?TT("Opponent","Đối thủ")+" · "+(LANG==="vi"?V(BOTS[lvlOf(1)].name):BOTS[lvlOf(1)].name):TT("You","Bạn")}}
+  await FX.versus({me:one(G.p[0]),op:one(G.p[1]),first:first?"op":"me",result:G.hot?TT("Player "+(first+1)+" goes first!","Người chơi "+(first+1)+" đi trước!"):first?TT("The opponent goes first!","Đối thủ đi trước!"):TT("You go first!","Bạn đi trước!")});
+  FX.deal([].slice.call(root.querySelectorAll(".mat-me .pc,.mat-op .card-back")).sort(function(a,b){var i=function(x){return [].indexOf.call(x.parentNode.children,x)};return i(a)-i(b)}),function(el){return zoneRect({p:el.classList.contains("pc")?0:1,z:"deck"})});
+}
+/* a character's ability goes off: kind is how it started */
+var ABKIND={enter:["On entry","Khi vào sân"],decl:["Declared ability","Năng lực tuyên bố"],leave:["On leaving","Khi rời sân"],end:["End of turn","Cuối lượt"],oppEnd:["End of turn","Cuối lượt"],main:["Start of turn","Đầu lượt"],deduce:["When deducing","Khi suy luận"],action:["When attacking","Khi Hành động"],guard:["When guarding","Khi cản"],ko:["After winning a Contact","Sau khi thắng Tiếp xúc"]};
+function abilityFx(p,c,kind){
+  if(!fxOn()||!FX.on()||!FX.ability||!c||c.t==="e"||c.isCase||!c.n)return;
+  var now=Date.now();if(G.abU===c.uid&&now-G.abAt<900)return;G.abU=c.uid;G.abAt=now;
+  (G.fxq=G.fxq||[]).push({k:"abil",p:p.i,c:c,kind:kind});
+}
+function showAbility(e){
+  var side=e.p===0?"me":"op",k=ABKIND[e.kind]||["Ability","Năng lực"],box=document.createElement("div");box.innerHTML=String(e.c.txt||"");
+  var t=(LANG==="vi"?V(box.textContent):box.textContent).replace(/\s+/g," ").trim();if(t.length>96)t=t.slice(0,94).replace(/\s\S*$/,"")+"…";
+  FX.ability({side:side,name:nmz(e.c.n),kind:TT(k[0],k[1]),text:t,el:function(){return root.querySelector('.slot[data-u="'+e.c.uid+'"]')},area:function(){var r=zoneRect({p:e.p,z:"scene"});return r&&{x:r.x+r.w/2-40,y:r.y+r.h/2-10,w:80,h:20}}});
+}
+/* how tense the match is, for the music: 2 = someone is about to solve the case, 1 = a case is in its solution phase */
+function matchMood(){
+  if(!G||G.over||!G.p)return 0;
+  return G.p.some(function(p){return p.phase==="solution"&&p.lv-p.ev.length<=1})?2:G.p.some(function(p){return p.phase==="solution"})?1:0;
+}
+
 /* ---------- hint for the player ---------- */
 var SUG=null;
 function suggest(){var t=suggest0();return t}
@@ -4711,13 +4742,14 @@ function afterRender(before){
   });
   if(known&&FX.on()){
     Object.keys(now).forEach(function(u){var a=PREVZ[u],b=now[u];
-      if(b.z==="scene"&&(!a||a.z!=="scene")){var el=root.querySelector('.slot[data-u="'+u+'"]');if(el)FX.land(el)}
+      if(b.z==="scene"&&(!a||a.z!=="scene")){var el=root.querySelector('.slot[data-u="'+u+'"]');if(el){FX.land(el);var hi=findChar(+u);if(hi&&hi.lv>=7&&FX.holo)FX.holo(function(){return root.querySelector('.slot[data-u="'+u+'"]')},b.p===0?"me":"op")}}
       if(a&&a.z==="scene"&&b.z!=="scene"&&before&&before[u])FX.burst(before[u].r,"ko");
     });
     /* cards turn when they fall asleep or wake up */
     Object.keys(st).forEach(function(u){
       if(PREVS[u]===undefined||PREVS[u]===st[u])return;
       var im=u.charAt(0)==="p"?root.querySelector((u==="p0"?".mat-me":".mat-op")+" .c-partner img.pt"):root.querySelector('.slot[data-u="'+u+'"] .art');
+      if(im&&u.charAt(0)==="p"&&st[u]==="file"&&FX.walk){FX.walk(zoneRect({p:+u.slice(1),z:"pa"}),zoneRect({p:+u.slice(1),z:"file"}),im);return}
       if(im)FX.turn(im,turnAngle[PREVS[u]]||0,turnAngle[st[u]]||0);
     });
     var tk=G.turn+":"+G.cur+":"+G.seat;
@@ -4759,6 +4791,7 @@ function afterRender(before){
   (G.fxq||[]).splice(0).forEach(function(e){
     if(e.k==="ring"){var el=root.querySelector('[data-u="'+e.u+'"]');FX.ring(FX.rectOf(el),e.kind)}
     else if(e.k==="call")showCall(e);
+    else if(e.k==="abil")showAbility(e);
   });
   G.p.forEach(watchRem);showRemoved();
 }
@@ -5108,7 +5141,7 @@ function mat(p,isMe,panel){
   var h='<div class="mat '+(isMe?"mat-me":"mat-op")+(!G.over&&G.turn>0&&G.p[G.cur]===p?" turn":"")+'">';
   h+='<div class="cell c-scene'+(p.scene.length?" has":"")+'" aria-label="'+TT("Scene","Hiện trường")+'"><div class="slotrow">'+p.scene.map(function(c){return slot(c,p)}).join("")+'</div></div>';
   h+='<div class="wing w-id">';
-  h+='<div class="cell c-partner'+(pk>-1?" pickable":"")+'"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="'+(pk>-1?"ask":"zoomp")+'" data-v="'+(pk>-1?pk:p.i)+'" data-side="'+p.i+'" aria-label="'+d.partner.n+'">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</button><span class="cap2"><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span></span>'+(p.pa.length?'<span class="mrs">+ '+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
+  h+='<div class="cell c-partner'+(pk>-1?" pickable":"")+'" style="--t:-'+Date.now()%12000+'ms"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="'+(pk>-1?"ask":"zoomp")+'" data-v="'+(pk>-1?pk:p.i)+'" data-side="'+p.i+'" aria-label="'+d.partner.n+'">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+(p.partner==="sleep"?'<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>':'')+'</button><span class="cap2"><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span></span>'+(p.pa.length?'<span class="mrs">+ '+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
   h+='<div class="cell c-case'+(ck>-1?" pickable":"")+caseMood(p)+'" style="--ev:'+Math.min(1,p.ev.length/p.lv).toFixed(2)+';--t:-'+Date.now()%12000+'ms"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="'+(ck>-1?"ask":"zoomk")+'" data-v="'+(ck>-1?ck:p.i)+'" data-side="'+p.i+'" aria-label="'+d.caze.n+'">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><span class="cap2"><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></span></div>';
   h+='<div class="cell c-evidence"'+(up.length?' title="'+TT("Face up: ","Ngửa: ")+up.map(function(x){return x.n}).join(", ").replace(/"/g,"")+'"':'')+'><div class="mono">'+TT("Evidence","Chứng cứ")+'</div><div class="big">'+p.ev.length+' / '+p.lv+'</div><div class="pips" aria-hidden="true">'+pips+'</div></div>';
   h+='</div><div class="wing w-piles">';
@@ -5170,7 +5203,7 @@ function render(){if(G&&G.sim)return;
   /* the game redraws often (for example a new line from the opponent); keep typing in a prompt's search field */
   var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch"));
   render0();xlate(root);
-  if(window.ConanMusic&&FX)ConanMusic.sync(!!G,FX.settings);
+  if(window.ConanMusic&&FX)ConanMusic.sync(!!G,FX.settings,matchMood());
   if(typing){var ps=root.querySelector(".psearch");if(ps){ps.focus();try{ps.setSelectionRange(ps.value.length,ps.value.length)}catch(e){}}}
 }
 /* the table fills the window while a game is open; the rest of the page is hidden (assets/arena.css) */

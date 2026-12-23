@@ -251,6 +251,149 @@ function showRemovedPanel(o){
   }
   sound(foe?"robbed":"letgo");
 }
+/* ---------- the start of a match ----------
+   Both Partners slam in, each with a line, then a coin decides who goes first. A click or a key skips it.
+   o: {me, op: {face, color, name, line, who}, first: "me" or "op", result: who goes first, in words} */
+function versus(o){
+  if(!on())return Promise.resolve();
+  var e=put("fx-vsintro"),T=dur(4600),done=false,q=function(c){return e.querySelector(c)};
+  function side(s,k){return '<div class="fx-half '+k+'" style="--c:'+s.color+'"><i class="fx-streaks"></i><span class="fx-face">'+(s.face.img||"")+'</span><span class="fx-vstext"><small></small><b></b><q></q></span></div>'}
+  e.innerHTML=side(o.op,"op")+side(o.me,"me")+'<b class="fx-vsmark">VS</b><div class="fx-coinbox"><div class="fx-coin"><i>🔎</i><i>🎩</i></div><b></b></div>';
+  [["op",o.op],["me",o.me]].forEach(function(x){var h=q(".fx-half."+x[0]);h.querySelector("small").textContent=x[1].who;h.querySelector("b").textContent=x[1].name;h.querySelector("q").textContent=x[1].line;paint(h.querySelector(".fx-face"),x[1].face)});
+  q(".fx-coinbox b").textContent=o.result;
+  e.animate([{opacity:0},{opacity:1}],{duration:dur(140)});
+  q(".fx-half.op").animate([{transform:"translateX(110%)"},{transform:"translateX(-2%)",offset:.8},{transform:"none"}],{duration:dur(480),easing:"cubic-bezier(.1,.9,.3,1)",fill:"both"});
+  q(".fx-half.me").animate([{transform:"translateX(-110%)"},{transform:"translateX(2%)",offset:.8},{transform:"none"}],{duration:dur(480),delay:dur(160),easing:"cubic-bezier(.1,.9,.3,1)",fill:"both"});
+  q(".fx-vsmark").animate([{transform:"translate(-50%,-50%) scale(6) rotate(-20deg)",opacity:0},{transform:"translate(-50%,-50%) scale(.85) rotate(-8deg)",opacity:1,offset:.7},{transform:"translate(-50%,-50%) rotate(-8deg)",opacity:1}],{duration:dur(380),delay:dur(560),easing:"ease-in",fill:"both"});
+  e.querySelectorAll("q").forEach(function(x,i){x.animate([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],{duration:dur(320),delay:dur(800+i*180),fill:"both"})});
+  q(".fx-vsmark").animate([{opacity:1},{opacity:0}],{duration:dur(200),delay:dur(2350),fill:"forwards"});
+  q(".fx-coinbox").animate([{opacity:0,transform:"translate(-50%,-50%) scale(.4)"},{opacity:1,transform:"translate(-50%,-50%)"}],{duration:dur(260),delay:dur(2400),fill:"both"});
+  q(".fx-coin").animate([{transform:"translateY(0) rotateX(0)"},{transform:"translateY(-120px) rotateX("+(o.first==="me"?900:990)+"deg)",offset:.5,easing:"ease-in"},{transform:"translateY(0) rotateX("+(o.first==="me"?1800:1980)+"deg)"}],{duration:dur(1050),delay:dur(2550),easing:"ease-out",fill:"both"});
+  q(".fx-coinbox b").animate([{opacity:0,transform:"scale(2.4)"},{opacity:1,transform:"none"}],{duration:dur(260),delay:dur(3620),fill:"both"});
+  sound("slash");[[600,"clash"],[2550,"coin"],[3620,"badge"]].forEach(function(x){setTimeout(function(){if(!done)sound(x[1])},dur(x[0]))});
+  return new Promise(function(r){
+    function end(){if(done)return;done=true;document.removeEventListener("keydown",end);e.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"}).onfinish=function(){e.remove()};r()}
+    e.addEventListener("click",end);document.addEventListener("keydown",end);setTimeout(end,T);
+  });
+}
+/* cards are dealt one by one from the deck: els in dealing order, from: function(el) -> rectangle */
+function deal(els,from){
+  if(!on())return;
+  els.forEach(function(el,i){
+    var a=from(el),b=rectOf(el);if(!a||!b)return;
+    el.animate([{transform:"translate("+(a.x+a.w/2-b.x-b.w/2)+"px,"+(a.y+a.h/2-b.y-b.h/2)+"px) scale(.35) rotate(-40deg)",opacity:0},{opacity:1,offset:.25},{transform:"none",opacity:1}],{duration:dur(420),delay:dur(70*i),easing:"cubic-bezier(.2,.8,.3,1)",fill:"backwards"});
+    setTimeout(function(){sound("draw")},dur(70*i));
+  });
+}
+/* a character uses an ability: the card lifts and a tag says which one. o: {el(), area(), side, name, kind, text} */
+function ability(o){
+  if(!on())return;
+  /* wait for the Partner's panel over the same Scene to pass */
+  setTimeout(function(){
+    if(!on()||document.querySelector(".fx-manga,.fx-end"))return;
+    var el=o.el(),r=rectOf(el)||o.area();if(!r)return;
+    layer().querySelectorAll(".fx-abil."+o.side).forEach(function(x){x.remove()});
+    if(el){
+      (el.querySelector(".art")||el).animate([{scale:"1",translate:"0 0"},{scale:"1.12",translate:"0 -12px",offset:.2},{scale:"1.1",translate:"0 -10px",offset:.75},{scale:"1",translate:"0 0"}],{duration:dur(1250),easing:"ease-out"});
+      ring(r,"abil");
+    }
+    var W=Math.min(250,innerWidth-16),e=put("fx-abil "+o.side,"width:"+W+"px;left:"+Math.max(8,Math.min(innerWidth-W-8,r.x+r.w/2-W/2))+"px;"+(o.side==="me"?"bottom:"+Math.max(8,innerHeight-r.y+8)+"px":"top:"+(r.y+r.h+8)+"px"));
+    e.innerHTML="<small></small><b></b><span></span>";
+    e.querySelector("small").textContent="✨ "+o.kind;e.querySelector("b").textContent=o.name;e.querySelector("span").textContent=o.text||"";
+    e.animate([{opacity:0,transform:"translateY(10px) scale(.8)"},{opacity:1,transform:"none",offset:.12},{opacity:1,transform:"none",offset:.86},{opacity:0,transform:"translateY(-6px)"}],{duration:dur(1900),fill:"both"}).onfinish=function(){e.remove()};
+    sound("ability");
+  },layer().querySelector(".fx-call."+o.side)?dur(1150):60);
+}
+/* a Cut-in is played in a Contact: the card slices across the screen. o: {img, name, gain, side, color} */
+function cutin(o){
+  if(!on())return Promise.resolve();
+  var s=o.side==="me"?1:-1,T=dur(1150),e=put("fx-cutin "+o.side,"--c:"+o.color);
+  e.innerHTML='<div class="fx-cutband"><i class="fx-streaks"></i><span class="fx-cutcard">'+(o.img||"")+'</span><span class="fx-cuttext"><small>CUT-IN</small><b></b></span><span class="fx-cutgain"></span></div>';
+  e.querySelector("b").textContent=o.name;e.querySelector(".fx-cutgain").textContent=o.gain;
+  var im=e.querySelector("img");if(im){im.loading="eager";im.addEventListener("error",function(){im.remove()})}
+  e.firstChild.animate([{transform:"rotate("+-6*s+"deg) translateX("+-115*s+"%)",easing:"cubic-bezier(.1,.9,.2,1)"},{transform:"rotate("+-6*s+"deg)",offset:.24},{transform:"rotate("+-6*s+"deg) translateX("+1.5*s+"%)",offset:.76,easing:"cubic-bezier(.7,0,1,.6)"},{transform:"rotate("+-6*s+"deg) translateX("+115*s+"%)"}],{duration:T,fill:"both"});
+  e.querySelector(".fx-cutcard").animate([{transform:"rotate(-50deg) scale(.5)"},{transform:"rotate(8deg) scale(1.08)",offset:.35},{transform:"rotate(5deg)"}],{duration:dur(620),easing:"ease-out",fill:"both"});
+  e.querySelector(".fx-cutgain").animate([{transform:"scale(4)",opacity:0},{transform:"scale(1)",opacity:1}],{duration:dur(240),delay:dur(300),easing:"ease-in",fill:"both"});
+  sound("slash");
+  return wait(T).then(function(){e.remove()});
+}
+/* the Partner walks from their place to the FILE area (Assist) */
+function walk(a,b,img){
+  if(!on()||!a||!b||!img)return;
+  var g=img.cloneNode(true);g.className="fx-walker";g.style.cssText="left:"+a.x+"px;top:"+a.y+"px;width:"+a.w+"px;height:"+a.h+"px";layer().appendChild(g);
+  var dx=b.x+b.w/2-a.x-a.w/2,dy=b.y+b.h/2-a.y-a.h/2,k=[],n=8;
+  for(var i=0;i<=n;i++)k.push({transform:"translate("+dx*i/n+"px,"+(dy*i/n-(i%2?15:0))+"px) rotate("+(i===n?0:i%2?6:-6)+"deg) scale("+(1-.35*i/n)+")",opacity:i===n?.2:1});
+  g.animate(k,{duration:dur(1300),easing:"linear",fill:"both"}).onfinish=function(){g.remove();ring(b,"call")};
+  sound("steps");
+}
+/* a high-level character enters: rainbow light runs over the card */
+function holo(get,side){
+  if(!on())return;
+  /* the Partner's panel is put up just after this, so look for it a moment later */
+  setTimeout(function(){setTimeout(function(){
+    var r=rectOf(get());if(!r)return;
+    var e=put("fx-holo","left:"+r.x+"px;top:"+r.y+"px;width:"+r.w+"px;height:"+r.h+"px");
+    e.animate([{backgroundPosition:"200% 0,0 0",opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.75},{backgroundPosition:"-100% 0,90px 60px",opacity:0}],{duration:dur(1500),easing:"ease-in-out",fill:"both"}).onfinish=function(){e.remove()};
+    for(var i=0;i<9;i++)(function(i){var s=put("fx-star","left:"+(r.x+Math.random()*r.w)+"px;top:"+(r.y+Math.random()*r.h)+"px");s.textContent="✦";s.animate([{transform:"scale(0) rotate(0)",opacity:0},{transform:"scale(1.3) rotate(60deg)",opacity:1,offset:.4},{transform:"scale(0) rotate(140deg)",opacity:0}],{duration:dur(700),delay:dur(i*110),fill:"both"}).onfinish=function(){s.remove()}})(i);
+    sound("shine");
+  },layer().querySelector(".fx-call."+side)?dur(1250):dur(380))},30);
+}
+/* Multiverse: time tears open and a new timeline appears */
+function rift(title,sub){
+  if(!on())return;
+  layer().querySelectorAll(".fx-rift").forEach(function(x){x.remove()});
+  var e=put("fx-rift"),T=dur(2300);e.innerHTML='<div class="fx-tear"><i></i></div><b></b><small></small>';
+  e.querySelector("b").textContent=title;e.querySelector("small").textContent=sub;
+  var shut="polygon(50% 0,50% 14%,50% 30%,50% 46%,50% 62%,50% 80%,50% 100%,50% 100%,50% 80%,50% 62%,50% 46%,50% 30%,50% 14%,50% 0)",
+    open="polygon(47% 0,38% 14%,44% 30%,30% 46%,40% 62%,35% 80%,46% 100%,53% 100%,63% 80%,58% 62%,70% 46%,57% 30%,63% 14%,53% 0)";
+  e.querySelector(".fx-tear").animate([{clipPath:shut,opacity:1},{clipPath:open,offset:.24,easing:"cubic-bezier(.2,1.6,.4,1)"},{clipPath:open,offset:.72},{clipPath:shut,opacity:1}],{duration:T,easing:"ease-in-out",fill:"both"});
+  e.animate([{backgroundColor:"rgba(210,235,255,.9)"},{backgroundColor:"rgba(6,6,26,.62)",offset:.14},{backgroundColor:"rgba(6,6,26,.62)",offset:.76},{backgroundColor:"rgba(6,6,26,0)"}],{duration:T,fill:"both"}).onfinish=function(){e.remove()};
+  e.querySelector("b").animate([{transform:"scale(3)",opacity:0},{transform:"scale(1)",opacity:1,offset:.16},{transform:"scale(1.04)",opacity:1,offset:.82},{transform:"scale(1.3)",opacity:0}],{duration:T*.76,delay:T*.17,fill:"both"});
+  e.querySelector("small").animate([{opacity:0},{opacity:1,offset:.25},{opacity:1,offset:.8},{opacity:0}],{duration:T*.7,delay:T*.23,fill:"both"});
+  sound("rift");
+}
+/* Cluedo: an accusation. The three cards turn over one by one, then the verdict (never which card was wrong).
+   o: {face: html, name, says, cards: [{icon: html, name}], ok, verdict}. A click or a key skips it. */
+function accuse(o){
+  if(!on())return Promise.resolve();
+  var e=put("fx-accuse "+(o.ok?"right":"wrong")),T=dur(o.ok?4300:3900),done=false;
+  e.innerHTML='<i class="fx-spot"></i><div class="fx-accbox"><div class="fx-accuser">'+o.face+'</div><p><b></b> <span></span></p><div class="fx-acccards">'+o.cards.map(function(c){return '<div><i>'+c.icon+'</i><b></b></div>'}).join("")+'</div></div><div class="fx-verdict"></div>';
+  e.querySelector("p b").textContent=o.name;e.querySelector("p span").textContent=o.says;e.querySelector(".fx-verdict").textContent=o.verdict;
+  e.animate([{opacity:0},{opacity:1}],{duration:dur(250)});
+  e.querySelector(".fx-accuser").animate([{transform:"scale(.3)",opacity:0},{transform:"scale(1.1)",opacity:1,offset:.7},{transform:"none"}],{duration:dur(420),fill:"both"});
+  e.querySelectorAll(".fx-acccards>div").forEach(function(c,i){c.querySelector("b").textContent=o.cards[i].name;
+    c.animate([{transform:"perspective(600px) rotateY(-180deg) scale(.6)",opacity:0},{transform:"perspective(600px) rotateY(-70deg) scale(1.1)",opacity:1,offset:.5},{transform:"perspective(600px) rotateY(0)",opacity:1}],{duration:dur(480),delay:dur(500+i*480),easing:"ease-out",fill:"both"});
+    setTimeout(function(){if(!done)sound("guard")},dur(620+i*480))});
+  e.querySelector(".fx-verdict").animate([{transform:"translate(-50%,-50%) rotate(-9deg) scale(6)",opacity:0},{transform:"translate(-50%,-50%) rotate(-9deg) scale(.9)",opacity:1,offset:.75},{transform:"translate(-50%,-50%) rotate(-9deg)",opacity:1}],{duration:dur(320),delay:dur(2500),easing:"ease-in",fill:"both"});
+  setTimeout(function(){if(done)return;sound(o.ok?"win":"clash");shake(e.querySelector(".fx-accbox"));e.classList.add("told")},dur(2780));
+  return new Promise(function(r){
+    function end(){if(done)return;done=true;document.removeEventListener("keydown",end);e.animate([{opacity:1},{opacity:0}],{duration:240,fill:"forwards"}).onfinish=function(){e.remove()};r()}
+    e.addEventListener("click",end);document.addEventListener("keydown",end);setTimeout(end,T);
+  });
+}
+/* Deck builder: a card flies into the deck list */
+function fly(img,from,to,done){
+  if(!on()||!from||!to){if(done)done();return}
+  var g=put("fx-fly","left:"+from.x+"px;top:"+from.y+"px;width:"+from.w+"px;height:"+from.h+"px");if(img)g.appendChild(img.cloneNode(true));
+  var dx=to.x+to.w/2-from.x-from.w/2,dy=to.y+to.h/2-from.y-from.h/2;
+  g.animate([{transform:"none",opacity:1},{transform:"translate("+dx*.4+"px,"+(dy*.4-70)+"px) scale(.8) rotate(12deg)",opacity:1,offset:.45},{transform:"translate("+dx+"px,"+dy+"px) scale(.12) rotate(24deg)",opacity:.5}],{duration:dur(560),easing:"ease-in-out"}).onfinish=function(){g.remove();if(done)done()};
+  sound("play");
+}
+/* Deck builder: 40 cards, a Partner and a Case. pics: <img> html for the fan */
+function deckDone(o){
+  sound("win");if(!on())return;
+  var e=put("fx-deckdone"),T=dur(3300),n=o.pics.length,gone=false;
+  e.innerHTML='<div class="fx-fan">'+o.pics.map(function(p){return '<span>'+p+'</span>'}).join("")+'</div><b></b><small></small>';
+  e.querySelector("b").textContent=o.title;e.querySelector("small").textContent=o.sub;
+  e.animate([{opacity:0},{opacity:1}],{duration:dur(200)});
+  e.querySelectorAll(".fx-fan span").forEach(function(s,i){var k=i-(n-1)/2,im=s.querySelector("img");if(im){im.loading="eager";im.addEventListener("error",function(){s.classList.add("back");im.remove()})}else s.classList.add("back");
+    s.animate([{transform:"translateY(60vh) rotate(0) scale(.5)",opacity:0},{transform:"rotate(0) scale(1.05)",opacity:1,offset:.45},{transform:"translateX("+k*Math.min(74,innerWidth/(n+3))+"px) translateY("+Math.abs(k)*9+"px) rotate("+k*8+"deg)",opacity:1}],{duration:dur(900),delay:dur(i*50),easing:"cubic-bezier(.2,.9,.3,1)",fill:"both"})});
+  e.querySelector("b").animate([{transform:"rotate(-5deg) scale(4)",opacity:0},{transform:"rotate(-5deg) scale(.92)",opacity:1,offset:.75},{transform:"rotate(-5deg)",opacity:1}],{duration:dur(340),delay:dur(950),easing:"ease-in",fill:"both"});
+  e.querySelector("small").animate([{opacity:0},{opacity:1}],{duration:dur(300),delay:dur(1300),fill:"both"});
+  setTimeout(function(){if(!gone)burst(rectOf(e.querySelector("b")))},dur(1200));
+  function close(){if(gone)return;gone=true;e.animate([{opacity:1},{opacity:0}],{duration:240,fill:"forwards"}).onfinish=function(){e.remove()}}
+  e.addEventListener("click",close);setTimeout(close,T);
+}
 /* ---------- the Case card ---------- */
 /* evidence arrives: a magnifying glass sweeps over the card */
 function caseScan(el){
@@ -353,6 +496,11 @@ var SOUNDS={
   letgo:function(){tone(520,0,0.16,"sine",0.05,390)},
   flip:function(){noise(0.3,0.25,0.05,1600);[523,659,784].forEach(function(f,i){tone(f,0.75+i*0.07,0.3,"triangle",0.07)})},
   ready:function(){noise(0.3,0.25,0.05,1600);[587,740,880,1175].forEach(function(f,i){tone(f,0.75+i*0.08,0.4,"triangle",0.08)})},
+  rift:function(){noise(0,0.9,0.09,700);tone(90,0,1,"sawtooth",0.07,520);tone(1400,0.35,0.7,"sine",0.05,300)},
+  coin:function(){tone(1900,0,0.5,"sine",0.05,2400);tone(2500,0.9,0.25,"sine",0.06)},
+  ability:function(){tone(740,0,0.12,"sine",0.06);tone(1110,0.07,0.2,"sine",0.05)},
+  steps:function(){[0,1,2,3].forEach(function(i){tone(170,i*0.3,0.07,"triangle",0.09,90)})},
+  shine:function(){[1320,1660,1980,2640].forEach(function(f,i){tone(f,i*0.07,0.25,"sine",0.035)})},
   swoosh:function(){noise(0,0.22,0.05,1400);tone(440,0.03,0.16,"triangle",0.05,900)},
   slash:function(){noise(0,0.4,0.12,2200);tone(1400,0,0.35,"sawtooth",0.05,180);tone(110,0.3,0.5,"sine",0.14,55)},
   turn:function(){tone(660,0,0.08,"sine",0.05)}
@@ -376,5 +524,5 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,manga:manga,toast:toast,sound:sound,shine:shine};
+window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,versus:versus,deal:deal,ability:ability,cutin:cutin,walk:walk,holo:holo,rift:rift,accuse:accuse,fly:fly,deckDone:deckDone,manga:manga,toast:toast,sound:sound,shine:shine};
 })();

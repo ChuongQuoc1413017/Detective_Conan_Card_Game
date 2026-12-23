@@ -290,6 +290,63 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-case b{position:absolute;left:0;right:0;bottom:12%;color:#ffe25a;font:900 italic clamp(1.4rem,3.8vw,3rem)/1 var(--font-display);-webkit-text-stroke:8px #07070c;paint-order:stroke fill;filter:drop-shadow(4px 4px 0 #d3231c)}
 .fx-case small{position:absolute;left:0;right:0;bottom:2%;color:#fff;font:800 .9rem var(--font-body);text-shadow:0 1px 4px #000,0 0 8px #000}
 @media (max-width:700px){.fx-caserays{width:270px;height:270px;margin:-135px}.fx-case b{bottom:17%;font-size:1.45rem;-webkit-text-stroke-width:6px}.fx-case small{font-size:.8rem}}
+/* Multiverse: a tear in time */
+.fx-rift{position:fixed;inset:0;z-index:3;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center}
+.fx-tear{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,#9ee7ff 9%,#5a7bff 22%,#5b2bbd 40%,#170a3c 68%)}
+.fx-tear i{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax;background:repeating-conic-gradient(rgba(255,255,255,.28) 0 3deg,transparent 3deg 14deg),radial-gradient(circle,transparent 8%,rgba(255,255,255,.18) 9%,transparent 10%,transparent 18%,rgba(255,255,255,.16) 19%,transparent 20%);animation:fxrift 5s linear infinite}
+@keyframes fxrift{to{transform:rotate(-360deg)}}
+.fx-rift b{position:relative;color:#fff;font:900 italic clamp(2.1rem,7vw,5rem)/1 var(--font-display);-webkit-text-stroke:12px #170a3c;paint-order:stroke fill;filter:drop-shadow(0 0 16px #7fd8ff)}
+.fx-rift small{position:relative;color:#e6f4ff;font:800 clamp(.95rem,2vw,1.3rem) var(--font-body);text-shadow:0 0 8px #000,0 1px 4px #000}
+/* Cluedo: an accusation */
+.fx-accuse{position:fixed;inset:0;z-index:4;overflow:hidden;display:grid;place-items:center;background:rgba(5,6,14,.93);color:#fff;pointer-events:auto;cursor:pointer}
+.fx-spot{position:absolute;left:50%;top:-10%;width:min(900px,150vw);height:120%;translate:-50% 0;background:linear-gradient(rgba(255,240,190,.38),rgba(255,240,190,.05));clip-path:polygon(46% 0,54% 0,100% 100%,0 100%)}
+.fx-accbox{position:relative;display:grid;justify-items:center;gap:12px;padding:14px;text-align:center}
+.fx-accuser .cl-pawn{width:clamp(90px,17dvh,150px)!important;height:clamp(90px,17dvh,150px)!important;box-shadow:0 0 0 4px #ffe39a,0 0 40px rgba(255,227,154,.7)}
+.fx-accuse p{margin:0;font:700 clamp(1.1rem,2.6vw,1.7rem)/1.2 var(--font-display)}
+.fx-acccards{display:flex;gap:clamp(8px,2vw,22px)}
+.fx-acccards>div{width:clamp(96px,17vw,170px);aspect-ratio:3/4;border-radius:12px;background:linear-gradient(#fbf4e3,#e6d3ae);color:#2a1a10;border:4px solid #a4742f;box-shadow:0 12px 28px rgba(0,0,0,.6);display:grid;place-content:center;justify-items:center;gap:10px;padding:8px;backface-visibility:hidden}
+.fx-acccards i{font-style:normal;font-size:clamp(2.2rem,6vw,4rem);line-height:1}.fx-acccards b{font:800 clamp(.82rem,1.7vw,1.15rem)/1.15 var(--font-display)}
+.fx-acccards .cl-ce{font-size:inherit;width:auto;height:auto}.fx-acccards .cl-pawn{width:clamp(56px,10vw,92px)!important;height:clamp(56px,10vw,92px)!important}
+.fx-verdict{position:absolute;left:50%;top:50%;padding:8px 26px;border:9px solid currentColor;border-radius:14px;color:#e23b2e;background:rgba(255,255,255,.93);font:900 clamp(2.2rem,8.5vw,6rem)/1 var(--font-display);text-transform:uppercase;white-space:nowrap}
+.fx-accuse.right .fx-verdict{color:#148a4b}
+.fx-accuse.wrong.told .fx-accbox{filter:grayscale(.9) brightness(.6);transition:filter .3s}
+/* the start of a match */
+.fx-vsintro{position:fixed;inset:0;z-index:4;overflow:hidden;background:#07070c;pointer-events:auto;cursor:pointer}
+.fx-half{--h:min(46dvh,54vw);position:absolute;left:0;right:0;height:62%;overflow:hidden;background:var(--c)}
+.fx-half.op{top:0;clip-path:polygon(0 0,100% 0,100% 64%,0 96%)}.fx-half.me{bottom:0;clip-path:polygon(0 38%,100% 6%,100% 100%,0 100%)}
+.fx-half .fx-face{top:0;bottom:0;width:56%;-webkit-mask:linear-gradient(90deg,transparent,#000 22% 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22% 78%,transparent)}
+.fx-half.op .fx-face{right:0;top:-14%}.fx-half.me .fx-face{left:0;top:14%}
+.fx-half .fx-face img{--z:calc(var(--zm)*.82)}
+.fx-vstext{position:absolute;display:grid;gap:4px;color:#fff;max-width:46%;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.fx-half.op .fx-vstext{left:5%;top:16%}.fx-half.me .fx-vstext{right:5%;bottom:13%;text-align:right}
+.fx-vstext small{font:800 clamp(.8rem,1.6vw,1.1rem) var(--font-body)}
+.fx-vstext b{font:900 italic clamp(1.5rem,4.8vw,3.8rem)/1 var(--font-display);-webkit-text-stroke:8px #07070c;paint-order:stroke fill;text-shadow:none}
+.fx-vstext q{font:700 clamp(.92rem,2vw,1.45rem)/1.25 var(--font-display);text-wrap:balance}
+.fx-vsmark{position:absolute;left:50%;top:50%;color:#ffd23f;font:900 italic clamp(5rem,19vw,13rem)/1 var(--font-display);-webkit-text-stroke:16px #07070c;paint-order:stroke fill;filter:drop-shadow(8px 8px 0 #d3231c)}
+.fx-coinbox{position:absolute;left:50%;top:50%;display:grid;justify-items:center;gap:16px;width:max-content;max-width:92vw;perspective:700px}
+.fx-coin{position:relative;width:120px;height:120px;transform-style:preserve-3d}
+.fx-coin i{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font-size:3.6rem;font-style:normal;background:radial-gradient(circle at 35% 30%,#fff3b8,#f1b92e 55%,#a86d08);border:6px double #7a4d06;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fx-coin i+i{transform:rotateX(180deg)}
+.fx-coinbox b{color:#fff;font:900 italic clamp(1.6rem,5vw,3.2rem)/1.05 var(--font-display);-webkit-text-stroke:9px #07070c;paint-order:stroke fill;text-align:center}
+/* abilities, Cut-ins, the walking Partner, rare characters */
+.fx-ring.fx-abil{border-color:#c9a4ff;box-shadow:0 0 0 5px rgba(190,140,255,.3),0 0 26px rgba(190,140,255,.8) inset}
+.fx-abil:not(.fx-ring){position:fixed;z-index:1;padding:8px 12px;border-radius:12px;background:linear-gradient(120deg,rgba(66,34,120,.96),rgba(24,20,54,.96));border:2px solid #c9a4ff;color:#fff;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.5)}
+.fx-abil small{display:block;font:700 .72rem var(--font-body);color:#dcc6ff}.fx-abil b{display:block;font:800 1rem/1.15 var(--font-display)}.fx-abil span{display:block;margin-top:3px;font:600 .74rem/1.3 var(--font-body);opacity:.92}
+.fx-cutin{--h:clamp(120px,23dvh,210px);position:fixed;inset:0;z-index:2;overflow:hidden}
+.fx-cutband{position:absolute;left:-8vw;width:116vw;top:calc(48dvh - var(--h)/2);height:var(--h);background:linear-gradient(90deg,#07070c,var(--c) 30% 70%,#07070c);border:solid #fff;border-width:4px 0;box-shadow:0 0 0 5px #07070c,0 16px 40px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,60px);overflow:hidden}
+.fx-cutcard{position:relative;flex:none;height:calc(var(--h)*1.22);aspect-ratio:63/88;border-radius:8px;overflow:hidden;box-shadow:0 0 0 3px #fff,0 0 30px rgba(255,255,255,.6);background:#efe5d2}.fx-cutcard img{width:100%;height:100%;object-fit:cover;display:block}
+.fx-cuttext{position:relative;color:#fff;max-width:38vw}.fx-cuttext small{font:900 italic clamp(1rem,2.4vw,1.6rem) var(--font-display);color:#ffe25a}.fx-cuttext b{display:block;font:900 italic clamp(1.1rem,3.2vw,2.4rem)/1.05 var(--font-display);-webkit-text-stroke:6px #07070c;paint-order:stroke fill}
+.fx-cutgain{position:relative;flex:none;color:#ffe25a;font:900 italic clamp(1.4rem,4.4vw,3.4rem)/1 var(--font-display);-webkit-text-stroke:8px #07070c;paint-order:stroke fill}
+.fx-walker{position:fixed;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(0,0,0,.5))}
+.fx-holo{position:fixed;border-radius:8px;mix-blend-mode:screen;background:linear-gradient(110deg,transparent 20%,rgba(255,80,120,.8) 32%,rgba(255,220,80,.85) 41%,rgba(80,255,170,.85) 50%,rgba(80,170,255,.85) 59%,rgba(200,100,255,.8) 68%,transparent 80%) 200% 0/220% 100%,repeating-linear-gradient(45deg,rgba(255,255,255,.16) 0 2px,transparent 2px 9px)}
+.fx-star{position:fixed;color:#fff7cf;font-size:1.3rem;text-shadow:0 0 8px #ffd23f}
+.arena .c-partner .imgbtn{position:relative}
+.fxon .c-partner .pos-active img.pt{animation:arbreathe 3.8s ease-in-out var(--t) infinite}
+@keyframes arbreathe{50%{scale:1.025;translate:0 -1.5px}}
+.zzz{position:absolute;right:20%;top:6%;pointer-events:none;color:#dff0ff;font:900 italic 1rem var(--font-display);text-shadow:0 1px 3px #000}
+.zzz i{position:absolute;right:0;top:0;opacity:0}.arena:not(.fxon) .zzz i:last-child{opacity:.9}
+.fxon .zzz i{animation:arzzz 3s linear var(--t) infinite}.fxon .zzz i+i{animation-delay:calc(var(--t) - 1s)}.fxon .zzz i+i+i{animation-delay:calc(var(--t) - 2s)}
+@keyframes arzzz{0%{opacity:0;transform:translate(0,10px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translate(12px,-24px) scale(1.35)}}
 .fx-manga{--h:clamp(190px,44dvh,430px);position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:auto;cursor:pointer;background:rgba(4,6,14,.62)}
 .fx-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 1.2deg,transparent 1.2deg 5deg,rgba(0,0,0,.3) 5deg 6.4deg,transparent 6.4deg 11deg);-webkit-mask:radial-gradient(circle,transparent 18%,#000 45%);mask:radial-gradient(circle,transparent 18%,#000 45%);animation:fxrays .5s steps(3) infinite}
 @keyframes fxrays{to{transform:rotate(11deg)}}
