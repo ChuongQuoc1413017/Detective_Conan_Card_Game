@@ -4589,7 +4589,7 @@ function showRemoved(){
     var p=e.o,d=p.def,mat=root.querySelector(p.i===0?".mat-me":".mat-op"),phone=innerWidth<=700;if(!mat)return;
     FX.partnerRemoved({side:p.i===0?"me":"op",by:e.by,n:e.n,card:nmz(e.c.n||""),face:callFace(d),color:(CALLCOL[d.color]||CALLCOL.blue)[0],line:callLine(callOf(d)[e.by]),
       pile:function(){return root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-remove .remp")},spot:function(){return root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-partner .imgbtn")},
-      near:FX.rectOf(mat.querySelector(p.i===0&&!phone?".w-id":".w-piles")),delay:e.ko?1500:0}); /* after a Contact, its own panel goes first */
+      phone:phone,delay:e.ko?1500:0}); /* after a Contact, its own panel goes first */
   });
 }
 /* a Contact is over: both Partners react. hit: the defending character was removed */
@@ -4628,10 +4628,16 @@ function showAbility(e){
   var t=(LANG==="vi"?V(box.textContent):box.textContent).replace(/\s+/g," ").trim();if(t.length>96)t=t.slice(0,94).replace(/\s\S*$/,"")+"…";
   FX.ability({side:side,name:nmz(e.c.n),kind:TT(k[0],k[1]),text:t,el:function(){return root.querySelector('.slot[data-u="'+e.c.uid+'"]')},area:function(){var r=zoneRect({p:e.p,z:"scene"});return r&&{x:r.x+r.w/2-40,y:r.y+r.h/2-10,w:80,h:20}}});
 }
-/* how tense the match is, for the music: 2 = someone is about to solve the case, 1 = a case is in its solution phase */
-function matchMood(){
-  if(!G||G.over||!G.p)return 0;
-  return G.p.some(function(p){return p.phase==="solution"&&p.lv-p.ev.length<=1})?2:G.p.some(function(p){return p.phase==="solution"})?1:0;
+/* what the music should be: whoever enters the solution phase first decides the piece (yours is heroic, the opponent's is
+   threatening), and it stays until the match ends. tense: someone is one evidence card away from solving the case.
+   With two players on one device there is no "opponent", so it is always the heroic one. */
+function firstSolution(){
+  if(!G.firstSol){var f=G.p.filter(function(p){return p.phase==="solution"});if(f.length){G.firstSol=G.hot||f.indexOf(G.p[0])>-1?"hero":"danger";G.solAt=Date.now()}}
+  return G.firstSol||"";
+}
+function matchMusic(){
+  if(!G||!G.p||G.sim)return {style:"calm",tense:false};
+  return {style:firstSolution()||"calm",tense:!G.over&&G.p.some(function(p){return p.phase==="solution"&&p.lv-p.ev.length<=1})};
 }
 
 /* ---------- hint for the player ---------- */
@@ -5132,21 +5138,28 @@ function raceHTML(){
    it can be solved. --t keeps the glow moving smoothly although the table is redrawn often. */
 function caseReady(p){return p.phase==="solution"&&p.ev.length>=p.lv}
 function caseMood(p){return G.over?"":caseReady(p)?" case-ready":p.phase==="solution"?" case-solution"+(p.lv-p.ev.length<=2?" case-near":""):p.ev.length?" case-warm":""}
+/* FILE and evidence as on the real table: cards lying on their side, each partly covering the one before, with a faint place for
+   every card still missing. slots: how many places to show; extra: a face-up card lying after the others (the Partner after an Assist) */
+function cardRow(cards,slots,extra){
+  var list=cards.map(function(c){return '<i class="bk'+(c.up?" up":"")+'" data-u="'+c.uid+'"'+(c.up?' title="'+String(c.n).replace(/"/g,"")+'"':'')+'>'+(c.up?cimg(c.set,c.img,"bkf",""):"")});
+  if(extra)list.push('<i class="bk up pt">'+extra);
+  var n=Math.max(slots,list.length);
+  while(list.length<n)list.push('<i class="bk ghost">');
+  return '<div class="crow" style="--n:'+n+'" aria-hidden="true">'+list.map(function(h,i){return h.replace('<i class=','<i style="--i:'+i+'" class=')+'</i>'}).join("")+'</div>';
+}
 function mat(p,isMe,panel){
-  var d=p.def,pt={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner],pips="";
-  for(var k=0;k<p.lv;k++)pips+='<i class="'+(k<p.ev.length?"on":"")+'"></i>';
-  /* the first seven FILE cards: seven (with the partner after an Assist) open the solution phase */
-  var fpips="",fn=p.file.length+(p.partner==="file"?1:0);for(var f=0;f<7;f++)fpips+='<i class="'+(f<fn?"on":"")+'"></i>';
+  var d=p.def,pt={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner];
   var last=p.rem[p.rem.length-1],pk=isMe?askIdx("partner"):-1,ck=isMe?-1:askIdx("case"),up=p.ev.filter(function(x){return x.up});
   var h='<div class="mat '+(isMe?"mat-me":"mat-op")+(!G.over&&G.turn>0&&G.p[G.cur]===p?" turn":"")+'">';
   h+='<div class="cell c-scene'+(p.scene.length?" has":"")+'" aria-label="'+TT("Scene","Hiện trường")+'"><div class="slotrow">'+p.scene.map(function(c){return slot(c,p)}).join("")+'</div></div>';
   h+='<div class="wing w-id">';
   h+='<div class="cell c-partner'+(pk>-1?" pickable":"")+'" style="--t:-'+Date.now()%12000+'ms"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="'+(pk>-1?"ask":"zoomp")+'" data-v="'+(pk>-1?pk:p.i)+'" data-side="'+p.i+'" aria-label="'+d.partner.n+'">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+(p.partner==="sleep"?'<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>':'')+'</button><span class="cap2"><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span></span>'+(p.pa.length?'<span class="mrs">+ '+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
   h+='<div class="cell c-case'+(ck>-1?" pickable":"")+caseMood(p)+'" style="--ev:'+Math.min(1,p.ev.length/p.lv).toFixed(2)+';--t:-'+Date.now()%12000+'ms"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="'+(ck>-1?"ask":"zoomk")+'" data-v="'+(ck>-1?ck:p.i)+'" data-side="'+p.i+'" aria-label="'+d.caze.n+'">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><span class="cap2"><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></span></div>';
-  h+='<div class="cell c-evidence"'+(up.length?' title="'+TT("Face up: ","Ngửa: ")+up.map(function(x){return x.n}).join(", ").replace(/"/g,"")+'"':'')+'><div class="mono">'+TT("Evidence","Chứng cứ")+'</div><div class="big">'+p.ev.length+' / '+p.lv+'</div><div class="pips" aria-hidden="true">'+pips+'</div></div>';
+  h+='<div class="cell c-evidence"'+(up.length?' title="'+TT("Face up: ","Ngửa: ")+up.map(function(x){return x.n}).join(", ").replace(/"/g,"")+'"':'')+'><div class="mono">'+TT("Evidence","Chứng cứ")+'</div><div class="big">'+p.ev.length+' / '+p.lv+'</div>'+cardRow(p.ev,p.lv)+'</div>';
   h+='</div><div class="wing w-piles">';
-  h+='<div class="cell c-file"><div class="mono">FILE</div><div class="pile filep'+(fn?'':' empty')+'"><div class="big">'+p.file.length+(p.partner==="file"?"+1":"")+'</div></div><div class="pips fpips" aria-hidden="true">'+fpips+'</div></div>';
-  h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="pile'+(p.deck.length?'':' empty')+'"><div class="big">'+p.deck.length+'</div></div></div>';
+  /* seven FILE cards, the Partner after an Assist included, open the solution phase */
+  h+='<div class="cell c-file" aria-label="FILE '+cap(p)+' / 7"><div class="mono">FILE</div><div class="big">'+p.file.length+(p.partner==="file"?"+1":"")+' / 7</div>'+cardRow(p.file,7,p.partner==="file"?cimg(d.set,d.partnerNo,"bkf",""):"")+'</div>';
+  h+='<div class="cell c-deck"><div class="mono">Deck</div><div class="pile'+(p.deck.length?'':' empty')+'" style="--d:'+p.deck.length+'"><div class="big">'+p.deck.length+'</div></div></div>';
   h+='<div class="cell c-remove"><div class="mono">'+TT("Removed","Đã loại")+'</div><button type="button" class="pile remp'+(last?'':' empty')+'" data-a="rem" data-v="'+p.i+'" aria-label="'+TT("Removed cards: ","Bài đã loại: ")+p.rem.length+'">'+(last&&last.img?cimg(last.set,last.img,"lp",""):'')+'<span class="big">'+p.rem.length+'</span></button></div>';
   h+='</div>';
   if(isMe)h+='<div class="cell c-hand" aria-label="Hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c,i){return handCard(c,p,i)}).join("")+'</div></div>'+panel;
@@ -5203,7 +5216,7 @@ function render(){if(G&&G.sim)return;
   /* the game redraws often (for example a new line from the opponent); keep typing in a prompt's search field */
   var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch"));
   render0();xlate(root);
-  if(window.ConanMusic&&FX)ConanMusic.sync(!!G,FX.settings,matchMood());
+  if(window.ConanMusic&&FX)ConanMusic.sync(!!G,FX.settings,matchMusic());
   if(typing){var ps=root.querySelector(".psearch");if(ps){ps.focus();try{ps.setSelectionRange(ps.value.length,ps.value.length)}catch(e){}}}
 }
 /* the table fills the window while a game is open; the rest of the page is hidden (assets/arena.css) */
@@ -5218,7 +5231,7 @@ function render0(){
   if(G.cover){root.innerHTML='<div class="arena">'+coverHTML()+'</div>';xlate(root);return}
   var me=G.p[0],op=G.p[1],before=(FX&&FX.on())?FX.snap(root):null;
   if(before&&DROP&&before[DROP.u])before[DROP.u].r=DROP.r;DROP=null;
-  var h='<div class="arena'+(FX&&FX.on()?" fxon":"")+(G.tutor&&!G.over?" tutor":"")+(G.ask?" asking":"")+'">';
+  var h='<div class="arena'+(FX&&FX.on()?" fxon":"")+(G.tutor&&!G.over?" tutor":"")+(G.ask?" asking":"")+(firstSolution()?' sol" style="--sol:-'+Math.min(2000,Date.now()-G.solAt)+'ms':'')+'">';
   h+='<div class="ar-hud"><button type="button" class="ar-menu" data-a="gmenu" aria-expanded="'+!!G.menu+'" aria-label="'+TT("Menu","Trình đơn")+'">☰</button><span class="ar-turn">'+(G.turn>0?TT("Turn ","Lượt ")+G.turn:TT("Opening hands","Bài mở đầu"))+'</span><small>'+(G.hot?TT("Two players","Hai người chơi"):'<span>'+BOTS[lvlOf(1)].name+'</span>')+'</small>'+
     (G.turn>0&&!G.over&&!G.hot&&G.cur===1?'<span class="thinking'+(G.thinking?' deep':'')+'"><i>🔎</i></span>':'')+'</div>';
   h+='<div class="felt">'+mat(op,false)+raceHTML()+mat(me,true,actPanel(me,op))+'</div>'+sayHTML()+sheetsHTML()+'</div>';

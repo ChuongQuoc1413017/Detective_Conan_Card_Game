@@ -283,13 +283,14 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-crack{background:rgba(255,60,40,.3);box-shadow:0 0 0 3px #ff6248,0 0 20px 4px rgba(255,98,72,.7)}
 .fx-crack svg{width:100%;height:100%;display:block}.fx-crack path{fill:none;stroke:#fff;stroke-width:1.7;stroke-linejoin:round;stroke-dasharray:1;filter:drop-shadow(0 0 1.5px #000)}
 .fx-case{position:fixed;z-index:2;text-align:center}
+.fx-casedim{position:fixed;inset:0;z-index:2;background:radial-gradient(circle,rgba(4,8,24,.5),rgba(4,8,24,.86))}
 .fx-casecard{position:absolute;left:50%;top:42%;translate:-50% -50%;border-radius:10px;overflow:hidden;background:var(--c);box-shadow:0 0 0 4px #ffe9ab,0 0 44px 12px rgba(255,200,90,.8)}
 .fx-casecard img{width:100%;height:100%;object-fit:cover;display:block}
-.fx-caserays{position:absolute;left:50%;top:42%;width:420px;height:420px;margin:-210px;border-radius:50%;background:repeating-conic-gradient(rgba(255,215,120,.6) 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%)}
+.fx-caserays{position:absolute;left:50%;top:42%;width:calc(var(--h)*3.1);height:calc(var(--h)*3.1);margin:calc(var(--h)*-1.55);border-radius:50%;background:repeating-conic-gradient(rgba(255,215,120,.6) 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%)}
 .fx-case.ready .fx-caserays{background:repeating-conic-gradient(#fff2c0 0 9deg,rgba(255,150,40,.55) 9deg 14deg,transparent 14deg 24deg)}
-.fx-case b{position:absolute;left:0;right:0;bottom:12%;color:#ffe25a;font:900 italic clamp(1.4rem,3.8vw,3rem)/1 var(--font-display);-webkit-text-stroke:8px #07070c;paint-order:stroke fill;filter:drop-shadow(4px 4px 0 #d3231c)}
-.fx-case small{position:absolute;left:0;right:0;bottom:2%;color:#fff;font:800 .9rem var(--font-body);text-shadow:0 1px 4px #000,0 0 8px #000}
-@media (max-width:700px){.fx-caserays{width:270px;height:270px;margin:-135px}.fx-case b{bottom:17%;font-size:1.45rem;-webkit-text-stroke-width:6px}.fx-case small{font-size:.8rem}}
+.fx-case b{position:absolute;left:0;right:0;bottom:12%;color:#ffe25a;font:900 italic clamp(1.7rem,calc(var(--h)*.2),5rem)/1 var(--font-display);-webkit-text-stroke:11px #07070c;paint-order:stroke fill;filter:drop-shadow(5px 5px 0 #d3231c)}
+.fx-case small{position:absolute;left:0;right:0;bottom:2%;color:#fff;font:800 clamp(.95rem,calc(var(--h)*.06),1.6rem) var(--font-body);text-shadow:0 1px 4px #000,0 0 8px #000}
+@media (max-width:700px){.fx-case b{bottom:14%;font-size:1.9rem;-webkit-text-stroke-width:8px}}
 /* Multiverse: a tear in time */
 .fx-rift{position:fixed;inset:0;z-index:3;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center}
 .fx-tear{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,#9ee7ff 9%,#5a7bff 22%,#5b2bbd 40%,#170a3c 68%)}
@@ -375,6 +376,8 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 /* only the picture is turned: the animations move the card itself */
 #practice .mat-op .card-back{position:relative;background:none}#practice .mat-op .card-back::before{content:"";position:absolute;inset:0;border-radius:3px;background:var(--cardback);rotate:180deg}
 #practice .mat-op .pile{rotate:180deg}#practice .mat-op .pile:not(.empty){box-shadow:-2px -2px 0 #c9bba3,-4px -5px 8px rgba(0,0,0,.45)}#practice .mat-op .pile .big{rotate:180deg}
+/* so are their partner and case (rotate, because sleeping and turning use transform) */
+#practice .mat-op .w-id .imgbtn img{rotate:180deg}#practice .mat-op .w-id .imgbtn:hover img{translate:0 3px}
 /* their characters face them too; the name and AP/LP label stays readable, on their side of the card */
 #practice .mat-op .slot .art{rotate:180deg}#practice .mat-op .slot .noart{rotate:180deg;inset:40% 8% 8%}
 #practice .mat-op .slot .plate{bottom:auto;top:2.5%}#practice .mat-op .slot.sleep .plate{top:14%}
@@ -383,11 +386,72 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 #practice .rc-me{order:1}#practice .rcv{order:2}#practice .rc-op{order:3}
 #practice .rc-me .rcb i{margin-left:auto}#practice .rc-op .rcb i{margin-left:0}
 #practice .saybub{left:auto;right:calc(var(--act) + var(--gap)*2);border-radius:14px 14px 3px 14px}
-@media (min-height:820px) and (min-width:821px),(min-height:820px) and (min-width:641px) and (orientation:landscape){
-  #practice .mat-me .w-piles{grid-area:right;align-self:end;margin-bottom:var(--gap)}
-  #practice .mat-me .w-id{margin-bottom:var(--gap)}
-  #practice .c-act{margin-bottom:calc(var(--piles) + var(--gap)*2)}
+
+/* FILE and evidence: overlapping cards lying on their side (cardRow in practice.js). --ch is the height of a lying card,
+   --s how far each card is from the one before. Positions, not transforms, so cards can glide in (assets/fx.js). */
+.crow{container-type:inline-size;isolation:isolate;position:relative;width:100%;height:var(--ch);--cw:calc(var(--ch)*88/63)}
+.bk{--s:min(calc(var(--cw)*.66),calc((100cqw - var(--cw))/max(1,var(--n) - 1)));position:absolute;top:0;left:calc(var(--i)*var(--s));width:var(--cw);height:var(--ch);border-radius:4px;overflow:hidden;background:#52302a;box-shadow:0 0 0 1px #f3ead9,-2px 2px 5px rgba(0,0,0,.55);font-style:normal}
+.bk::before,.bk img{content:"";position:absolute;left:50%;top:50%;width:var(--ch);height:var(--cw);translate:-50% -50%;rotate:90deg;background:var(--cardback);object-fit:cover;max-width:none}
+.bk.up::before{display:none}.bk.up{box-shadow:0 0 0 2px var(--gold),-2px 2px 6px rgba(0,0,0,.6)}
+.bk:not(.ghost){z-index:1}.bk.ghost{background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.bk.ghost::before{opacity:.1;filter:grayscale(1)}
+.mat-op .bk{left:auto;right:calc(var(--i)*var(--s));box-shadow:0 0 0 1px #f3ead9,2px 2px 5px rgba(0,0,0,.55)}.mat-op .bk::before,.mat-op .bk img{rotate:-90deg}
+.mat-op .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.mat-op .bk.up{box-shadow:0 0 0 2px var(--gold),2px 2px 6px rgba(0,0,0,.6)}
+.arena .c-evidence .crow{--ch:clamp(24px,5dvh,40px);grid-column:1/-1}
+.arena .c-file .crow{--ch:clamp(24px,5.6dvh,46px);grid-column:1/-1}
+.arena .c-file .big{color:var(--side-c);font-size:1.05rem;white-space:nowrap}
+/* ---------- the official table ----------
+   Each player, seen from their own seat: the case with the evidence going down below it on the left; the Scene in front, then the
+   partner and the FILE row; the deck with the Remove area below it on the right. The opponent's side is the same, turned around.
+   The hands are at the top and bottom, and the panel with the buttons has a column of its own. */
+@media (min-height:560px) and (min-width:821px),(min-height:560px) and (min-width:641px) and (orientation:landscape){
+  #practice .arena{--act:clamp(190px,18vw,262px);--col:clamp(96px,10.6vw,158px);--handh:clamp(112px,20.5dvh,226px);--base:clamp(56px,12.4dvh,140px);--ph:clamp(54px,10.4dvh,112px);--caseh:clamp(48px,10.4dvh,100px)}
+  #practice .felt{grid-template-columns:var(--col) minmax(0,1fr) var(--col) var(--act);
+    grid-template-rows:clamp(24px,5.4dvh,52px) var(--base) minmax(0,1fr) auto minmax(0,1fr) var(--base) var(--handh);
+    grid-template-areas:"hud ophand oright act" "oleft obase oright act" "oleft opscene oright act" "race race race act" "mleft mescene mright act" "mleft mbase mright act" "mleft mehand mright act"}
+  #practice .wing{display:contents}
+  #practice .c-act{grid-area:act;margin:0 0 var(--gap)}
+  #practice .race{padding:0 2px}
+  #practice .ar-hud{width:calc(var(--col) + 40px)}
+  /* left: case and evidence (theirs on the right) */
+  #practice .w-id>.c-case{grid-area:mleft;align-self:start;width:100%}#practice .mat-op .w-id>.c-case{grid-area:oright;align-self:end}
+  #practice .w-id>.c-case .imgbtn{width:min(100%,calc(var(--caseh)*88/63));justify-self:center}
+  #practice .wing>.c-evidence{--evh:clamp(52px,9.6dvh,100px);--evs:clamp(10px,2.3dvh,25px);grid-area:mleft;align-self:start;margin-top:calc(var(--caseh) + 42px);display:grid;grid-template-columns:1fr auto;gap:3px 6px;padding:0 2px;width:100%}
+  #practice .mat-op .wing>.c-evidence{--evh:clamp(46px,8dvh,84px);--evs:clamp(7px,1.25dvh,14px);grid-area:oright;margin-top:0}
+  #practice .c-evidence .crow{container-type:normal;--ch:min(var(--evh),calc(var(--col)*63/88 - 4px));grid-column:1/-1;justify-self:center;width:var(--cw);height:calc(var(--ch) + var(--evs)*6)}
+  #practice .c-evidence .bk{--s:calc(var(--evs)*6/max(6,var(--n) - 1));left:0;top:calc(var(--i)*var(--s));box-shadow:0 0 0 1px #f3ead9,0 -2px 5px rgba(0,0,0,.5)}
+  #practice .c-evidence .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}#practice .c-evidence .bk.up{box-shadow:0 0 0 2px var(--gold),0 -2px 6px rgba(0,0,0,.6)}
+  #practice .mat-op .c-evidence .bk{top:auto;bottom:calc(var(--i)*var(--s));right:auto}
+  /* the row behind the Scene: partner and FILE */
+  #practice .w-id>.c-partner{grid-area:mbase;justify-self:start;align-self:stretch;width:auto;max-width:36%;display:flex;flex-direction:row;align-items:center;gap:8px;z-index:1}
+  #practice .mat-op .w-id>.c-partner{grid-area:obase;justify-self:end;flex-direction:row-reverse}
+  #practice .c-partner .mono{display:none}#practice .c-partner .imgbtn{flex:none;align-self:center;width:calc(var(--base)*63/88)}
+  #practice .c-partner .cap2{text-align:left}#practice .mat-op .c-partner .cap2{text-align:right}
+  #practice .w-piles>.c-file{--fh:calc(var(--base) - 14px);grid-area:mbase;order:0;justify-self:end;align-self:stretch;width:62%;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr 1fr;align-items:center;justify-items:start;gap:0 12px;padding:6px 10px;border-radius:12px;background:rgba(9,10,13,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  #practice .mat-op .w-piles>.c-file{grid-area:obase;order:0;justify-self:start;grid-template-columns:minmax(0,1fr) auto;justify-items:end}
+  #practice .c-file .mono{align-self:end}#practice .c-file .big{align-self:start;font-size:1.15rem}
+  #practice .c-file .crow{--ch:min(var(--fh),84px);grid-column:2;grid-row:1/3}#practice .mat-op .c-file .crow{grid-column:1}#practice .mat-op .c-file .mono,#practice .mat-op .c-file .big{grid-column:2}
+  /* right: deck and Remove area (theirs on the left) */
+  #practice .w-piles>.c-deck,#practice .w-piles>.c-remove{grid-area:mright;order:0;align-self:start}
+  #practice .w-piles>.c-remove{margin-top:calc(var(--ph) + 34px)}
+  #practice .mat-op .w-piles>.c-deck{grid-area:oleft;align-self:end}#practice .mat-op .w-piles>.c-remove{grid-area:oleft;margin-top:0}
+  #practice .pile{height:var(--ph)}
+  /* slimmer name plates, so more of the picture shows */
+  #practice .slot .plate{padding:2px 3px 3px}#practice .slot .plate b{font-size:clamp(.58rem,calc(var(--cw)*.118),.84rem)}
+  #practice .slot .plate .stat{flex-wrap:nowrap;gap:0 .5em;font-size:clamp(.54rem,calc(var(--cw)*.104),.78rem)}
+  #practice .slot.active:not(.fresh) .plate .s2{display:none}
+  #practice .saybub{right:calc(var(--act) + var(--col) + var(--gap)*3)}
 }
+/* the look of the official table: a blue brick wall, a dark mat and a strip of police tape in each Scene */
+#practice .arena{background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(34,94,190,.5),transparent 75%),linear-gradient(rgba(6,14,40,.5),rgba(6,14,40,.62)),#0c2f72 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='44'%3E%3Cpath d='M0 .5h88M0 22.500h88M22.500 0v22M66.500 22v22' stroke='%23061a45' stroke-width='2'/%3E%3Cpath d='M24 3h62v18H24zM0 25h65v17H0z' fill='%23ffffff' opacity='.035'/%3E%3C/svg%3E")}
+#practice .arena::before{background:linear-gradient(180deg,rgba(150,52,38,.2),transparent 30%,transparent 70%,rgba(20,86,190,.2))}
+/* once a case is in its solution phase the wall is in the dark (--sol: how long ago that was, so redraws do not restart the fade) */
+#practice .arena.sol::before{background:linear-gradient(180deg,rgba(150,52,38,.16),transparent 30%,transparent 70%,rgba(20,86,190,.16)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='44'%3E%3Cpath d='M0 .5h88M0 22.500h88M22.500 0v22M66.500 22v22' stroke='%237f9fe0' stroke-opacity='.17' stroke-width='1.500'/%3E%3C/svg%3E") rgba(1,3,12,.5)}
+#practice .arena.sol.fxon::before{animation:arsol 1.8s ease-in var(--sol) both}
+@keyframes arsol{from{background-color:rgba(1,3,12,0)}}
+#practice .c-scene{background:linear-gradient(135deg,transparent calc(100% - 1px),transparent),repeating-linear-gradient(135deg,rgba(235,196,30,.55) 0 12px,rgba(0,0,0,.6) 12px 24px) 0 0/132px 9px no-repeat,repeating-linear-gradient(135deg,rgba(235,196,30,.55) 0 12px,rgba(0,0,0,.6) 12px 24px) 100% 100%/132px 9px no-repeat,rgba(9,10,13,.66)}
+/* the deck is as thick as the cards left in it (--d) */
+#practice .c-deck .pile:not(.empty){box-shadow:0 calc(var(--d,0)*.26px) 0 #e9e2d2,0 calc(var(--d,0)*.26px + 1px) 0 1px rgba(0,0,0,.35),0 calc(var(--d,0)*.26px + 6px) 12px rgba(0,0,0,.5)}
+#practice .mat-op .c-deck .pile:not(.empty){box-shadow:0 calc(var(--d,0)*-.26px) 0 #e9e2d2,0 calc(var(--d,0)*-.26px - 1px) 0 1px rgba(0,0,0,.35),0 calc(var(--d,0)*-.26px - 6px) 12px rgba(0,0,0,.5)}
 
 /* ---------- short windows (phones on their side) ---------- */
 @media (max-height:520px) and (min-width:641px){
@@ -399,13 +463,16 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   .arena .lvb{min-width:18px;height:18px;font-size:.68rem;border-width:1px}
   .ar-hud small{display:none}
   #practice .arena{--act:176px;--idh:86px}
+  .arena .c-evidence .crow,.arena .c-file .crow{--ch:18px}.arena .c-file .big{font-size:.8rem}
+  #practice .wing>.c-evidence{grid-template-columns:minmax(0,1fr) auto}#practice .wing>.c-evidence .crow{grid-column:1;grid-row:1}
+  #practice .w-piles{grid-template-columns:1.7fr 1fr 1fr}#practice .mat-op .w-piles{grid-template-columns:1fr 1fr 1.7fr}
 }
 
 /* ---------- phones upright and small tablets ---------- */
 @media (max-width:640px),(max-width:820px) and (orientation:portrait){
-  .arena{--gap:6px;--handh:clamp(96px,17dvh,190px);--piles:50px;--idc:30px;--acth:clamp(128px,20dvh,190px)}
+  .arena{--gap:6px;--handh:clamp(96px,17dvh,190px);--piles:56px;--idc:35px;--acth:clamp(128px,20dvh,190px)}
   .arena.tutor{--acth:clamp(168px,27dvh,230px)}
-  .felt{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:30px 50px minmax(0,1fr) auto minmax(0,1fr) 50px var(--acth) var(--handh);
+  .felt{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:30px 56px minmax(0,1fr) auto minmax(0,1fr) 56px var(--acth) var(--handh);
     grid-template-areas:"ophand ophand" "opid oppiles" "opscene opscene" "race race" "mescene mescene" "meid mepiles" "act act" "mehand mehand"}
   .ar-hud{width:auto;height:30px}
   .arena .opp-hand .hand{justify-content:flex-end;--bw:26px}
@@ -419,6 +486,8 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   .arena .cap2{min-width:0}.arena .cap2 b{max-width:5.5em}
   .arena .c-evidence{flex:1 0 58px;width:auto;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:0}
   .arena .c-evidence .big{justify-self:auto;font-size:.92rem;text-align:right}
+  .arena .c-evidence .crow{--ch:15px}.arena .c-file .crow{--ch:21px;width:62px}.bk{border-radius:2px}.arena .c-file .big{font-size:.72rem;position:absolute;right:0;top:-1px}.arena .c-file .mono{justify-self:start}
+  #practice .w-piles,#practice .mat-op .w-piles{grid-template-columns:repeat(3,auto)}
   .arena .c-evidence .pips{gap:2px}.arena .c-evidence .pips i{height:8px;max-width:none}
   .w-piles{grid-template-columns:repeat(3,auto);gap:7px;padding:4px 7px;align-items:center}
   .w-piles .cell{gap:1px}.w-piles .mono{font-size:.58rem}
@@ -443,9 +512,11 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   #practice .felt{grid-template-columns:auto minmax(0,1fr) auto;
     grid-template-areas:"ophand ophand ophand" "oppiles opid opid" "opscene opscene opscene" "race race race" "mescene mescene mescene" "meid meid mepiles" "act act act" "mehand mehand mehand"}
   #practice .w-id{height:auto}
-  #practice .mat-op .w-id{grid-area:opid;align-self:stretch;flex-direction:row-reverse}
-  #practice .mat-op .c-evidence{order:3}#practice .mat-op .c-partner{order:1}#practice .mat-op .c-case{order:2}
-  #practice .mat-op .c-partner{flex-direction:row-reverse}#practice .mat-op .c-evidence .big{text-align:left}
+  /* the official order, left to right: case, evidence, partner, FILE, deck, removed (theirs is turned around) */
+  #practice .mat-op .w-id{grid-area:opid;align-self:stretch}
+  #practice .mat-me .c-case{order:1}#practice .mat-me .w-id>.c-evidence{order:2}#practice .mat-me .c-partner{order:3}
+  #practice .mat-op .c-partner{order:1}#practice .mat-op .w-id>.c-evidence{order:2}#practice .mat-op .c-case{order:3}
+  #practice .c-partner .cap2{display:none}
   #practice .mat-op .w-piles{grid-area:oppiles;align-self:auto}
   #practice .c-act{margin:0}
   #practice .saybub{right:8px;left:auto}

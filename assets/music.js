@@ -1,10 +1,12 @@
-/* Background music for the practice game: "Moonlit Heist", an original phantom-thief theme written for this site.
+/* Background music for the practice game: three original pieces written for this site.
+   "Moonlit Heist" plays from the start: D minor, swing, a short intro, then A A B A twice (vibraphone first, then a reed).
+   When a case enters its solution phase the music changes: "One Truth" (heroic) if you got there first, "The Net Closes"
+   (threatening) if the opponent did.
    There is no sound file: the notes below are played live by the browser (Web Audio), like the effects in fx.js.
-   D minor, swing. Form: a short intro, then A A B A twice (vibraphone first, then a reed), and round again.
    The on/off choice is kept with the other game settings (assets/fx.js): music = null (follows Sound), true or false. */
 (function(){
 "use strict";
-var BPM=126,BEAT0=60/BPM,BEAT=BEAT0,mood=0,SWING=0.64,VOLUME=0.4;
+var BPM=126,BEAT0=60/BPM,BEAT=BEAT0,tense=false,style="calm",SWING=0.64,VOLUME=0.4;
 /* a bar has 8 swung eighths. Chords: root of the bass, then the notes of the chord (MIDI numbers) */
 var CH={
   Dm:[38,[53,57,59,62]],Gm:[43,[53,58,62,65]],Bb:[46,[53,56,62,65]],A7:[45,[55,58,61,64]],Em:[40,[55,58,62,64]],
@@ -30,13 +32,29 @@ part(["Dm","Dm","Dm","A7"],null,{full:0});
   part(B_CH,B,{lead:"strings",full:2});part(A_CH.slice(0,7).concat("Dm"),A_END,{lead:v[0],full:v[1]});
 });
 
+/* "One Truth": straight eighths, sixteen bars. [bass root, chord notes, tune] */
+var HERO=[
+  [38,[62,65,69],[[0,3,74],[3,1,76],[4,4,77]]],[34,[62,65,70],[[0,3,82],[3,1,81],[4,2,79],[6,2,77]]],
+  [41,[60,65,69],[[0,4,81],[4,2,77],[6,2,72]]],[36,[60,64,67],[[0,6,79],[6,1,76],[7,1,77]]],
+  [38,[62,65,69],[[0,3,81],[3,1,82],[4,4,81]]],[34,[62,65,70],[[0,3,86],[3,1,84],[4,2,82],[6,2,81]]],
+  [43,[62,67,70],[[0,4,82],[4,2,79],[6,2,74]]],[33,[61,64,69],[[0,4,76],[4,4,73]]],
+  [34,[62,65,70],[[0,2,74],[2,2,77],[4,4,82]]],[36,[60,64,67],[[0,2,76],[2,2,79],[4,4,84]]],
+  [38,[62,65,69],[[0,3,86],[3,1,84],[4,2,81],[6,2,77]]],[41,[60,65,69],[[0,6,84],[6,2,81]]],
+  [43,[62,67,70],[[0,3,82],[3,1,81],[4,2,79],[6,2,82]]],[34,[62,65,70],[[0,4,86],[4,2,82],[6,2,77]]],
+  [33,[61,64,69],[[0,4,81],[4,4,85]]],[33,[61,64,69],[[0,2,88],[2,2,85],[4,2,81],[6,2,76]]]];
+/* "The Net Closes": a creeping bass figure with half steps and the uneasy tritone, eight bars played twice (higher the second time) */
+var DANGER=[
+  [38,[62,65,68],[]],[38,[62,65,68],[[0,6,62],[6,2,63]]],[38,[62,65,68],[[0,8,68]]],[38,[62,65,69],[[0,4,67],[4,4,63]]],
+  [39,[63,66,69],[[0,6,70],[6,2,69]]],[39,[63,67,70],[[0,8,75]]],[37,[61,64,67],[[0,4,73],[4,4,70]]],[37,[61,64,70],[[0,2,76],[2,2,73],[4,4,67]]]];
+var CREEP=[0,0,1,0,0,0,6,5];
+
 /* ---------- instruments ---------- */
 function hz(m){return 440*Math.pow(2,(m-69)/12)}
 function env(c,out,t,a,peak,d,end){var g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0.0001,t+a,d);g.connect(out);return g}
 function osc(c,type,f,t,end,to,detune){var o=c.createOscillator();o.type=type;o.frequency.value=f;if(detune)o.detune.value=detune;o.connect(to);o.start(t);o.stop(end);return o}
 function low(c,f,to){var l=c.createBiquadFilter();l.type="lowpass";l.frequency.value=f;l.connect(to);return l}
 var I={
-  bass:function(c,o,t,m,len){var g=env(c,low(c,620,o),t,0.008,0.2,0.16),e=t+Math.min(len,0.5)+0.35;osc(c,"triangle",hz(m),t,e,g);osc(c,"sine",hz(m),t,e,g)},
+  bass:function(c,o,t,m,len,vol){var g=env(c,low(c,620,o),t,0.008,vol||0.2,0.16),e=t+Math.min(len,0.5)+0.35;osc(c,"triangle",hz(m),t,e,g);osc(c,"sine",hz(m),t,e,g)},
   vibe:function(c,o,t,m,len){var e=t+len+1.1,g=env(c,o,t,0.004,0.3,0.36),h=env(c,o,t,0.002,0.1,0.07);osc(c,"sine",hz(m),t,e,g);osc(c,"sine",hz(m)*4,t,t+0.5,h)},
   reed:function(c,o,t,m,len){
     var g=c.createGain(),l=low(c,1500,g),e=t+len+0.12;g.connect(o);
@@ -44,26 +62,35 @@ var I={
     var a=osc(c,"sawtooth",hz(m),t,e,l),b=osc(c,"square",hz(m),t,e,l,-6);
     if(len>0.4){var v=c.createOscillator(),d=c.createGain();v.frequency.value=5.3;d.gain.setValueAtTime(0,t+0.2);d.gain.linearRampToValueAtTime(14,t+0.45);v.connect(d);d.connect(a.detune);d.connect(b.detune);v.start(t);v.stop(e)}
   },
-  strings:function(c,o,t,m,len,soft){
-    var g=c.createGain(),l=low(c,soft?900:2300,g),e=t+len+0.25,v=soft?0.025:0.11;g.connect(o);
+  strings:function(c,o,t,m,len,soft,vol){
+    var g=c.createGain(),l=low(c,soft?900:2300,g),e=t+len+0.25,v=vol||(soft?0.025:0.11);g.connect(o);
     g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+Math.min(0.09,len/2));g.gain.setValueAtTime(v,t+len*0.9);g.gain.linearRampToValueAtTime(0.0001,e);
     [-9,8].forEach(function(d){osc(c,"sawtooth",hz(m),t,e,l,d)});osc(c,"sawtooth",hz(m-12),t,e,l,3);
   },
   chord:function(c,o,t,notes){var l=low(c,1300,o);notes.forEach(function(m){osc(c,"triangle",hz(m),t,t+0.5,env(c,l,t,0.006,0.055,0.09))})},
-  drum:function(c,o,t){var g=env(c,o,t,0.004,0.34,0.07),x=osc(c,"sine",110,t,t+0.4,g);x.frequency.exponentialRampToValueAtTime(46,t+0.12)},
+  drum:function(c,o,t,vol){var g=env(c,o,t,0.004,vol||0.34,0.07),x=osc(c,"sine",110,t,t+0.4,g);x.frequency.exponentialRampToValueAtTime(46,t+0.12)},
+  brass:function(c,o,t,m,len,vol){
+    var g=c.createGain(),l=c.createBiquadFilter(),e=t+len+0.14,v=vol||0.1;l.type="lowpass";l.Q.value=1;l.connect(g);g.connect(o);
+    l.frequency.setValueAtTime(420,t);l.frequency.linearRampToValueAtTime(2300,t+0.07);l.frequency.setTargetAtTime(1250,t+0.07,0.16);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+0.035);g.gain.setValueAtTime(v,Math.max(t+0.04,t+len-0.03));g.gain.linearRampToValueAtTime(0.0001,e);
+    [-7,6].forEach(function(d){osc(c,"sawtooth",hz(m),t,e,l,d)});
+  },
+  taiko:function(c,o,t,v){var g=env(c,o,t,0.004,v,0.15),x=osc(c,"sine",92,t,t+0.9,g);x.frequency.exponentialRampToValueAtTime(38,t+0.18);I.noise(c,o,t,v*0.22,0.03,"lowpass",420)},
+  crash:function(c,o,t,v){I.noise(c,o,t,v,0.16,"highpass",4200)},
+  bell:function(c,o,t,m){[[1,0.16,0.9],[2.02,0.07,0.6],[2.76,0.06,0.4],[5.4,0.025,0.15]].forEach(function(p){osc(c,"sine",hz(m)*p[0],t,t+3.4,env(c,o,t,0.004,p[1],p[2]))})},
   tremolo:function(c,o,t,m){osc(c,"sawtooth",hz(m),t,t+0.16,env(c,low(c,950,o),t,0.01,0.045,0.03))},
   noise:function(c,o,t,peak,d,type,f){
     if(!c._noise){var n=c.sampleRate,b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(var i=0;i<n;i++)x[i]=Math.random()*2-1;c._noise=b}
-    var s=c.createBufferSource(),q=c.createBiquadFilter();s.buffer=c._noise;q.type=type;q.frequency.value=f;q.Q.value=type==="bandpass"?2.5:0.7;s.connect(q);q.connect(env(c,o,t,0.002,peak,d));s.start(t,Math.random()*0.4);s.stop(t+0.45);
+    var s=c.createBufferSource(),q=c.createBiquadFilter();s.buffer=c._noise;q.type=type;q.frequency.value=f;q.Q.value=type==="bandpass"?2.5:0.7;s.connect(q);q.connect(env(c,o,t,0.002,peak,d));s.loop=true;s.start(t,Math.random()*0.9);s.stop(t+Math.max(0.3,d*7));
   }
 };
 /* when an eighth is played: the second of each pair comes late, which makes it swing */
 function at(e){return ((e>>1)+(e%2?SWING:0))*BEAT}
-/* plays bar number n (it goes round) starting at time t; returns when the next bar starts.
-   mood 1 (a case is in its solution phase): the whole band plays. mood 2 (about to be solved): faster, with a drum on every
-   beat, a ticking clock and trembling strings underneath. A change of mood is heard from the next bar. */
-function bar(c,out,n,t){
-  BEAT=BEAT0*(mood===2?0.91:mood===1?0.97:1);
+/* each of these plays bar number n (it goes round) of its piece, starting at time t, and returns when the next bar starts.
+   tense: someone is one evidence card away from solving the case; the piece gets faster, with a ticking clock on top */
+function ticks(c,out,t){for(var i=0;i<8;i++)I.noise(c,out,t+i*BEAT/2,i%2?0.05:0.08,0.012,"bandpass",i%2?3200:4200)}
+function calmBar(c,out,n,t){
+  BEAT=BEAT0*(tense?0.91:1);
   var b=BARS[n%BARS.length],next=BARS[(n+1)%BARS.length],ch=CH[b.c],r=ch[0],to=CH[next.c][0],i;
   /* walking bass: root, chord notes, then a half step above or below the next root */
   var third=ch[1].find(function(m){var d=(m-r)%12;return d===3||d===4})||r+7,walk=[r,r+(third-r)%12,r+7,to+(to>r?-1:1)];
@@ -71,10 +98,9 @@ function bar(c,out,n,t){
   for(i=0;i<4;i++)I.bass(c,out,t+i*BEAT,walk[i],BEAT);
   /* finger snaps on 2 and 4, brushes, off-beat chords */
   [1,3].forEach(function(k){I.noise(c,out,t+k*BEAT,0.16,0.025,"bandpass",2300)});
-  var full=Math.max(b.full,mood);
-  if(mood===2){
-    for(i=0;i<4;i++)I.drum(c,out,t+i*BEAT);
-    for(i=0;i<8;i++)I.noise(c,out,t+i*BEAT/2,i%2?0.05:0.08,0.012,"bandpass",i%2?3200:4200);
+  var full=Math.max(b.full,tense?2:0);
+  if(tense){
+    ticks(c,out,t);for(i=0;i<4;i++)I.drum(c,out,t+i*BEAT);
     for(i=0;i<16;i++)I.tremolo(c,out,t+i*BEAT/4,ch[1][i%8<4?0:1]);
   }
   if(full)for(i=0;i<8;i++)if(i%2===0||i%4===3)I.noise(c,out,t+at(i),i%4===2?0.05:0.03,0.03,"highpass",6500);
@@ -85,11 +111,50 @@ function bar(c,out,n,t){
   return t+4*BEAT;
 }
 
+function heroBar(c,out,n,t){
+  BEAT=60/(tense?148:138);
+  var k=n%HERO.length,b=HERO[k],e=BEAT/2,i,second=n%(HERO.length*2)>=HERO.length;
+  /* galloping bass, running strings, drums with a backbeat */
+  for(i=0;i<8;i++)I.bass(c,out,t+i*e,b[0]+(i%2?12:0),e*0.8,0.085);
+  for(i=0;i<16;i++)I.tremolo(c,out,t+i*e/2,b[1][[0,1,2,1][i%4]]+(second?12:0));
+  [0,1.5,2].forEach(function(x){I.drum(c,out,t+x*BEAT,0.24)});if(tense)I.drum(c,out,t+3.5*BEAT,0.24);
+  [1,3].forEach(function(x){I.noise(c,out,t+x*BEAT,0.17,0.05,"bandpass",1500);I.noise(c,out,t+x*BEAT,0.07,0.05,"highpass",5200)});
+  for(i=0;i<8;i++)I.noise(c,out,t+i*e,0.03,0.02,"highpass",7500);
+  if(k%4===0)I.crash(c,out,t,0.13);
+  if(k===7||k===15)for(i=0;i<4;i++)I.taiko(c,out,t+(3+i/4)*BEAT,0.18+i*0.06);
+  [0,k%2?3:4].forEach(function(x){b[1].forEach(function(m){I.brass(c,out,t+x*e,m,e*0.9,0.034)})});
+  b[2].forEach(function(x){var len=x[1]*e-0.03;I.strings(c,out,t+x[0]*e,x[2],len,false,0.17);I.brass(c,out,t+x[0]*e,x[2]-12,len,second?0.17:0.12)});
+  if(tense)ticks(c,out,t);
+  return t+4*BEAT;
+}
+function dangerBar(c,out,n,t){
+  BEAT=60/(tense?122:108);
+  var k=n%DANGER.length,b=DANGER[k],e=BEAT/2,i,high=n%(DANGER.length*2)>=DANGER.length;
+  for(i=0;i<8;i++){I.bass(c,out,t+i*e,b[0]+CREEP[i],e*0.9,0.1);I.brass(c,out,t+i*e,b[0]+CREEP[i],e*0.55,0.07)}
+  /* a heartbeat, a tolling bell, strings that will not settle */
+  I.taiko(c,out,t,0.32);I.taiko(c,out,t+0.32*BEAT,0.2);I.taiko(c,out,t+2*BEAT,0.32);I.taiko(c,out,t+2.32*BEAT,0.2);
+  if(k%4===0)I.bell(c,out,t,50);
+  for(i=0;i<16;i++)I.tremolo(c,out,t+i*e/2,b[1][i%2?2:(i%8<4?0:1)]+(high?12:0));
+  if(k%4===3)[0,3,6].forEach(function(x){b[1].forEach(function(m){I.brass(c,out,t+x*e,m,e*0.7,0.05)});I.crash(c,out,t+x*e,0.06)});
+  b[2].forEach(function(x){var len=x[1]*e-0.04;I.brass(c,out,t+x[0]*e,x[2],len,0.2);if(high)I.strings(c,out,t+x[0]*e,x[2]+12,len,false,0.12)});
+  if(tense){ticks(c,out,t);[1,3].forEach(function(x){I.taiko(c,out,t+x*BEAT,0.24)})}
+  return t+4*BEAT;
+}
+var PLAY={calm:calmBar,hero:heroBar,danger:dangerBar};
+
 /* ---------- playing it ---------- */
 var AC=null,bus=null,timer=null,n=0,nextT=0,playing=false;
 /* everything goes through a gentle limiter, so chords and tune together never crackle */
 function output(c,vol){var g=c.createGain(),k=c.createDynamicsCompressor();g.gain.value=vol;k.threshold.value=-10;k.ratio.value=4;g.connect(k);k.connect(c.destination);return g}
-function tick(){if(!AC||AC.state!=="running")return;if(nextT<AC.currentTime)nextT=AC.currentTime+0.08;while(nextT<AC.currentTime+1.2)nextT=bar(AC,bus,n++,nextT)}
+function tick(){if(!AC||AC.state!=="running")return;if(nextT<AC.currentTime)nextT=AC.currentTime+0.08;while(nextT<AC.currentTime+1.2)nextT=PLAY[style](AC,bus,n++,nextT)}
+/* cuts to another piece at once: what was already planned fades out, a hit marks the change, the new piece starts at its first bar */
+function cut(to){
+  style=to;n=0;if(!AC||AC.state!=="running"){nextT=0;return}
+  var t=AC.currentTime,old=bus;old.gain.cancelScheduledValues(t);old.gain.setTargetAtTime(0.0001,t,0.07);setTimeout(function(){old.disconnect()},900);
+  bus=output(AC,VOLUME);
+  if(to!=="calm"){I.taiko(AC,bus,t+0.05,0.6);I.crash(AC,bus,t+0.05,0.2);I.bell(AC,bus,t+0.05,to==="hero"?62:38)}
+  nextT=t+(to==="calm"?0.5:0.85);tick();
+}
 /* browsers allow sound only after a click or key press; until then the music waits */
 function wake(){if(playing&&AC&&AC.state==="suspended"&&!document.hidden)AC.resume().then(tick,function(){})}
 function start(){
@@ -110,9 +175,14 @@ document.addEventListener("visibilitychange",function(){if(!playing)return;if(do
 function wanted(S){return S.music===null||S.music===undefined?!!S.sound:!!S.music}
 window.ConanMusic={wanted:wanted,
   /* called after every redraw; open: a game is on the table */
-  sync:function(open,S,m){mood=m||0;if(open&&wanted(S))start();else stop()},
-  state:function(){return {playing:playing,audio:AC&&AC.state,bar:n,mood:mood}},
+  /* m: {style: "calm", "hero" or "danger", tense: true or false} */
+  sync:function(open,S,m){
+    var to=m&&PLAY[m.style]?m.style:"calm";tense=!!(m&&m.tense);
+    if(!open||!wanted(S)){stop();style=to;return}
+    if(!playing){style=to;start()}else if(to!==style)cut(to);
+  },
+  state:function(){return {playing:playing,audio:AC&&AC.state,bar:n,style:style,tense:tense}},
   /* for checking the sound without speakers: plays the first bars into any audio context */
-  score:{bars:BARS.length,seconds:BARS.length*4*BEAT0,volume:VOLUME,play:function(c,count,from,m){var o=output(c,VOLUME),t=0.05,was=mood;mood=m||0;for(var i=0;i<count;i++)t=bar(c,o,(from||0)+i,t);mood=was;return t}}
+  score:{bars:BARS.length,seconds:BARS.length*4*BEAT0,volume:VOLUME,play:function(c,count,from,st,tn){var o=output(c,VOLUME),t=0.05,was=tense;tense=!!tn;for(var i=0;i<count;i++)t=PLAY[st||"calm"](c,o,(from||0)+i,t);tense=was;return t}}
 };
 })();

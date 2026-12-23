@@ -216,7 +216,7 @@ function partnerCall(o){
 }
 /* a card goes to the Remove area: the Partner's portrait pops out beside the pile. by "foe": the opponent did it (red slashes, the
    Partner is shaken and angry); "own": the player did it (a calm blue swirl and a nod). One at a time on each side; cards that arrive
-   while one is waiting are added to it. o: {side, by, n, card, face, color, line, pile(), spot(), near: rectangle to sit next to, delay} */
+   while one is waiting are added to it. o: {side, by, n, card, face, color, line, pile(), spot(), phone: narrow screen, delay} */
 var REMQ={me:[],op:[]},REMBUSY={};
 function partnerRemoved(o){
   if(!on())return;
@@ -230,8 +230,10 @@ function nextRemoved(side){
   setTimeout(function(){REMQ[side].shift();if(on()&&o.pile()&&!document.querySelector(".fx-manga,.fx-end"))showRemovedPanel(o);setTimeout(function(){nextRemoved(side)},dur(1650))},dur(o.delay||60));
 }
 function showRemovedPanel(o){
-  var foe=o.by==="foe",T=dur(1900),pile=o.pile(),pr=rectOf(pile),sp=o.spot(),W=Math.min(236,Math.max(190,o.near.w)),H=72;
-  var y=o.side==="me"?o.near.y-H-6:o.near.y+o.near.h+6,x=Math.max(4,Math.min(innerWidth-W-4,o.near.x+(o.near.w-W)/2));
+  var foe=o.by==="foe",T=dur(1900),pile=o.pile(),pr=rectOf(pile),sp=o.spot(),W=Math.min(230,innerWidth*.56),H=72,me=o.side==="me";
+  if(!pr)return;
+  /* beside the pile, towards the middle of the table; above or below it on a phone */
+  var x=o.phone?pr.x+pr.w/2-W/2:me?pr.x-W-10:pr.x+pr.w+10,y=o.phone?(me?pr.y-H-20:pr.y+pr.h+10):pr.y+pr.h/2-H/2;x=Math.max(4,Math.min(innerWidth-W-4,x));
   var e=put("fx-rem "+o.by,"left:"+x+"px;top:"+Math.max(4,Math.min(innerHeight-H-4,y))+"px;width:"+W+"px;height:"+H+"px;--h:"+H+"px;--c:"+o.color);
   e.innerHTML='<span class="fx-remtext"><small></small><b></b></span><span class="fx-face">'+(o.face.img||"")+'</span>'+(foe?'<i class="fx-cut"></i><i class="fx-cut two"></i>':'<i class="fx-swirl"></i>');
   e.querySelector("small").textContent=(foe?"💥 ":"♻️ ")+(o.n>1?"×"+o.n+" · ":"")+o.card;e.querySelector("b").textContent=o.line;paint(e.querySelector(".fx-face"),o.face);
@@ -320,7 +322,7 @@ function cutin(o){
 /* the Partner walks from their place to the FILE area (Assist) */
 function walk(a,b,img){
   if(!on()||!a||!b||!img)return;
-  var g=img.cloneNode(true);g.className="fx-walker";g.style.cssText="left:"+a.x+"px;top:"+a.y+"px;width:"+a.w+"px;height:"+a.h+"px";layer().appendChild(g);
+  var g=img.cloneNode(true);g.className="fx-walker";g.style.cssText="rotate:"+getComputedStyle(img).rotate+";left:"+a.x+"px;top:"+a.y+"px;width:"+a.w+"px;height:"+a.h+"px";layer().appendChild(g);
   var dx=b.x+b.w/2-a.x-a.w/2,dy=b.y+b.h/2-a.y-a.h/2,k=[],n=8;
   for(var i=0;i<=n;i++)k.push({transform:"translate("+dx*i/n+"px,"+(dy*i/n-(i%2?15:0))+"px) rotate("+(i===n?0:i%2?6:-6)+"deg) scale("+(1-.35*i/n)+")",opacity:i===n?.2:1});
   g.animate(k,{duration:dur(1300),easing:"linear",fill:"both"}).onfinish=function(){g.remove();ring(b,"call")};
@@ -412,12 +414,16 @@ function caseCrack(el){
   e.animate([{opacity:1},{opacity:1,offset:.6},{opacity:0}],{duration:dur(1150),fill:"both"}).onfinish=function(){e.remove()};
   shake(el);
 }
-/* a turning point: the card flies out, grows over its side of the table, flips in a burst of light and goes home.
+/* a turning point: the card flies out, grows over the whole table, flips in a burst of light and goes home.
    o: {side, ready, img, color, title, sub, spot(), area} */
 function caseMoment(o){
   var r=on()&&rectOf(o.spot());if(!r||!o.area)return;
   layer().querySelectorAll(".fx-case."+o.side).forEach(function(x){x.remove()});
-  var a=o.area,H=Math.min(a.h*.62,190),W=H*88/63,T=dur(2500),e=put("fx-case "+o.side+(o.ready?" ready":""),"left:"+a.x+"px;top:"+a.y+"px;width:"+a.w+"px;height:"+a.h+"px;--c:"+o.color);
+  /* sized by the window, not by the Scene; a little towards its owner's side */
+  var H=Math.min(innerHeight*.47,o.area.w*.84*63/88),W=H*88/63,T=dur(3000),h=H/.62;
+  var a={x:o.area.x,w:o.area.w,h:h,y:innerHeight*(o.side==="me"?.53:.47)-h/2},dim=put("fx-casedim");
+  dim.animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.8},{opacity:0}],{duration:T,fill:"both"}).onfinish=function(){dim.remove()};
+  var e=put("fx-case "+o.side+(o.ready?" ready":""),"left:"+a.x+"px;top:"+a.y+"px;width:"+a.w+"px;height:"+a.h+"px;--h:"+H+"px;--c:"+o.color);
   e.innerHTML='<i class="fx-caserays"></i><span class="fx-casecard" style="width:'+W+'px;height:'+H+'px">'+(o.img||"")+'</span><b></b><small></small>';
   e.querySelector("b").textContent=o.title;e.querySelector("small").textContent=o.sub;
   var im=e.querySelector("img");if(im){im.loading="eager";im.addEventListener("error",function(){im.remove()})}
@@ -435,7 +441,7 @@ function caseMoment(o){
    o: {face, color, color2, name, quote, jp, title}. A click or a key skips it. Resolves when it is over. */
 function manga(o){
   if(!on())return Promise.resolve();
-  layer().querySelectorAll(".fx-call,.fx-banner,.fx-case").forEach(function(x){x.remove()});
+  layer().querySelectorAll(".fx-call,.fx-banner,.fx-case,.fx-casedim").forEach(function(x){x.remove()});
   var e=put("fx-manga","--c:"+o.color+";--c2:"+(o.color2||o.color));
   e.innerHTML='<i class="fx-rays"></i><div class="fx-slash"><i class="fx-streaks"></i><span class="fx-face">'+(o.face.img||"")+'</span></div><i class="fx-white"></i>'+
     (o.jp?'<span class="fx-jp" lang="ja"></span>':'')+'<div class="fx-quote"><small></small><b></b></div><div class="fx-solved"></div>';
