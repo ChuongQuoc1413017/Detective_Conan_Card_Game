@@ -3551,7 +3551,7 @@ async function doActionInner(pi,atk,tgt){
     await paWatch(p,"oppEvRemoved",{});
     log("Not guarded: the top evidence card of the opposing case is removed, and "+nm(pi).toLowerCase()+" gain"+(pi?"s":"")+" 1 evidence.");
     var claimed=await hirameki(o,c);
-    if(!claimed)o.rem.push(c);
+    if(!claimed){G.remBy=pi;try{o.rem.push(c)}finally{G.remBy=null}}
     if(G.noEvidence){log(TT("No evidence is gained from this Action.","Hành động này không nhận được chứng cứ."));return}
     p.ev.push(takeTop(p));
     if(p.scene.indexOf(atk)>-1)await trigger(p,atk,"caseGain",{});
@@ -3777,7 +3777,7 @@ function cloneState(x,memo){
     if(!Object.prototype.hasOwnProperty.call(x,k))continue;
     var v=x[k];
     if(k==="def"||k==="fx"||k==="cut"||k==="only"||k==="host"||k==="who")y[k]=v;
-    else if(k==="aim"||k==="act"||k==="ask"||k==="mull"||k==="frames"||k==="fxq"||k==="cover")y[k]=null;
+    else if(k==="aim"||k==="act"||k==="ask"||k==="mull"||k==="frames"||k==="fxq"||k==="remq"||k==="cover")y[k]=null;
     else y[k]=cloneState(v,memo);
   }
   return y;
@@ -4500,37 +4500,45 @@ function sayHTML(){
   return '<div class="saybub say-'+G.say.ev+'" style="animation-delay:-'+age+'ms">'+(pic?'<span class="saypic">'+pic+'</span>':'')+'<div><b>'+d.partner.n+'</b><span>“'+TT(G.say.t[0],G.say.t[1])+'”</span></div></div>';
 }
 
-/* what a Partner calls out when one of their cards is played, when their character wins or loses a Contact, and when they solve the case ({n} = the card's name).
+/* what a Partner calls out when one of their cards is played, when their character wins or loses a Contact, when a card of
+   theirs goes to the Remove area (foe: the opponent did it, own: they did it themselves), and when they solve the case ({n} = the card's name).
    Conan's famous line is quoted; everything else is original. jp: big Japanese lettering. x, y: where the eyes are on the
    Partner card, zoom: how close the picture gets (see paint in assets/fx.js) */
 var CALL={
  conan:{x:.5,y:.37,zoom:2.5,re:/Conan|Shinichi/i,jp:"真実はいつもひとつ！",
   play:[["{n}, I need your help!","{n}, giúp mình với!"],["Follow that clue, {n}!","Theo manh mối đó, {n}!"]],event:[["That's it! {n}!","Ra là vậy! {n}!"]],
   won:[["Just as I deduced!","Đúng như mình suy luận!"],["Got you!","Bắt được rồi nhé!"]],lost:[["Damn… I missed something!","Chết tiệt… mình bỏ sót gì đó!"],["No way… think again!","Không thể nào… nghĩ lại xem!"]],
+  foe:[["They got one… I won't forget this!","Mất một lá… mình sẽ nhớ đấy!"],["Hey! Give that back!","Này! Trả lại đây!"]],own:[["It's worth it for the truth.","Đáng mà, vì sự thật."],["One step back, two steps forward.","Lùi một bước, tiến hai bước."]],
   solve:[["There is only one truth!","Sự thật luôn chỉ có một!"]]},
  org:{x:.44,y:.362,zoom:2.7,re:/Sherry|Haibara|Shiho|Gin\b|Vodka|Vermouth/i,jp:"事件解決",
   play:[["Your move, {n}.","Tới lượt rồi, {n}."],["{n}. Leave no trace.","{n}. Đừng để lại dấu vết."]],event:[["Just as calculated: {n}.","Đúng như tính toán: {n}."]],
   won:[["As expected.","Đúng như dự đoán."],["You were never a match.","Chưa bao giờ là đối thủ cả."]],lost:[["A miscalculation…","Tính sai rồi…"],["Tch. Fall back.","Chậc. Rút lui."]],
+  foe:[["You'll regret that.","Rồi sẽ phải hối hận."],["Noted. And it will be repaid.","Đã ghi nhớ. Sẽ trả đủ."]],own:[["Erase the traces.","Xóa dấu vết đi."],["No longer needed.","Không còn cần nữa."]],
   solve:[["The formula is complete. This case is over.","Công thức đã hoàn tất. Vụ án kết thúc."]],alt:[["No evidence left. It never happened.","Không còn chứng cứ. Chuyện chưa từng xảy ra."]]},
  heiji:{x:.5,y:.285,zoom:2.9,re:/Heiji|Kazuha/i,jp:"事件解決や！",
   play:[["You're up, {n}!","Lên đi, {n}!"],["Let's go, {n}!","Đi nào, {n}!"]],event:[["Got it! {n}!","Hiểu rồi! {n}!"]],
   won:[["How's that, huh?!","Thấy sao hả?!"],["Bull's-eye!","Trúng phóc!"]],lost:[["Argh, not like this!","Á, không thể thế này!"],["Lucky shot… next time!","Ăn may thôi… lần sau nhé!"]],
+  foe:[["Hey! That was mine!","Ê! Lá đó của tôi mà!"],["Now you've made me mad!","Chọc giận tôi rồi đấy!"]],own:[["I can spare this one!","Lá này bỏ được!"],["Go big or go home!","Chơi thì phải chơi lớn!"]],
   solve:[["I've cracked it! The West's great detective wins!","Phá được rồi! Thám tử miền Tây thắng!"]]},
  kid:{x:.55,y:.345,zoom:2.7,re:/Kid|Kaito/i,jp:"イッツ・ショータイム！",
   play:[["Presenting… {n}!","Xin giới thiệu… {n}!"],["Your cue, {n}!","Đến lượt diễn rồi, {n}!"]],event:[["Now for a trick: {n}!","Và đây là ảo thuật: {n}!"]],
   won:[["And the crowd goes wild!","Khán giả vỡ òa!"],["Too easy. Did you blink?","Dễ quá. Bạn vừa chớp mắt à?"]],lost:[["Oh my, my trick was exposed.","Ôi chà, trò ảo thuật bị lộ rồi."],["Even magicians slip.","Ảo thuật gia cũng có lúc trượt tay."]],
+  foe:[["Stealing from a thief? How bold.","Trộm của kẻ trộm sao? Gan thật."],["Tut-tut. That's my act.","Chậc chậc. Đó là nghề của tôi."]],own:[["Now you see it… now you don't.","Vừa thấy đây… đã biến mất."],["Every trick has a price.","Ảo thuật nào cũng có giá."]],
   solve:[["The mystery vanishes, and so do I!","Bí ẩn tan biến, và tôi cũng vậy!"]]},
  akai:{x:.37,y:.275,zoom:2.9,re:/Akai|Okiya/i,jp:"チェックメイト",
   play:[["Take position, {n}.","Vào vị trí, {n}."],["Cover me, {n}.","Yểm trợ tôi, {n}."]],event:[["Target in sight. {n}.","Đã thấy mục tiêu. {n}."]],
   won:[["Target down.","Đã hạ mục tiêu."],["Right on the mark.","Trúng đích."]],lost:[["Missed… Adjusting aim.","Trượt rồi… Chỉnh lại tầm ngắm."],["Not bad. I felt that.","Khá đấy. Đau thật."]],
+  foe:[["You found my position.","Lộ vị trí rồi."],["That shot will be returned.","Phát súng đó sẽ được đáp trả."]],own:[["Spent shell. Next round.","Vỏ đạn thôi. Viên tiếp theo."],["A calculated loss.","Mất mát đã tính trước."]],
   solve:[["One shot, one answer. Case closed.","Một phát súng, một đáp án. Khép lại vụ án."]]},
  amuro:{x:.55,y:.32,zoom:2.7,re:/Amuro|Furuya|Bourbon/i,jp:"事件解決",
   play:[["Right on time, {n}.","Đúng lúc lắm, {n}."],["I'm counting on you, {n}!","Trông cậy cả vào {n}!"]],event:[["All part of the plan: {n}.","Đều nằm trong kế hoạch: {n}."]],
   won:[["Exactly as planned.","Đúng như kế hoạch."],["That's how it's done.","Phải làm như thế chứ."]],lost:[["That wasn't in the plan…","Chuyện này không có trong kế hoạch…"],["You're better than I thought.","Bạn giỏi hơn tôi nghĩ."]],
+  foe:[["You shouldn't have done that.","Không nên làm vậy đâu."],["I'll remember that move.","Tôi sẽ nhớ nước đi đó."]],own:[["It served its purpose.","Nó đã xong nhiệm vụ."],["Clearing the table.","Dọn bàn thôi."]],
   solve:[["Every piece fits. The case is solved.","Mọi mảnh ghép đã khớp. Vụ án đã được phá."]]},
  any:{x:.5,y:.33,zoom:2.2,re:null,jp:"事件解決",
   play:[["Go, {n}!","Lên nào, {n}!"],["I'm counting on you, {n}!","Trông cậy vào {n}!"]],event:[["Now! {n}!","Ngay lúc này! {n}!"]],
   won:[["We did it!","Được rồi!"],["Great work!","Làm tốt lắm!"]],lost:[["Oh no…","Ôi không…"],["We'll get them next time!","Lần sau sẽ thắng!"]],
+  foe:[["Hey, that hurt!","Này, đau đấy!"],["We'll make up for it!","Ta sẽ gỡ lại!"]],own:[["A small sacrifice.","Một hy sinh nhỏ."],["This is part of the plan.","Nằm trong kế hoạch cả."]],
   solve:[["I've solved the case!","Tôi đã phá được vụ án!"]],alt:[["All the evidence is gone.","Mọi chứng cứ đã biến mất."]]}
 };
 var CALLCOL={blue:["#1f6fe0","#5ad1ff"],black:["#4a3a78","#a884ff"],green:["#138a4b","#7be36a"],white:["#5f7fa8","#dfeaff"],red:["#c4231f","#ff9a4d"],yellow:["#d18a00","#ffe25a"]};
@@ -4545,6 +4553,39 @@ function callLine(list,n){var x=list[rnd2(list.length)],s=TT(x[0],x[1]);return n
 var DICE=0;function rnd2(n){return DICE++%n}
 function callFace(d){var c=callOf(d);return {img:cimg(d.set,d.partnerNo,"fxface",""),x:c.x,y:c.y,zoom:c.zoom}}
 function partnerCall(p,c){if(fxOn()&&FX.on()&&FX.partnerCall)(G.fxq=G.fxq||[]).push({k:"call",p:p.i,c:c})}
+/* ---- cards going to the Remove area ----
+   Cards get there from many places in the code, so the Remove area itself is watched. Who caused it: the winner of a Contact or an
+   attack on the case (G.koBy, G.remBy), the player whose ability or effect is running (G.curOwner), otherwise the owner
+   (costs, used Events and Cut-ins, switching a character out). Imagined games are plain copies and are never watched. */
+function remCause(p){
+  if(G.koBy)return G.koBy.o===p?"own":"foe";
+  if(G.remBy!==undefined&&G.remBy!==null)return G.remBy===p.i?"own":"foe";
+  if(G.payingCost||G.curOwner===undefined||G.curOwner===null)return "own";
+  return G.curOwner===p.i?"own":"foe";
+}
+function watchRem(p){
+  if(p._watched)return;
+  Object.defineProperty(p,"_watched",{value:true});
+  function note(cards){if(G&&!G.sim&&!G.over&&G.turn>0&&G.p.indexOf(p)>-1)cards.forEach(function(c){(G.remq=G.remq||[]).push({o:p,c:c,by:remCause(p),ko:!!G.koBy})})}
+  function wrap(a){
+    if(!Object.prototype.hasOwnProperty.call(a,"push"))Object.defineProperty(a,"push",{value:function(){note([].slice.call(arguments));return Array.prototype.push.apply(this,arguments)}});
+    return a;
+  }
+  var list=wrap(p.rem);
+  Object.defineProperty(p,"rem",{enumerable:true,configurable:true,get:function(){return list},set:function(v){var old=list;note(v.filter(function(c){return old.indexOf(c)<0}));list=wrap(v)}});
+}
+/* one small panel per player and cause; several cards at once are counted */
+function showRemoved(){
+  var q=(G.remq||[]).splice(0),groups=[];
+  if(!FX.partnerRemoved||!FX.on()||G.over)return;
+  q.forEach(function(e){var g=groups.find(function(x){return x.o===e.o&&x.by===e.by});if(g)g.n++;else groups.push(Object.assign({n:1},e))});
+  groups.forEach(function(e){
+    var p=e.o,d=p.def,mat=root.querySelector(p.i===0?".mat-me":".mat-op"),phone=innerWidth<=700;if(!mat)return;
+    FX.partnerRemoved({side:p.i===0?"me":"op",by:e.by,n:e.n,card:nmz(e.c.n||""),face:callFace(d),color:(CALLCOL[d.color]||CALLCOL.blue)[0],line:callLine(callOf(d)[e.by]),
+      pile:function(){return root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-remove .remp")},spot:function(){return root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-partner .imgbtn")},
+      near:FX.rectOf(mat.querySelector(p.i===0&&!phone?".w-id":".w-piles")),delay:e.ko?1500:0}); /* after a Contact, its own panel goes first */
+  });
+}
 /* a Contact is over: both Partners react. hit: the defending character was removed */
 function contactCalls(p,o,atk,def,hit){
   if(!fxOn()||!FX.on()||!FX.partnerCall)return;
@@ -4709,6 +4750,7 @@ function afterRender(before){
     if(e.k==="ring"){var el=root.querySelector('[data-u="'+e.u+'"]');FX.ring(FX.rectOf(el),e.kind)}
     else if(e.k==="call")showCall(e);
   });
+  G.p.forEach(watchRem);showRemoved();
 }
 /* where an Action is heading: kept in G.aim so the arrow survives redraws while someone chooses a guard */
 async function showAim(atk,t,dpi){if(G.sim)return;G.aim={a:atk.uid,t:t,d:dpi};render();if(fxOn()&&FX.on())await FX.wait(FX.dur(420))}
@@ -5061,7 +5103,7 @@ function mat(p,isMe,panel){
   h+='<div class="cell c-remove"><div class="mono">'+TT("Removed","Đã loại")+'</div><button type="button" class="pile remp'+(last?'':' empty')+'" data-a="rem" data-v="'+p.i+'" aria-label="'+TT("Removed cards: ","Bài đã loại: ")+p.rem.length+'">'+(last&&last.img?cimg(last.set,last.img,"lp",""):'')+'<span class="big">'+p.rem.length+'</span></button></div>';
   h+='</div>';
   if(isMe)h+='<div class="cell c-hand" aria-label="Hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c,i){return handCard(c,p,i)}).join("")+'</div></div>'+panel;
-  else {h+='<div class="cell c-hand opp-hand" aria-label="Opponent hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c){return '<div class="card-back" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div></div>';
+  else {h+='<div class="cell c-hand opp-hand" aria-label="Opponent hand ('+p.hand.length+')"><div class="hand" style="--n:'+p.hand.length+'">'+p.hand.map(function(c,i){return '<div class="card-back" style="--o:'+((i-(p.hand.length-1)/2)*Math.min(1,6/p.hand.length)).toFixed(2)+'" data-u="'+c.uid+'" title="'+TT("Hidden card","Lá úp")+'"></div>'}).join("")+'</div></div>';
     var rv=G.ask&&G.ask.reveal;
     if(rv)h+=sheet('<b>'+G.ask.title+' ('+rv.length+')</b><p class="small">'+G.ask.note+'</p><div class="hand revealed">'+rv.map(opponentHandCard).join("")+'</div><button type="button" class="btn finish-reveal" data-a="ask" data-v="0">'+G.ask.opts[0].l+'</button>',"wide",true); }
   return h+'</div>';

@@ -4,7 +4,7 @@
 const { load, expectFinish, finish } = require("./harness");
 expectFinish();
 const GAMES = +process.argv[2] || 6;
-const EXPOSE = "window.__ft={G:function(){return G},makeDaily:makeDaily,startGame:startGame,recGet:recGet,suggest:function(){var t=suggest();return [t,SUG]},seatOf:function(p){return seatOf(p)}};";
+const EXPOSE = "window.__ft={G:function(){return G},makeDaily:makeDaily,startGame:startGame,recGet:recGet,suggest:function(){var t=suggest();return [t,SUG]},seatOf:function(p){return seatOf(p)},watchRem:watchRem,removeHandCard:removeHandCard,asEffect:asEffect,applyVerbs:applyVerbs,contact:contact,doActionInner:doActionInner,playFromHand:playFromHand,mkChar:mkChar,refresh:refresh,clone:function(){return cloneState(G,new Map())}};";
 const ctx = load({ practice: true, patch: s => s.replace("window.__practice={", EXPOSE + "window.__practice={") });
 const T = ctx.__ft;
 /* skip the pauses between moves: with them a long guided game outlasted the step limit in drive() */
@@ -96,6 +96,33 @@ async function drive(G, limit) {
     for (let i = 0; i < 200 && !G.act; i++) await tick();
     check("after continuing, the hand is hidden and the turn goes on", !!G.act && !G.ask);
     G.over = { w: -1, why: "test" };
+  }
+
+  // cards going to the Remove area: the page must know whether the opponent or the owner caused it
+  {
+    T.startGame("conan", "amuro", false, ["easy", "easy"], {});
+    await tick();
+    const G = T.G(); let stop = false;
+    for (let i = 0; i < 40000 && !(G.act && G.cur === 0); i++) { if (G.mull) G.mull.r([]); else if (G.ask) { const q = G.ask; G.ask = null; q.r(q.opts[q.opts.length - 1].v); } await tick(); }
+    const [me, op] = G.p; G.p.forEach(T.watchRem);
+    (async () => { while (!stop) { if (G.ask) { const q = G.ask; G.ask = null; q.r(q.opts[0].v); } await tick(); } })();
+    const plain = (q, ap) => { const i = q.deck.findIndex(c => c.t === "c" && !c.enter && !c.leave && !c.contact && !c.fx), b = q.deck.splice(i, 1)[0], c = T.mkChar(b); c.fresh = false; c.mod = ap - b.ap; q.scene.push(c); return c; };
+    const clear = () => { G.p.forEach(q => { q.scene.forEach(c => q.deck.unshift(c.base)); q.scene = []; }); G.remq = []; };
+    const got = () => (G.remq || []).map(e => (e.o === me ? "me" : "op") + ":" + e.by).join();
+    const is = async (name, want, run) => { clear(); await run(); check("removed card, " + name, got() === want, "got " + got() + ", expected " + want); };
+    [me, op].forEach(q => q.hand.forEach(c => { c.cutin = 0; }));
+    await is("discarded by its owner", "me:own", () => T.removeHandCard(me, "test"));
+    await is("by the opponent's effect", "me:foe", () => { const c = plain(me, 1000), s2 = plain(op, 1000); return T.asEffect(op, s2, () => T.applyVerbs(op, s2, { c, o: me }, [{ v: "remove" }])); });
+    await is("by the owner's own effect", "me:own", () => { const c = plain(me, 1000), s2 = plain(me, 1000); return T.asEffect(me, s2, () => T.applyVerbs(me, s2, { c, o: me }, [{ v: "remove" }])); });
+    await is("lost Contact", "op:foe", () => T.contact(0, plain(me, 9000), plain(op, 1000)));
+    await is("evidence lost to an attack", "op:foe", () => { const i = op.deck.findIndex(c => !c.hira); op.ev.push(op.deck.splice(i, 1)[0]); return T.doActionInner(0, plain(me, 3000), { kind: "case" }); });
+    await is("a Cut-in used while being attacked", "me:own", () => { const c = me.hand.find(x => x.t === "c" && !x.fx && !x.cut) || me.hand[0]; c.cutin = 1000; G.force = { kind: "cut", pl: 0, v: c.uid }; const d = plain(me, 9000), a = plain(op, 1000); return T.contact(1, a, d); });
+    await is("an Event after use", "me:own", () => { const i = me.deck.findIndex(c => c.t === "e" && c.ev === "search3enter"), e = me.deck.splice(i, 1)[0]; me.hand.push(e); op.scene = []; return T.playFromHand(me, e, false); });
+    G.remq = []; me.rem = me.rem.filter(c => c !== me.rem[0]); T.refresh(op.rem.length ? op : me);
+    check("reshuffling the Remove area is not a removal", got() === "", got());
+    const copy = T.clone(); copy.p[0].rem.push(copy.p[0].deck.pop());
+    check("imagined games are not watched", got() === "" && !copy.p[0]._watched);
+    stop = true; G.over = { w: -1, why: "test" };
   }
 
   // guided game against the Novice, and the record

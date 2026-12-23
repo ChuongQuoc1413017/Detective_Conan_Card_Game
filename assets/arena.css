@@ -115,7 +115,12 @@ html.arena-on main,html.arena-on #practice,html.arena-on .pwide{transform:none!i
 .arena .c-hand{container-type:inline-size;position:relative}
 .arena .opp-hand{grid-area:ophand;overflow:hidden;margin-top:calc(var(--gap)*-1)}
 .arena .hand{min-height:0;display:flex;flex-wrap:nowrap;justify-content:center;gap:0;height:100%;overflow:visible;padding:0}
+/* the opponent's hand is a fan like yours, seen from across the table: larger cards that reach in from the top edge.
+   rotate and translate (not transform) hold the fan, so cards can still glide with a transform (assets/fx.js) */
 .opp-hand .hand{--bw:clamp(34px,8.5dvh,62px)}
+#practice .opp-hand .hand{--bw:clamp(58px,13.5dvh,122px);--step:min(calc(var(--bw)*.9),calc((100cqw - var(--bw) - 20px)/max(1,var(--n) - 1)));padding-bottom:5px}
+#practice .opp-hand .card-back{margin:0 calc(var(--step) - var(--bw)) 0 0;transform-origin:50% 0;translate:0 calc(max(var(--o),-1*var(--o))*-2.4px);rotate:calc(var(--o)*-1.9deg)}
+#practice .opp-hand .card-back:last-child{margin-right:0}
 .arena .card-back{flex:none;width:var(--bw);aspect-ratio:63/88;height:auto;margin:0 -6px 0 0;align-self:flex-end;border-radius:5px;border:2px solid #f3ead9;background:var(--cardback);box-shadow:0 4px 8px rgba(0,0,0,.4)}
 .mat-me .c-hand{grid-area:mehand;z-index:4}
 .mat-me .hand{--hw:calc((var(--handh) - 26px)*63/88);--step:min(calc(var(--hw)*.86),calc((100cqw - var(--hw) - 12px)/max(1,var(--n) - 1)))}
@@ -245,6 +250,20 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-mood{position:absolute;right:7%;bottom:4%;color:#ffe25a;font:900 italic clamp(1.15rem,3vw,2.3rem)/1 var(--font-display);-webkit-text-stroke:7px #07070c;paint-order:stroke fill;filter:drop-shadow(3px 3px 0 #d3231c)}
 .fx-call.op .fx-mood{right:auto;left:7%}.fx-call.lost .fx-mood{color:#b9c9e8;filter:drop-shadow(3px 3px 0 #2c3f6e)}
 .fx-call.won .fx-shout,.fx-call.lost .fx-shout{bottom:26%}
+/* the Partner beside the Remove pile */
+.fx-ring.fx-soft{border-color:#8fd0ff;box-shadow:0 0 18px rgba(120,195,255,.7),0 0 18px rgba(120,195,255,.5) inset}
+.fx-rem{position:fixed;border-radius:12px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.fx-rem.own{background:linear-gradient(90deg,var(--c),#173a55);border:2px solid #a9dcff}
+.fx-rem.foe{background:linear-gradient(90deg,#8f1d18,#2b0d10);border:2px solid #ff8f7d}
+.fx-rem .fx-face{left:-5px;top:-7px;width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:var(--c)}
+.fx-rem.foe .fx-face{border-color:#ffb3a6}.fx-rem.foe .fx-face img{filter:contrast(1.2) sepia(.45) saturate(2) hue-rotate(-25deg)}
+.fx-rem .fx-face img{--h:46px}
+.fx-remtext{position:absolute;z-index:2;text-shadow:0 1px 3px #000;inset:4px 8px 4px 74px;display:grid;align-content:center;gap:1px}
+.fx-remtext small{font:700 .68rem/1.2 var(--font-body);opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-remtext b{font:800 .8rem/1.1 var(--font-display);text-wrap:balance}
+.fx-cut{position:absolute;left:-14px;right:-6px;top:44%;height:5px;background:linear-gradient(90deg,transparent,#fff 20% 75%,transparent);box-shadow:0 0 12px 2px #ff5a45;rotate:-11deg}
+.fx-cut.two{top:60%;rotate:9deg}
+.fx-swirl{position:absolute;left:-16px;top:-18px;width:94px;height:94px;border-radius:50%;background:conic-gradient(transparent 0 25%,#a9dcff 45%,transparent 50% 75%,#fff 95%,transparent);-webkit-mask:radial-gradient(circle,transparent 56%,#000 58% 68%,transparent 70%);mask:radial-gradient(circle,transparent 56%,#000 58% 68%,transparent 70%)}
 .fx-manga{--h:clamp(190px,44dvh,430px);position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:auto;cursor:pointer;background:rgba(4,6,14,.62)}
 .fx-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 1.2deg,transparent 1.2deg 5deg,rgba(0,0,0,.3) 5deg 6.4deg,transparent 6.4deg 11deg);-webkit-mask:radial-gradient(circle,transparent 18%,#000 45%);mask:radial-gradient(circle,transparent 18%,#000 45%);animation:fxrays .5s steps(3) infinite}
 @keyframes fxrays{to{transform:rotate(11deg)}}
@@ -307,6 +326,8 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
     grid-template-areas:"ophand ophand" "opid oppiles" "opscene opscene" "race race" "mescene mescene" "meid mepiles" "act act" "mehand mehand"}
   .ar-hud{width:auto;height:30px}
   .arena .opp-hand .hand{justify-content:flex-end;--bw:26px}
+  #practice .opp-hand .hand{--bw:34px;--step:min(24px,calc((56cqw - var(--bw) - 8px)/max(1,var(--n) - 1)));padding:0 6px 3px 0}
+  #practice .opp-hand .card-back{translate:0 calc(max(var(--o),-1*var(--o))*-1px)}
   .mat-op .w-id,.mat-me .w-id{align-self:stretch;margin:0;display:flex;align-items:center;gap:8px;padding:4px 8px}
   .mat-op .w-piles{grid-area:oppiles}.mat-me .w-piles{grid-area:mepiles;margin:0}
   .arena .w-id .mono,.arena .c-case .cap2,.arena .c-partner .cap2>span,.mrs,.arena .fpips{display:none}

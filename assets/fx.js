@@ -214,6 +214,43 @@ function partnerCall(o){
   if(o.card)e.querySelector(".fx-evcard").animate([{transform:"skewX(14deg) translateY(60%) rotate("+30*s+"deg) scale(.3)",opacity:0},{transform:"skewX(14deg) rotate("+8*s+"deg) scale(1.15)",opacity:1,offset:.6},{transform:"skewX(14deg) rotate("+6*s+"deg)",opacity:1}],{duration:dur(460),delay:dur(220),easing:"ease-out",fill:"both"});
   sound(o.mood||"swoosh");
 }
+/* a card goes to the Remove area: the Partner's portrait pops out beside the pile. by "foe": the opponent did it (red slashes, the
+   Partner is shaken and angry); "own": the player did it (a calm blue swirl and a nod). One at a time on each side; cards that arrive
+   while one is waiting are added to it. o: {side, by, n, card, face, color, line, pile(), spot(), near: rectangle to sit next to, delay} */
+var REMQ={me:[],op:[]},REMBUSY={};
+function partnerRemoved(o){
+  if(!on())return;
+  var q=REMQ[o.side],w=q[q.length-1];
+  if(w&&w.by===o.by)w.n+=o.n;else{q.push(o);if(q.length>3)q.shift()}
+  if(!REMBUSY[o.side])nextRemoved(o.side);
+}
+function nextRemoved(side){
+  var o=REMQ[side][0];if(!o){REMBUSY[side]=false;return}
+  REMBUSY[side]=true;
+  setTimeout(function(){REMQ[side].shift();if(on()&&o.pile()&&!document.querySelector(".fx-manga,.fx-end"))showRemovedPanel(o);setTimeout(function(){nextRemoved(side)},dur(1650))},dur(o.delay||60));
+}
+function showRemovedPanel(o){
+  var foe=o.by==="foe",T=dur(1900),pile=o.pile(),pr=rectOf(pile),sp=o.spot(),W=Math.min(236,Math.max(190,o.near.w)),H=72;
+  var y=o.side==="me"?o.near.y-H-6:o.near.y+o.near.h+6,x=Math.max(4,Math.min(innerWidth-W-4,o.near.x+(o.near.w-W)/2));
+  var e=put("fx-rem "+o.by,"left:"+x+"px;top:"+Math.max(4,Math.min(innerHeight-H-4,y))+"px;width:"+W+"px;height:"+H+"px;--h:"+H+"px;--c:"+o.color);
+  e.innerHTML='<span class="fx-remtext"><small></small><b></b></span><span class="fx-face">'+(o.face.img||"")+'</span>'+(foe?'<i class="fx-cut"></i><i class="fx-cut two"></i>':'<i class="fx-swirl"></i>');
+  e.querySelector("small").textContent=(foe?"💥 ":"♻️ ")+(o.n>1?"×"+o.n+" · ":"")+o.card;e.querySelector("b").textContent=o.line;paint(e.querySelector(".fx-face"),o.face);
+  var from=pr?"translate("+(pr.x+pr.w/2-x-W/2)+"px,"+(pr.y+pr.h/2-y-H/2)+"px) scale(.15)":"scale(.15)";
+  e.animate([{transform:from,opacity:0},{transform:"scale(1.07)",opacity:1,offset:.16},{transform:"none",opacity:1,offset:.22},{transform:"none",opacity:1,offset:.85},{transform:foe?"translateY(10px) rotate(-3deg)":"scale(.9)",opacity:0}],{duration:T,easing:"ease-out",fill:"both"}).onfinish=function(){e.remove()};
+  var f=e.querySelector(".fx-face");
+  if(foe){
+    f.animate([{rotate:"0deg"},{rotate:"-9deg"},{rotate:"8deg"},{rotate:"-6deg"},{rotate:"0deg"}],{duration:dur(420),delay:dur(260)});
+    e.querySelectorAll(".fx-cut").forEach(function(c,i){c.animate([{clipPath:"inset(0 100% 0 0)",opacity:1},{clipPath:"inset(0 0 0 0)",opacity:1,offset:.4},{clipPath:"inset(0 0 0 0)",opacity:0}],{duration:dur(620),delay:dur(240+i*110),fill:"both"})});
+    burst(pr,"ko");shake(pile);
+    if(sp)sp.animate([{filter:"none"},{filter:"brightness(1.4) sepia(1) saturate(6) hue-rotate(-40deg)",offset:.3},{filter:"none"}],{duration:dur(700)});
+  }else{
+    f.animate([{rotate:"0deg",translate:"0 0"},{rotate:"5deg",translate:"0 5px"},{rotate:"0deg",translate:"0 0"}],{duration:dur(520),delay:dur(320),easing:"ease-in-out"});
+    e.querySelector(".fx-swirl").animate([{transform:"rotate(0) scale(.6)",opacity:0},{opacity:1,offset:.3},{transform:"rotate(300deg) scale(1.15)",opacity:0}],{duration:dur(1000),delay:dur(150),fill:"both"});
+    ring(pr,"soft");
+    if(sp)sp.animate([{transform:"none"},{transform:"translateY(5px)"},{transform:"none"}],{duration:dur(520),easing:"ease-in-out"});
+  }
+  sound(foe?"robbed":"letgo");
+}
 /* a case is solved: a giant slanted manga panel with the Partner's eyes slashes across the screen, then their line.
    o: {face, color, color2, name, quote, jp, title}. A click or a key skips it. Resolves when it is over. */
 function manga(o){
@@ -275,6 +312,8 @@ var SOUNDS={
   badge:function(){tone(988,0,0.12,"sine",0.08);tone(1480,0.09,0.25,"sine",0.07)},
   won:function(){tone(660,0.1,0.12,"triangle",0.09);tone(990,0.2,0.24,"triangle",0.09)},
   lost:function(){tone(330,0.1,0.18,"triangle",0.08,250);tone(220,0.27,0.32,"triangle",0.08,130)},
+  robbed:function(){noise(0,0.14,0.06,1100);tone(290,0.02,0.2,"sawtooth",0.045,110)},
+  letgo:function(){tone(520,0,0.16,"sine",0.05,390)},
   swoosh:function(){noise(0,0.22,0.05,1400);tone(440,0.03,0.16,"triangle",0.05,900)},
   slash:function(){noise(0,0.4,0.12,2200);tone(1400,0,0.35,"sawtooth",0.05,180);tone(110,0.3,0.5,"sine",0.14,55)},
   turn:function(){tone(660,0,0.08,"sine",0.05)}
@@ -298,5 +337,5 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,manga:manga,toast:toast,sound:sound,shine:shine};
+window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,manga:manga,toast:toast,sound:sound,shine:shine};
 })();
