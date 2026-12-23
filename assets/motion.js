@@ -1,4 +1,4 @@
-/* Site-wide animations: things slide in as you scroll, tiles tilt, answers sparkle or shake, and more. Styles are in motion.css.
+/* Site-wide animations: things come in as you scroll, answers sparkle or shake, and more. Styles are in motion.css.
    Optional: every page works the same without this file.
    The on/off choice is shared with the practice game (assets/fx.js) and saved in the browser.
    People whose system asks for reduced motion get none of this. */
@@ -13,25 +13,24 @@ function saved(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||{}}ca
 function on(){return root.classList.contains("mo")}
 var file=(location.pathname.split("/").pop()||"index.html").toLowerCase();
 var GAME={"practice.html":1,"multiverse.html":1,"cluedo.html":1}[file];
-var EASE="cubic-bezier(.2,.8,.25,1)",SPRING="cubic-bezier(.3,1.5,.5,1)";
+var EASE="cubic-bezier(.2,.8,.25,1)";
 if(saved().anim!==false)root.classList.add("mo");
 
 /* ---------- on/off button ---------- */
-var btn=document.createElement("button");btn.type="button";btn.className="motionbtn";btn.innerHTML='<span aria-hidden="true">✨</span>';
+var btn=document.createElement("button");btn.type="button";btn.className="motionbtn";btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11M3 12h7M3 16h11"/><circle cx="17.500" cy="12" r="3.500"/></svg>';
 function label(){
   var t=root.lang==="vi"?"Hiệu ứng chuyển động":"Animations";
   btn.setAttribute("aria-label",t);btn.title=t;btn.setAttribute("aria-pressed",String(on()));
 }
 function setOn(v){
   root.classList.toggle("mo",v);label();
-  if(!v){document.getAnimations().forEach(function(x){try{x.finish()}catch(e){x.cancel()}});$$(".mo-wait").forEach(show);$$(".mo-bit").forEach(function(b){b.remove()});$$(".tile,.cotd-img").forEach(function(t){t.style.transform=""})}
+  if(!v){document.getAnimations().forEach(function(x){try{x.finish()}catch(e){x.cancel()}});$$(".mo-wait").forEach(show);$$(".mo-bit").forEach(function(b){b.remove()});$$(".cotd-img").forEach(function(t){t.style.transform=""})}
 }
 btn.addEventListener("click",function(){
   var v=!on(),FX=window.ConanFX;
   if(FX){FX.settings.anim=v;FX.save()}
   else{var s=saved();s.anim=v;try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   setOn(v);
-  if(v)burst(btn,10);
 });
 var langsw=document.querySelector("nav.top [data-langsw]");
 if(langsw)langsw.parentNode.insertBefore(btn,langsw.nextSibling);
@@ -43,16 +42,15 @@ window.addEventListener("pageswap",function(e){if(!on()&&e.viewTransition)e.view
 /* ---------- slide in on scroll ----------
    Uses translate/rotate/scale (not transform), so it never fights with an element's own transform. */
 var LOOK={
-  up:[{opacity:0,translate:"0 34px"},{opacity:1,translate:"0 0"}],
-  left:[{opacity:0,translate:"-38px 0"},{opacity:1,translate:"0 0"}],
-  pop:[{opacity:0,scale:.6},{opacity:1,scale:1}],
-  drop:[{opacity:0,translate:"0 -26px",scale:.96},{opacity:1,translate:"0 0",scale:1}],
-  deal:[{opacity:0,translate:"-90px -70px",rotate:"-14deg",scale:.8},{opacity:1,translate:"0 0",rotate:"0deg",scale:1}]
+  up:[{opacity:0,translate:"0 12px"},{opacity:1,translate:"0 0"}],
+  left:[{opacity:0,translate:"-8px 0"},{opacity:1,translate:"0 0"}],
+  pop:[{opacity:0,scale:.96},{opacity:1,scale:1}],
+  deal:[{opacity:0,translate:"0 -18px",rotate:"-3deg"},{opacity:1,translate:"0 0",rotate:"0deg"}]
 };
 function show(el){el.classList.remove("mo-wait")}
 function play(el,n){
   var k=el.__mo||"up";
-  el.animate(LOOK[k],{duration:k==="deal"?560:k==="pop"?380:520,delay:Math.min(n,9)*65,easing:k==="pop"||k==="deal"?SPRING:EASE,fill:"backwards"});
+  el.animate(LOOK[k],{duration:300,delay:Math.min(n,6)*35,easing:EASE,fill:"backwards"});
 }
 var io=new IntersectionObserver(function(list){
   var n=0;
@@ -63,30 +61,18 @@ var io=new IntersectionObserver(function(list){
     if(on()&&x.isIntersecting)play(x.target,n++);
   });
 },{rootMargin:"0px 0px -6% 0px"});
-/* what is on the first screen plays at once; only things further down wait for the scroll */
+/* what is on the first screen is simply there, so a page can be read at once; the rest comes in as you reach it */
 function reveal(sel,look){
-  var n=0;
   $$(sel).forEach(function(el){
     if(el.__mo||el.closest("#pgame,#school,#mvPlay,#clStage,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
     el.__mo=look;
     var r=el.getBoundingClientRect();
-    if(r.height&&r.top<innerHeight*.94)play(el,n++);
-    else{el.classList.add("mo-wait");io.observe(el)}
+    if(!r.height||r.top>=innerHeight*.94){el.classList.add("mo-wait");io.observe(el)}
   });
 }
 if(on()){
-  reveal(".hero,.casefile","drop");
-  reveal(".lead h1","left");reveal(".lead p,.lead .cta","up");
-  reveal(".pagehead h1","left");reveal(".pagehead p","up");
-  reveal(".easychips li,.homestats a","pop");
-  reveal(".tile","deal");
-  reveal(".goal>div","deal");
-  reveal(".steppath li","pop");
-  if(!GAME){
-    reveal("main h2","left");
-    reveal("main .board .area","pop");
-    reveal("main .panel,main .note,main details.more,.goalwarn,main .phases li","up");
-  }
+  reveal(".tile,.goal>div","up");
+  if(!GAME)reveal("main h2,main .panel,main .note,main details.more","up");
 }
 
 /* ---------- sparks and confetti ---------- */
@@ -122,7 +108,7 @@ function confetti(){
 function shake(el){if(on()&&el)el.animate([{translate:"0"},{translate:"-8px"},{translate:"7px"},{translate:"-5px"},{translate:"3px"},{translate:"0"}],{duration:380})}
 
 /* ---------- parts of a page that are redrawn when you use them ---------- */
-function enter(list,look,step,ms){if(on())list.forEach(function(el,i){el.animate(LOOK[look],{duration:ms||340,delay:Math.min(i,10)*(step||0),easing:look==="pop"?SPRING:EASE,fill:"backwards"})})}
+function enter(list,look,step,ms){if(on())list.forEach(function(el,i){el.animate(LOOK[look],{duration:ms||340,delay:Math.min(i,10)*(step||0),easing:EASE,fill:"backwards"})})}
 function watch(sel,fn){var el=document.querySelector(sel);if(el)new MutationObserver(function(){if(on())fn(el)}).observe(el,{childList:true})}
 watch("#areaInfo",function(el){enter([el],"pop",0,260)});
 watch("#phaseList",function(el){var c=el.querySelector('[aria-current="step"]');if(c)enter([c],"left",0,300)});
@@ -160,7 +146,7 @@ watch("#dTable",function(el){
   counts=now;
   enter($$(".dc.new",el),"deal",80,520);
 });
-watch("#school",function(el){enter($$(".sc-track,.sc-card",el).slice(0,12),"up",55,420)});
+watch("#school",function(el){enter($$(".sc-track,.sc-card",el).slice(0,12),"up",15,240)});
 /* card of the day: turns over once it has loaded and you can see it */
 watch("#cotd",function(el){
   var img=el.querySelector(".cotd-img");if(!img)return;
@@ -176,7 +162,7 @@ watch("#cotd",function(el){
   o.observe(img.parentNode);
 });
 
-/* ---------- pointer: tilt, torch, click sparks ---------- */
+/* ---------- pointer ---------- */
 function tilt(sel,max,lift){
   document.addEventListener("pointermove",function(e){
     if(e.pointerType==="touch"||!on())return;
@@ -189,41 +175,12 @@ function tilt(sel,max,lift){
     var el=e.target.closest&&e.target.closest(sel);if(el&&!(e.relatedTarget&&el.contains(e.relatedTarget)))el.style.transform="";
   });
 }
-tilt(".tile",9,-5);tilt(".cotd-img",20,-3);
-var hero=document.querySelector(".hero");
-if(hero){
-  hero.addEventListener("pointermove",function(e){var r=hero.getBoundingClientRect();hero.classList.add("lit");hero.style.setProperty("--hx",(e.clientX-r.left)+"px");hero.style.setProperty("--hy",(e.clientY-r.top)+"px")});
-  hero.addEventListener("pointerleave",function(){hero.classList.remove("lit");hero.style.removeProperty("--hx");hero.style.removeProperty("--hy")});
-}
-document.addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest(".area,.tab,main .btn");
-  if(b&&!b.closest("#pgame"))burst(b,8);
-});
-
-/* ---------- magnifying glass on the top bar ---------- */
-var bar=document.querySelector("nav.top");
-if(bar){
-  var lens=document.createElement("span");lens.className="mo-lens";lens.setAttribute("aria-hidden","true");lens.textContent="🔎";bar.appendChild(lens);
-  var due=false,place=function(){
-    due=false;var max=root.scrollHeight-innerHeight,k=max>40?Math.min(1,Math.max(0,scrollY/max)):0;
-    lens.style.transform="translateX("+(8+k*(bar.clientWidth-44)).toFixed(1)+"px) rotate("+Math.round(k*720)+"deg)";
-  },ask=function(){if(!due){due=true;requestAnimationFrame(place)}};
-  window.addEventListener("scroll",ask,{passive:true});window.addEventListener("resize",ask);place();
-}
-
-/* ---------- drifting clues beside the page (only where there is empty wall) ---------- */
-var main=document.querySelector("main.wrap");
-if(main&&!GAME){
-  var THINGS=["🔎","🃏","👣","❓","🗝️","📜","💡"],sides=["left","right"].map(function(s,n){
-    var g=document.createElement("div");g.className="mo-gutter";g.setAttribute("aria-hidden","true");g.style[s]="0";
-    for(var i=0;i<6;i++){
-      var t=document.createElement("i"),ms=20+Math.random()*14;t.textContent=THINGS[(i*2+n*3)%THINGS.length];
-      t.style.cssText="left:"+(8+Math.random()*62)+"%;font-size:"+(20+Math.random()*16)+"px;animation-duration:"+ms+"s;animation-delay:-"+(ms*(i+Math.random()*.6)/6)+"s;--dx:"+(Math.random()*40-20)+"px;--rot:"+(Math.random()*300-150)+"deg";
-      g.appendChild(t);
-    }
-    document.body.insertBefore(g,document.body.firstChild);return g;
-  });
-  var fit=function(){var w=main.getBoundingClientRect().left-8;sides.forEach(function(g){g.style.width=Math.max(0,w)+"px";g.style.display=w<50?"none":""})};
-  window.addEventListener("resize",fit);fit();
-}
+tilt(".cotd-img",14,-3);
+/* home: the fanned cards lean a little toward the pointer */
+var fan=document.querySelector(".herofan"),band=document.querySelector(".lead");
+if(fan&&band)band.addEventListener("pointermove",function(e){
+  if(e.pointerType==="touch"||!on())return;
+  var r=band.getBoundingClientRect();
+  fan.style.setProperty("--px",((e.clientX-r.left)/r.width-.5).toFixed(3));fan.style.setProperty("--py",((e.clientY-r.top)/r.height-.5).toFixed(3));
+},{passive:true});
 })();

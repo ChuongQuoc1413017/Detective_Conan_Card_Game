@@ -1148,7 +1148,7 @@ document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.
 
 function fillDeckSelects() {
   ["mvDeck", "mvOpp"].forEach(function (id) {
-    var s = $(id), v = s.value, h = id === "mvOpp" ? '<option value="random">' + L("🎲 Random", "🎲 Ngẫu nhiên") + "</option>" : "";
+    var s = $(id), v = s.value, h = id === "mvOpp" ? '<option value="random">' + L("Random", "Ngẫu nhiên") + "</option>" : "";
     Object.keys(DECKS).forEach(function (k) { h += '<option value="' + k + '">' + esc(deckName(k)) + "</option>"; });
     s.innerHTML = h; if (v) s.value = v;
   });

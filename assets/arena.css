@@ -92,7 +92,6 @@ html.arena-on main,html.arena-on #practice,html.arena-on .pwide{transform:none!i
 .w-piles .cell{display:grid;justify-items:center;gap:4px;width:100%;position:relative}
 .pile{position:relative;display:grid;place-items:center;height:calc(var(--piles) - 42px);max-width:100%;aspect-ratio:63/88;border-radius:5px;border:2px solid #f3ead9;background:var(--cardback);box-shadow:2px 2px 0 #c9bba3,4px 5px 8px rgba(0,0,0,.45);padding:0;color:#fff}
 .pile .big{padding:3px 6px;border-radius:99px;background:rgba(9,18,30,.86);position:relative}
-.pile.filep{background:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.16) 3px 4px),linear-gradient(160deg,#a8482a,#6d2415)}
 .pile.remp{cursor:pointer;background:#27343c;overflow:hidden}
 .pile.remp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(.75) brightness(.7)}
 .pile.empty{background:none;border:1px dashed rgba(255,255,255,.35);box-shadow:none}
@@ -220,6 +219,31 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-banner.op{background:linear-gradient(90deg,transparent,rgba(134,44,28,.94) 30%,rgba(134,44,28,.94) 70%,transparent)}
 .fx-banner b{font:800 clamp(1.7rem,5.4vw,3.1rem)/1.05 var(--font-display)}.fx-banner small{font-size:.95rem;opacity:.85}
 
+/* ---------- the Play table is turned around the middle, as if the opponent sat across from you ----------
+   You: partner and case bottom left, piles bottom right. Opponent: partner and case top right, piles top left, cards upside down. */
+#practice .arena{--act:clamp(196px,18vw,256px);--side:var(--act);--idh:calc(var(--idc)*1.4 + 126px)}
+#practice .w-id{height:var(--idh);width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+#practice .mat-op .w-id{grid-area:right;align-self:start;margin-top:0;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-content:end}
+#practice .mat-op .c-case{order:1}#practice .mat-op .c-partner{order:2}#practice .mat-op .w-id>.c-evidence{order:0}
+#practice .mat-op .w-piles{grid-area:opid;align-self:start}
+#practice .mat-op .c-file{order:3}#practice .mat-op .c-deck{order:2}#practice .mat-op .c-remove{order:1}
+/* only the picture is turned: the animations move the card itself */
+#practice .mat-op .card-back{position:relative;background:none}#practice .mat-op .card-back::before{content:"";position:absolute;inset:0;border-radius:3px;background:var(--cardback);rotate:180deg}
+#practice .mat-op .pile{rotate:180deg}#practice .mat-op .pile:not(.empty){box-shadow:-2px -2px 0 #c9bba3,-4px -5px 8px rgba(0,0,0,.45)}#practice .mat-op .pile .big{rotate:180deg}
+/* their characters face them too; the name and AP/LP label stays readable, on their side of the card */
+#practice .mat-op .slot .art{rotate:180deg}#practice .mat-op .slot .noart{rotate:180deg;inset:40% 8% 8%}
+#practice .mat-op .slot .plate{bottom:auto;top:2.5%}#practice .mat-op .slot.sleep .plate{top:14%}
+#practice .mat-op .slot.ch:hover .art{translate:0 4px}
+#practice .c-act{margin:calc(var(--idh) + var(--gap)) 0 var(--gap)}
+#practice .rc-me{order:1}#practice .rcv{order:2}#practice .rc-op{order:3}
+#practice .rc-me .rcb i{margin-left:auto}#practice .rc-op .rcb i{margin-left:0}
+#practice .saybub{left:auto;right:calc(var(--act) + var(--gap)*2);border-radius:14px 14px 3px 14px}
+@media (min-height:820px) and (min-width:821px),(min-height:820px) and (min-width:641px) and (orientation:landscape){
+  #practice .mat-me .w-piles{grid-area:right;align-self:end;margin-bottom:var(--gap)}
+  #practice .mat-me .w-id{margin-bottom:var(--gap)}
+  #practice .c-act{margin-bottom:calc(var(--piles) + var(--gap)*2)}
+}
+
 /* ---------- short windows (phones on their side) ---------- */
 @media (max-height:520px) and (min-width:641px){
   .arena{--gap:5px;--side:150px;--act:200px;--handh:27dvh;--piles:70px;--idc:32px}
@@ -229,6 +253,7 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   .arena .c-act{padding:7px;gap:5px}.arena .c-act>.pbtns{gap:4px}.arena .c-act>.pbtns .btn{font-size:.74rem;min-height:26px}
   .arena .lvb{min-width:18px;height:18px;font-size:.68rem;border-width:1px}
   .ar-hud small{display:none}
+  #practice .arena{--act:176px;--idh:86px}
 }
 
 /* ---------- phones upright and small tablets ---------- */
@@ -268,4 +293,13 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   .arena .lvb{min-width:20px;height:20px;font-size:.72rem}
   .ar-box .infoimg{flex-direction:column;align-items:center}.ar-box .infoimg img.big{width:min(58%,34dvh)}
   .fx-banner{top:34dvh}
+  #practice .felt{grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-areas:"ophand ophand ophand" "oppiles opid opid" "opscene opscene opscene" "race race race" "mescene mescene mescene" "meid meid mepiles" "act act act" "mehand mehand mehand"}
+  #practice .w-id{height:auto}
+  #practice .mat-op .w-id{grid-area:opid;align-self:stretch;flex-direction:row-reverse}
+  #practice .mat-op .c-evidence{order:3}#practice .mat-op .c-partner{order:1}#practice .mat-op .c-case{order:2}
+  #practice .mat-op .c-partner{flex-direction:row-reverse}#practice .mat-op .c-evidence .big{text-align:left}
+  #practice .mat-op .w-piles{grid-area:oppiles;align-self:auto}
+  #practice .c-act{margin:0}
+  #practice .saybub{right:8px;left:auto}
 }

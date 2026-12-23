@@ -42,8 +42,8 @@ window.conanStoryHTML=function(jp,vi){
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function eps(a){var out=[],i=0;while(i<a.length){var j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;out.push(j>i?a[i]+"–"+a[j]:String(a[i]));i=j+1}return out.join(", ")}
   var s=(window.CONAN_STORIES||{})[jp],q=encodeURIComponent("名探偵コナン "+jp);
-  var link='<a href="https://ja.wikipedia.org/w/index.php?search='+q+'" target="_blank" rel="noopener">'+T("🔎 Look it up (Japanese Wikipedia)","🔎 Tra cứu (Wikipedia tiếng Nhật)")+'</a>';
-  var h='<div class="story"><b>'+T("📺 The story behind this case","📺 Câu chuyện của vụ án này")+'</b><span lang="ja">'+(/^「/.test(jp)?esc(jp):"「"+esc(jp)+"」")+'</span>';
+  var link='<a href="https://ja.wikipedia.org/w/index.php?search='+q+'" target="_blank" rel="noopener">'+T("Look it up (Japanese Wikipedia)","Tra cứu (Wikipedia tiếng Nhật)")+'</a>';
+  var h='<div class="story"><b>'+T("The story behind this case","Câu chuyện của vụ án này")+'</b><span lang="ja">'+(/^「/.test(jp)?esc(jp):"「"+esc(jp)+"」")+'</span>';
   if(s&&s.q)h+='<span>'+T("This card is named after a character's famous line, not after one story.","Lá này mang tên một câu thoại nổi tiếng của nhân vật, không phải một câu chuyện cụ thể.")+'</span>';
   else if(s&&s.party)h+='<span>'+T("A celebration card for the TV anime's 30th anniversary, not one story.","Lá kỷ niệm 30 năm phát sóng anime truyền hình, không phải một câu chuyện cụ thể.")+'</span>';
   else if(s&&s.m)h+='<span>'+T("Movie: Detective Conan film no. "+s.m,"Phim điện ảnh: Thám tử lừng danh Conan, phim thứ "+s.m)+'</span>';

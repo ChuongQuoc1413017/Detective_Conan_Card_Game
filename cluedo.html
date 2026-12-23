@@ -8,11 +8,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Cluedo Edition · Conan TCG">
 <meta property="og:description" content="An unofficial four-player variant that mixes the Detective Conan Card Game with a whodunit.">
-<meta name="twitter:card" content="summary"><!-- /details -->
+<meta property="og:site_name" content="Conan TCG Primer">
+<meta property="og:url" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/cluedo.html">
+<meta property="og:image" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/cluedo.html"><!-- /details -->
 <link rel="icon" href="logo.jpeg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-<meta name="theme-color" content="#8f5a36">
+<meta name="theme-color" content="#21140c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/motion.css">
@@ -37,17 +43,17 @@
 </div></nav>
 <main id="main" tabindex="-1" class="wrap cl-wide">
 <div class="pagehead"><h1 data-vi="Conan: Phiên bản Cluedo">Conan: Cluedo Edition</h1><p data-vi="Viên ngọc <b>Trăng Pha Lê</b> đã biến mất ở phố Beika! Bốn thám tử ngồi bốn phía bàn: <b>bạn (Nam)</b> và ba bot (<b>Tây, Bắc, Đông</b>). Chơi trò chơi bài Conan, đi quanh bản đồ, đưa giả thuyết, và tìm ra <b>Ai</b>, bằng <b>Mánh gì</b>, ở <b>Đâu</b>.">The <b>Crystal Moon</b> jewel has vanished in Beika Town! Four detectives sit around the table: <b>you (South)</b> and three bots (<b>West, North, East</b>). Play the Conan card game, walk the board, make suggestions, and work out <b>Who</b>, with <b>Which trick</b>, and <b>Where</b>.</p></div>
-<p class="note bonusnote" data-vi="⭐ <b>Một biến thể thêm cho 4 người</b>, lấy cảm hứng từ cách <i>Ravnica: Clue Edition</i> (Magic: The Gathering) trộn trò chơi bài với Cluedo. Học luật thường trước ở <a href=&quot;board.html&quot;>Làm quen bàn chơi</a> và <a href=&quot;practice.html&quot;>Chơi thử</a>. Dùng luật cốt lõi và sáu bộ khởi đầu; năng lực riêng của từng lá chưa được dùng.">⭐ <b>A bonus four-player variant</b>, inspired by how <i>Ravnica: Clue Edition</i> (Magic: The Gathering) mixes a card game with Cluedo. Learn the normal rules first in <a href="board.html">Meet the table</a> and <a href="practice.html">Play</a>. It uses the core rules and the six starter decks; each card's own special ability is not used here.</p>
+<p class="note bonusnote" data-vi="<b>Một biến thể thêm cho 4 người</b>, lấy cảm hứng từ cách <i>Ravnica: Clue Edition</i> (Magic: The Gathering) trộn trò chơi bài với Cluedo. Học luật thường trước ở <a href=&quot;board.html&quot;>Làm quen bàn chơi</a> và <a href=&quot;practice.html&quot;>Chơi thử</a>. Dùng luật cốt lõi và sáu bộ khởi đầu; năng lực riêng của từng lá chưa được dùng."><b>A bonus four-player variant</b>, inspired by how <i>Ravnica: Clue Edition</i> (Magic: The Gathering) mixes a card game with Cluedo. Learn the normal rules first in <a href="board.html">Meet the table</a> and <a href="practice.html">Play</a>. It uses the core rules and the six starter decks; each card's own special ability is not used here.</p>
 
 <div class="cl-setup">
   <div class="field"><label for="clDeck" data-vi="Bộ bài của bạn (bạn cũng là nghi phạm này)">Your deck (you are also this suspect)</label><select id="clDeck"></select></div>
-  <div class="field"><label for="clLevel" data-vi="Bot">Bots</label><select id="clLevel"><option value="easy" data-vi="😊 Dễ">😊 Easy</option><option value="normal" selected data-vi="🧠 Thường">🧠 Normal</option></select></div>
-  <div class="field"><label for="clFirst" data-vi="Ai đi trước">Who goes first</label><select id="clFirst"><option value="random" data-vi="🎲 Ngẫu nhiên">🎲 Random</option><option value="me" data-vi="Bạn">You</option></select></div>
+  <div class="field"><label for="clLevel" data-vi="Bot">Bots</label><select id="clLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option></select></div>
+  <div class="field"><label for="clFirst" data-vi="Ai đi trước">Who goes first</label><select id="clFirst"><option value="random" data-vi="Ngẫu nhiên">Random</option><option value="me" data-vi="Bạn">You</option></select></div>
 </div>
 
 <div class="cl-stage idle" id="clStage">
   <div class="cl-start" id="clStart">
-    <h2 data-vi="🕵️ Chọn thám tử của bạn">🕵️ Choose your detective</h2>
+    <h2 data-vi="Chọn thám tử của bạn">Choose your detective</h2>
     <p data-vi="Bạn chơi bộ bài của nhân vật này, và họ cũng là một nghi phạm. Ba bot lấy ba nhân vật khác. Sẵn sàng thì bấm <b>▶ Chơi</b>.">You play this character's deck, and they are also one of the suspects. The three bots take three of the others. Press <b>▶ Play</b> when you're ready.</p>
     <div class="cl-picks" id="clPicks" role="radiogroup" aria-label="Your detective"></div>
     <button type="button" class="cl-b go cl-play" id="clPlay"><span data-vi="▶ Chơi">▶ Play</span></button> <button type="button" class="cl-b ghost cl-play" id="clResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button>
@@ -66,30 +72,30 @@
       <div class="pbtns" id="clBtns"></div>
     </section>
   </div>
-  <div class="cl-over" id="clOver" hidden><div class="cl-overbox"><h3></h3><p></p><button type="button" class="cl-b go" id="clAgain" data-vi="🔄 Chơi lại">🔄 Play again</button> <button type="button" class="cl-b ghost" id="clLook" data-vi="Xem bàn chơi">Look at the table</button></div></div>
+  <div class="cl-over" id="clOver" hidden><div class="cl-overbox"><h3></h3><p></p><button type="button" class="cl-b go" id="clAgain" data-vi="Chơi lại">Play again</button> <button type="button" class="cl-b ghost" id="clLook" data-vi="Xem bàn chơi">Look at the table</button></div></div>
 </div>
 <div class="cl-modal" id="clModal" hidden role="dialog" aria-modal="true"><div class="cl-mbox"></div></div>
 
 <div class="cl-cols">
   <div class="panel">
-    <h2 data-vi="📓 Sổ tay thám tử">📓 Detective notebook</h2>
-    <p class="cl-ntip" data-vi="✔ người này giữ lá đó · ✗ chắc chắn không giữ · ⭐ nằm trong hồ sơ vụ án. Sổ tự ghi những gì bạn <b>thấy</b>; chạm một ô trống để tự ghi chú (? ✗ ✔).">✔ this player holds it · ✗ surely does not · ⭐ in the case file. The notebook records what you <b>see</b>; tap an empty box to add your own note (? ✗ ✔).</p>
+    <h2 data-vi="Sổ tay thám tử">Detective notebook</h2>
+    <p class="cl-ntip" data-vi="người này giữ lá đó · ✗ chắc chắn không giữ · ⭐ nằm trong hồ sơ vụ án. Sổ tự ghi những gì bạn <b>thấy</b>; chạm một ô trống để tự ghi chú (? ✗ ✔).">this player holds it · ✗ surely does not · ⭐ in the case file. The notebook records what you <b>see</b>; tap an empty box to add your own note (? ✗ ✔).</p>
     <div class="cl-nwrap" id="clNotes"></div>
   </div>
   <div class="panel">
-    <h2 data-vi="📜 Nhật ký vụ án">📜 Case log</h2>
+    <h2 data-vi="Nhật ký vụ án">Case log</h2>
     <ol class="cl-log" id="clLog"></ol>
   </div>
 </div>
 
-<h2 class="cl-h" data-vi="🧭 Cách chơi">🧭 How to play</h2>
+<h2 class="cl-h" data-vi="Cách chơi">How to play</h2>
 <div class="cl-rules">
-  <div class="panel"><h3 data-vi="1. Hồ sơ vụ án ✉️">1. The case file ✉️</h3><p data-vi="Có 20 lá manh mối: 6 <b>Nghi phạm</b> (cộng sự của sáu bộ bài), 6 <b>Mánh khóe</b> và 8 <b>Địa điểm</b> (các phòng trên bản đồ). Mỗi loại một lá được giấu vào hồ sơ ở Sở cảnh sát; 17 lá còn lại được chia cho bốn người. Lá bạn giữ <b>không</b> nằm trong hồ sơ.">There are 20 clue cards: 6 <b>Suspects</b> (the partners of the six decks), 6 <b>Tricks</b> and 8 <b>Places</b> (the rooms on the board). One of each is hidden in the case file at the Police HQ; the other 17 are dealt to the four players. Any card you hold is <b>not</b> in the file.</p></div>
+  <div class="panel"><h3 data-vi="1. Hồ sơ vụ án">1. The case file</h3><p data-vi="Có 20 lá manh mối: 6 <b>Nghi phạm</b> (cộng sự của sáu bộ bài), 6 <b>Mánh khóe</b> và 8 <b>Địa điểm</b> (các phòng trên bản đồ). Mỗi loại một lá được giấu vào hồ sơ ở Sở cảnh sát; 17 lá còn lại được chia cho bốn người. Lá bạn giữ <b>không</b> nằm trong hồ sơ.">There are 20 clue cards: 6 <b>Suspects</b> (the partners of the six decks), 6 <b>Tricks</b> and 8 <b>Places</b> (the rooms on the board). One of each is hidden in the case file at the Police HQ; the other 17 are dealt to the four players. Any card you hold is <b>not</b> in the file.</p></div>
   <div class="panel"><h3 data-vi="2. Một lượt">2. Your turn</h3><p data-vi="Giai đoạn Tự động (thức dậy, rút 1, đặt <b>1</b> lá vào FILE: ván 4 người chậm hơn một chút để kịp phá bí ẩn). Rồi theo thứ tự bất kỳ: <b>đi 1 ô</b> trên bản đồ, đánh 1 lá từ tay, Suy luận, Hành động, Hỗ trợ, Phá án, <b>đưa giả thuyết</b> và <b>buộc tội</b>. Lượt đi theo chiều kim đồng hồ: Nam → Tây → Bắc → Đông.">Auto phase (wake up, draw 1, put <b>1</b> card in FILE: four-player games go a little slower so there is time to crack the mystery). Then in any order: <b>move 1 room</b> on the board, play 1 card from hand, Deduce, take Actions, Assist, Case Solved, <b>suggest</b> and <b>accuse</b>. Turns go clockwise: South → West → North → East.</p></div>
-  <div class="panel"><h3 data-vi="3. Phòng 🗺️">3. Rooms 🗺️</h3><p data-vi="Bước vào một phòng sẽ dùng hiệu ứng của nó (thêm FILE, chứng cứ, bảo bối +1000 AP, đánh thức cộng sự…; hai phòng đối diện nhau có cùng hiệu ứng) và cho bạn <b>một manh mối</b> để đưa giả thuyết. Sở cảnh sát ở giữa không có trong bí ẩn: đó là nơi duy nhất được buộc tội.">Walking into a room uses its effect (extra FILE, evidence, +1000 AP gadgets, waking your partner…; rooms opposite each other share an effect) and gives you <b>one lead</b> to make a suggestion. The Police HQ in the middle is not part of the mystery: it is the only place you may accuse.</p></div>
-  <div class="panel"><h3 data-vi="4. Giả thuyết 🗣️">4. Suggestions 🗣️</h3><p data-vi="Mỗi lượt một lần, dùng một manh mối để nói “Tôi nghĩ là <i>ai đó</i>, dùng <i>mánh này</i>, ở <i>nơi này</i>”. Bạn chọn được bất kỳ địa điểm nào; phòng bạn đang đứng được chọn sẵn. Bạn hỏi riêng từng người theo thứ tự lượt; người đầu tiên có một trong ba lá phải bí mật cho bạn xem <b>một</b> lá. Chỉ bạn biết ai đã trả lời. Nghi phạm được nêu tên sẽ bị gọi đến phòng của bạn. Giống <i>Ravnica: Clue Edition</i>: khi Hành động <b>lấy được chứng cứ</b> của đối thủ, bạn có thêm một manh mối.">Once a turn, spend a lead to say “I think it was <i>someone</i>, with <i>this trick</i>, in <i>this place</i>”. You can name any place; the room you stand in is picked for you. You question the others in private, in turn order; the first one holding one of the three must secretly show you <b>one</b>. Only you learn who answered. The named suspect is called to your room. As in <i>Ravnica: Clue Edition</i>, when an Action <b>takes a rival's evidence</b>, you get another lead.</p></div>
-  <div class="panel"><h3 data-vi="5. Buộc tội 📣">5. Accusing 📣</h3><p data-vi="Ở Sở cảnh sát, gọi tên Nghi phạm, Mánh khóe và Địa điểm. Đúng cả ba là <b>thắng ngay</b>. Sai thì, như <i>Ravnica: Clue Edition</i>, bạn <b>không bị loại</b>: bạn không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn chơi bài và vẫn phải cho người khác xem lá.">At the Police HQ, name the Suspect, the Trick and the Place. All three right <b>wins at once</b>. If you're wrong then, as in <i>Ravnica: Clue Edition</i>, you are <b>not knocked out</b>: you can't suggest or accuse again, but you keep playing cards and still show cards to others.</p></div>
-  <div class="panel"><h3 data-vi="6. Ba cách thắng 🏆">6. Three ways to win 🏆</h3><p data-vi="🕵️ Buộc tội đúng. 📜 Phá vụ án của mình trong phần chơi bài (Hỗ trợ khi có <b>10</b> FILE, rồi đủ chứng cứ: số trên lá vụ án <b>+3</b>, cộng sự sẵn sàng). 📭 Là người cuối cùng còn bài khi bộ bài của những người khác hết mà Khu loại bỏ trống.">🕵️ Make a correct accusation. 📜 Solve your own case in the card game (Assist at <b>10</b> FILE, then enough evidence: the case card's number <b>+3</b>, partner ready). 📭 Be the last one left when the others' decks run out with an empty Remove area.</p></div>
+  <div class="panel"><h3 data-vi="3. Phòng">3. Rooms</h3><p data-vi="Bước vào một phòng sẽ dùng hiệu ứng của nó (thêm FILE, chứng cứ, bảo bối +1000 AP, đánh thức cộng sự…; hai phòng đối diện nhau có cùng hiệu ứng) và cho bạn <b>một manh mối</b> để đưa giả thuyết. Sở cảnh sát ở giữa không có trong bí ẩn: đó là nơi duy nhất được buộc tội.">Walking into a room uses its effect (extra FILE, evidence, +1000 AP gadgets, waking your partner…; rooms opposite each other share an effect) and gives you <b>one lead</b> to make a suggestion. The Police HQ in the middle is not part of the mystery: it is the only place you may accuse.</p></div>
+  <div class="panel"><h3 data-vi="4. Giả thuyết">4. Suggestions</h3><p data-vi="Mỗi lượt một lần, dùng một manh mối để nói “Tôi nghĩ là <i>ai đó</i>, dùng <i>mánh này</i>, ở <i>nơi này</i>”. Bạn chọn được bất kỳ địa điểm nào; phòng bạn đang đứng được chọn sẵn. Bạn hỏi riêng từng người theo thứ tự lượt; người đầu tiên có một trong ba lá phải bí mật cho bạn xem <b>một</b> lá. Chỉ bạn biết ai đã trả lời. Nghi phạm được nêu tên sẽ bị gọi đến phòng của bạn. Giống <i>Ravnica: Clue Edition</i>: khi Hành động <b>lấy được chứng cứ</b> của đối thủ, bạn có thêm một manh mối.">Once a turn, spend a lead to say “I think it was <i>someone</i>, with <i>this trick</i>, in <i>this place</i>”. You can name any place; the room you stand in is picked for you. You question the others in private, in turn order; the first one holding one of the three must secretly show you <b>one</b>. Only you learn who answered. The named suspect is called to your room. As in <i>Ravnica: Clue Edition</i>, when an Action <b>takes a rival's evidence</b>, you get another lead.</p></div>
+  <div class="panel"><h3 data-vi="5. Buộc tội">5. Accusing</h3><p data-vi="Ở Sở cảnh sát, gọi tên Nghi phạm, Mánh khóe và Địa điểm. Đúng cả ba là <b>thắng ngay</b>. Sai thì, như <i>Ravnica: Clue Edition</i>, bạn <b>không bị loại</b>: bạn không được đưa giả thuyết hay buộc tội nữa, nhưng vẫn chơi bài và vẫn phải cho người khác xem lá.">At the Police HQ, name the Suspect, the Trick and the Place. All three right <b>wins at once</b>. If you're wrong then, as in <i>Ravnica: Clue Edition</i>, you are <b>not knocked out</b>: you can't suggest or accuse again, but you keep playing cards and still show cards to others.</p></div>
+  <div class="panel"><h3 data-vi="6. Ba cách thắng">6. Three ways to win</h3><p data-vi="Buộc tội đúng. 📜 Phá vụ án của mình trong phần chơi bài (Hỗ trợ khi có <b>10</b> FILE, rồi đủ chứng cứ: số trên lá vụ án <b>+3</b>, cộng sự sẵn sàng). 📭 Là người cuối cùng còn bài khi bộ bài của những người khác hết mà Khu loại bỏ trống.">Make a correct accusation. 📜 Solve your own case in the card game (Assist at <b>10</b> FILE, then enough evidence: the case card's number <b>+3</b>, partner ready). 📭 Be the last one left when the others' decks run out with an empty Remove area.</p></div>
 </div>
 <details class="more cl-more"><summary data-vi="Phần đã đơn giản hóa">What is simplified</summary><div class="panel">
 <ul class="tight">

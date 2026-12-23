@@ -171,7 +171,7 @@ bb.forEach(function(b){b.addEventListener("click",function(){
   bb.forEach(function(x){x.setAttribute("aria-pressed","false")});b.setAttribute("aria-pressed","true");
   curArea=b.dataset.area;showArea();});});
 var curArea=null;
-function showArea(){if(!$("#areaInfo"))return;if(!curArea){$("#areaInfo").textContent=L("Tap an area above.","Chạm vào một khu vực ở trên.");return}var a=(LANG==="vi"?AREAS_VI:AREAS)[curArea];$("#areaInfo").innerHTML="<b>"+a[0]+"</b><br>"+a[1];}
+function showArea(){if(!$("#areaInfo"))return;if(!curArea){$("#areaInfo").textContent=L("Tap an area to see what it holds.","Chạm vào một khu vực để xem công dụng.");return}var a=(LANG==="vi"?AREAS_VI:AREAS)[curArea];$("#areaInfo").innerHTML="<b>"+a[0]+"</b><br>"+a[1];}
 
 /* Turn stepper */
 if($("#phaseList")){
@@ -376,10 +376,12 @@ function homeStats(){
   var d=r.daily||{},y=dayKey(new Date(Date.now()-864e5)),today=dayKey(),streak=(d.last===today||d.last===y)?d.streak||0:0;
   var wins=0;Object.keys(r.w||{}).forEach(function(k){wins+=r.w[k]||0});
   var badges=Object.keys(r.badges||{}).length;
-  el.innerHTML='<a href="practice.html"><span>🔥</span><b>'+streak+'</b>'+L(streak===1?"day streak":"day streak","ngày liên tiếp")+(d.last===today?" ✅":"")+'</a>'+
-    '<a href="practice.html"><span>📅</span>'+(d.last===today?L("Today's case is solved","Đã phá vụ án hôm nay"):L("Today's case is waiting","Vụ án hôm nay đang chờ"))+'</a>'+
-    '<a href="practice.html"><span>🏅</span><b>'+badges+'</b>'+L("badges","huy hiệu")+'</a>'+
-    '<a href="practice.html"><span>🏆</span><b>'+wins+'</b>'+L(wins===1?"win":"wins","trận thắng")+'</a>';
+  /* nothing to report yet: no row of zeros for a first visit */
+  if(!streak&&!badges&&!wins){el.innerHTML="";return}
+  el.innerHTML='<a href="practice.html"><b>'+streak+'</b>'+L(streak===1?"day streak":"day streak","ngày liên tiếp")+'</a>'+
+    '<a href="practice.html">'+(d.last===today?L("Today's case is solved","Đã phá vụ án hôm nay"):L("Today's case is waiting","Vụ án hôm nay đang chờ"))+'</a>'+
+    '<a href="practice.html"><b>'+badges+'</b>'+L("badges","huy hiệu")+'</a>'+
+    '<a href="practice.html"><b>'+wins+'</b>'+L(wins===1?"win":"wins","trận thắng")+'</a>';
 }
 var COTD=null;
 function loadScript(src){return new Promise(function(ok,bad){var s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=bad;document.head.appendChild(s)})}
@@ -409,12 +411,12 @@ function cotd(){
   function block(label,jp){if(!jp)return "";var t=tr?tr.text(jp,lang):jp;return '<div class="cotd-text"><span class="mono">'+label+'</span><p>'+esc(t).replace(/\n/g,"<br>")+'</p></div>'}
   var text=block(L("Ability","Năng lực"),c.feature)+block(L("Flash of insight","Tia linh cảm"),c.hirameki)+block("Cut-in",c.cut_in);
   var link="deck.html#card="+encodeURIComponent(c.card_num);
-  el.innerHTML='<div class="cotd-head"><span class="cotd-badge">📦 '+esc(c.package_code||"")+((tr&&tr.box&&tr.box(c.package_code,lang))?' · '+esc(tr.box(c.package_code,lang)):'')+'</span><span class="cotd-date">'+dayKey()+'</span></div>'+
+  el.innerHTML='<div class="cotd-head"><span class="cotd-badge">'+esc(c.package_code||"")+((tr&&tr.box&&tr.box(c.package_code,lang))?' · '+esc(tr.box(c.package_code,lang)):'')+'</span><span class="cotd-date">'+dayKey()+'</span></div>'+
     '<div class="cotd-body"><a class="cotd-img" href="'+link+'" aria-label="'+esc(L("Open ","Mở ")+nm)+'"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(c.image_url)+'" alt="'+esc(nm)+'"></a>'+
     '<div class="cotd-info"><h3>'+colors.map(function(x){return '<span class="dot dk-'+COLS[x][0]+'" title="'+esc(L(COLS[x][1],COLS[x][2]))+'"></span>'}).join("")+esc(nm)+'</h3>'+
     '<p class="cotd-sub"><span lang="ja">'+esc(c.title)+'</span> · '+esc(c.card_num)+'</p>'+
     '<div class="cotd-stats">'+stats+'</div>'+(text||'<div class="cotd-text"><p>'+L("This card has no ability text.","Lá này không có chữ năng lực.")+'</p></div>')+'</div></div>'+
-    '<div class="cotd-foot"><a class="btn" href="'+link+'">'+L("🃏 Build a deck around it","🃏 Xếp bộ bài quanh lá này")+'</a><small>'+L("A different card every day. Unofficial translation.","Mỗi ngày một lá khác. Bản dịch không chính thức.")+'</small></div>';
+    '<div class="cotd-foot"><a class="btn" href="'+link+'">'+L("Build a deck around it","Xếp bộ bài quanh lá này")+'</a><small>'+L("A different card every day. Unofficial translation.","Mỗi ngày một lá khác. Bản dịch không chính thức.")+'</small></div>';
 }
 /* Play page: a random "Did you know?" from assets/facts.js, with a detective tip.
    A different fact on every visit or refresh (never the same one twice in a row). */
@@ -432,8 +434,8 @@ function funFact(next){
   el.dataset.i=i;
   el.innerHTML='<div class="ff-ico" aria-hidden="true">'+f.ico+'</div><div class="ff-main"><span class="mono">'+L("Did you know? · Fact "+(i+1)+" of "+FACTS.length,"Bạn có biết? · Mẩu "+(i+1)+"/"+FACTS.length)+'</span>'+
     '<h3>'+f.who[k]+'</h3><p class="ff-src">'+f.src[k]+'</p><p>'+f.t[k]+'</p><p class="ff-to"><span>'+L("Inspired","Lấy cảm hứng cho")+'</span> '+f.to[k]+'</p></div>'+
-    '<button type="button" class="btn ghost ff-next" id="ffNext">'+L("🔄 Another fact","🔄 Mẩu khác")+'</button>'+
-    (f.tip?'<div class="ff-tip"><b>🔎 '+L("Detective tip","Mẹo thám tử")+'</b><p>'+f.tip[k]+'</p><a href="detective.html">'+L("More in Detective School ▶","Học thêm ở Trường thám tử ▶")+'</a></div>':'');
+    '<button type="button" class="btn ghost ff-next" id="ffNext">'+L("Another fact","Mẩu khác")+'</button>'+
+    (f.tip?'<div class="ff-tip"><b>'+L("Detective tip","Mẹo thám tử")+'</b><p>'+f.tip[k]+'</p><a href="detective.html">'+L("More in Detective School ▶","Học thêm ở Trường thám tử ▶")+'</a></div>':'');
   $("#ffNext").onclick=function(){funFact(true)};
 }
 funFact();
@@ -506,7 +508,7 @@ var mc=$("#mailCopy");if(mc)mc.addEventListener("click",function(){
   function close(){if(pop.hidden)return;pop.hidden=true;if(openBtn)openBtn.setAttribute("aria-expanded","false");openBtn=null}
   function open(btn){
     var i=+btn.dataset.gi,g=GL[i],v=GL_VI[i],vi=LANG==="vi";
-    pop.innerHTML='<div class="tp-head"><b>'+(vi?v[0]:g[0])+'</b><span lang="ja">'+g[1]+'</span><button type="button" class="tp-x" aria-label="'+L("Close","Đóng")+'">✕</button></div><p>'+(vi?v[1]:g[2])+'</p><a href="words.html">'+L("📖 All game words","📖 Tất cả từ trong game")+'</a>';
+    pop.innerHTML='<div class="tp-head"><b>'+(vi?v[0]:g[0])+'</b><span lang="ja">'+g[1]+'</span><button type="button" class="tp-x" aria-label="'+L("Close","Đóng")+'">✕</button></div><p>'+(vi?v[1]:g[2])+'</p><a href="words.html">'+L("All game words","Tất cả từ trong game")+'</a>';
     pop.hidden=false;openBtn=btn;btn.setAttribute("aria-expanded","true");
     var r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
     var x=Math.max(8,Math.min(innerWidth-pw-8,r.left+r.width/2-pw/2)),y=r.bottom+8;

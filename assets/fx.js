@@ -23,7 +23,7 @@ function center(r){return {x:r.x+r.w/2,y:r.y+r.h/2}}
 /* ---------- moving cards (FLIP: remember where each card was, then glide it from there) ---------- */
 function snap(root){
   var m={};
-  root.querySelectorAll("[data-u]").forEach(function(el){var r=rectOf(el);if(r)m[el.dataset.u]={el:el,r:r}});
+  root.querySelectorAll("[data-u]").forEach(function(el){var r=rectOf(el);if(r)m[el.dataset.u]={el:el,r:r,turned:!!el.closest("#practice .mat-op")}});
   return m;
 }
 /* before: snap() taken before the page changed.
@@ -53,6 +53,7 @@ function flip(root,before,o){
     var b=before[u],to=o.to?o.to(u):null;if(!to||!b.el)return;
     var g=b.el.cloneNode(true);
     g.removeAttribute("data-u");g.classList.add("fx-ghost");
+    if(b.turned&&g.querySelector(".art"))g.querySelector(".art").style.rotate="180deg";
     g.style.cssText+=";position:fixed;left:"+b.r.x+"px;top:"+b.r.y+"px;width:"+b.r.w+"px;height:"+b.r.h+"px;margin:0;transform-origin:0 0;pointer-events:none";
     layer().appendChild(g);
     var c=center(to),dx=c.x-b.r.w*0.2-b.r.x,dy=c.y-b.r.h*0.2-b.r.y;

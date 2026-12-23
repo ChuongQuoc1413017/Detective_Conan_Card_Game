@@ -1,8 +1,8 @@
-/* The felt look of the Demo table and the Cluedo start screen, plus the drawn card backs. The full-screen tables are in arena.css.
-   Loaded after pro.css on the four game pages. Card backs are drawn here in CSS. */
+/* The felt look of the Demo table and the Cluedo start screen, plus the back of the playing cards. The full-screen tables are in arena.css.
+   Loaded after pro.css on the four game pages. */
 :root{
   --felt:radial-gradient(ellipse at 50% 45%,#22604f 0%,#174639 55%,#0e2d25 100%);
-  --cardback:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.13) 3px 4px),repeating-linear-gradient(-45deg,transparent 0 3px,rgba(255,255,255,.13) 3px 4px),linear-gradient(160deg,#2c4f8f,#182c58);
+  --cardback:#52302a url(card-back.webp) center/cover no-repeat;
 }
 
 /* ---------- Demo ---------- */
@@ -11,6 +11,7 @@
 .dside>b{font-size:1.08rem}
 .dside .dz{border:0;border-radius:10px;padding:7px 4px}
 .dside .dz.hl,.dside .drow.hl{box-shadow:0 0 0 3px #ffd274}
+.dside .dzb{display:inline-block;width:26px;aspect-ratio:63/88;margin-right:7px;border-radius:3px;background:var(--cardback);box-shadow:0 2px 5px rgba(0,0,0,.4);vertical-align:middle}
 .dside .drow{border:1px dashed var(--line);background:rgba(0,0,0,.1)}
 .dside .dc img{border-radius:6px;box-shadow:0 4px 10px rgba(0,0,0,.4)}
 .dside .dc.sleep img{filter:brightness(.78)}

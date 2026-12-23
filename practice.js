@@ -520,15 +520,30 @@ function autoPhase(p){
 }
 
 /* ---------- prompts ---------- */
-function ask(title,note,opts){if(G.hot&&G.askFor===1)title='👥 '+TT("Player "+(2-G.seat)+" decides: ","Người chơi "+(2-G.seat)+" chọn: ")+title;G.askFor=null;return new Promise(function(r){G.ask={title:title,note:note,opts:opts,r:r};render()})}
+function ask(title,note,opts){if(G.hot&&G.askFor===1)title=''+TT("Player "+(2-G.seat)+" decides: ","Người chơi "+(2-G.seat)+" chọn: ")+title;G.askFor=null;return new Promise(function(r){G.ask={title:title,note:note,opts:opts,r:r};render()})}
 async function pick(pi,title,note,opts,pref){
   if(isHuman(pi)){G.askFor=pi;return await ask(title,note,opts)}
   return pref===undefined?opts[0].v:pref;
 }
 function waitAct(){return new Promise(function(r){G.act=r;render()})}
 function allChars(filter){var r=[];G.p.forEach(function(o){o.scene.forEach(function(c){if(!filter||filter(c,o))r.push({c:c,o:o})})});return r}
+/* effects of the starter-deck cards (no card text to read): the same rules as the others for who caused it, "cannot be chosen",
+   "when chosen by the opponent" and "cannot be removed / put to sleep by effects" */
+async function asEffect(p,src,fn){
+  var o0=G.curOwner,s0=G.curSrc;G.curOwner=p.i;G.curSrc=src;
+  try{return await fn()}finally{G.curOwner=o0;G.curSrc=s0}
+}
+/* -> true if the chosen character really got the effect */
+async function starterHit(p,src,verb,title,note,filter,mode){
+  return await asEffect(p,src,async function(){
+    var t=await pickChar(p.i,title,note,filter,mode);
+    if(!t||await chosenBy(t,p,src))return false;
+    await applyVerbs(p,src,t,[verb]);settleMR();
+    return verb.v!=="remove"||t.o.scene.indexOf(t.c)<0;
+  });
+}
 async function pickChar(pi,title,note,filter,mode){
-  var cands=allChars(filter);
+  var cands=allChars(function(c,o){return !untargetable(c,o,G.p[pi])&&(!filter||filter(c,o))});
   if(!cands.length)return null;
   var opts=cands.map(function(x){return {l:(x.o.i===pi?"Your ":"Their ")+x.c.n+" (AP "+apOf(x.c,x.o)+(x.c.state==="sleep"?", sleeping":(x.c.state==="stun"?", stunned":""))+")",v:x.c.uid}});
   opts.push({l:"No target",v:null});
@@ -555,6 +570,7 @@ async function removeHandCard(p,title){
 }
 
 /* ---------- Scene changes and triggers ---------- */
+/* byOwnFx: Rule Manual p.14, what is done as a cost was not done by "your ability or effect" */
 async function removeChar(o,c,why){
   if(why!=="switch"&&!G.payingCost&&await keepOnScene(o,c,why==="lost the Contact"?"contact":"fx"))return false;
   if(!leaveScene(o,c))return false;
@@ -564,7 +580,7 @@ async function removeChar(o,c,why){
   settleMR();
   await onLeave(o,c,why);
   await flushSetGone();
-  await allyTriggers(o,c,"allyRemoved",c,{byOwnFx:G.curOwner===o.i&&why!=="lost the Contact"&&why!=="switch",byContact:why==="lost the Contact",gone:c});
+  await allyTriggers(o,c,"allyRemoved",c,{byOwnFx:G.curOwner===o.i&&!G.payingCost&&why!=="lost the Contact"&&why!=="switch",byContact:why==="lost the Contact",gone:c});
   var foe=G.p[1-o.i],fs=foe.scene.slice();
   var rctx={byMyFx:G.curOwner===foe.i&&why!=="lost the Contact",koBy:why==="lost the Contact"?G.koBy:null,gone:c};
   await fireAll(foe,fs,why==="lost the Contact"?"oppKO":"oppRemoved",rctx);
@@ -574,21 +590,20 @@ async function removeChar(o,c,why){
 }
 async function onLeave(o,c,why){
   if(why==="lost the Contact"&&G.p[1-o.i].scene.some(function(x){return has(x,"noFoeLeaveOnKO")})){log(TT(c.n+"'s leave-the-Scene ability does not activate.","Năng lực rời sân của "+c.n+" không kích hoạt."));return}
-  if(c.custom){G.leaving={c:c,o:o};try{await trigger(o,c,"leave",{byContact:why==="lost the Contact",byOwnFx:G.curOwner===o.i&&why!=="lost the Contact"&&why!=="switch"})}finally{G.leaving=null}return}
+  if(c.custom){G.leaving={c:c,o:o};try{await trigger(o,c,"leave",{byContact:why==="lost the Contact",byOwnFx:G.curOwner===o.i&&!G.payingCost&&why!=="lost the Contact"&&why!=="switch"})}finally{G.leaving=null}return}
   if(G.cur===o.i)return;
   if(c.leave==="jiro"){draw(o,1);log(nm(o.i)+" draw"+(o.i?"s":"")+" 1 card (Jirokichi).")}
   else if(c.leave==="jodie"){
     var op2=G.p[1-o.i];
-    if(op2.hand.length){log(c.n+": "+nm(op2.i).toLowerCase()+" must remove 1 card from hand.");await removeHandCard(op2,c.n+": you must remove 1 card from hand")}
+    if(op2.hand.length){log(c.n+": "+nm(op2.i).toLowerCase()+" must remove 1 card from hand.");await asEffect(o,c,function(){return discardN(op2,c,1)})}
   }
   else if(c.leave==="kid4"){
-    var kt=await pickChar(o.i,"Kid: stun a sleeping character?","Up to 1 sleeping character of level 5 or less.",function(x){return x.state==="sleep"&&x.lv<=5},"harm");
-    if(kt){kt.c.state="stun";log(kt.c.n+" is stunned.")}
+    await starterHit(o,c,{v:"stun"},"Kid: stun a sleeping character?","Up to 1 sleeping character of level 5 or less.",function(x){return x.state==="sleep"&&lvOf(x)<=5},"harm");
   }
   else if(c.leave==="rye"){
     var opp=G.p[1-o.i];
-    var t=await pickChar(o.i,"Rye: remove an opposing character?","Level 4 or less. If you remove one, the opponent draws 1.",function(x,ow){return ow.i!==o.i&&x.lv<=4},"harm");
-    if(t){await removeChar(t.o,t.c,"Rye");draw(opp,1);log(nm(opp.i)+" draw"+(opp.i?"s":"")+" 1 card.")}
+    var hitRye=await starterHit(o,c,{v:"remove"},"Rye: remove an opposing character?","Level 4 or less. If you remove one, the opponent draws 1.",function(x,ow){return ow.i!==o.i&&lvOf(x)<=4},"harm");
+    if(hitRye){draw(opp,1);log(nm(opp.i)+" draw"+(opp.i?"s":"")+" 1 card.")}
   }else if(c.leave==="haibara"){
     var added=await lookEnter(o,3,function(x){return x.t==="c"&&x.lv<=4});
   }
@@ -671,8 +686,7 @@ async function kazuhaTrig(p,ch){
   var ks=p.scene.filter(function(k){return k.kazuha&&!k.trig&&(k===ch||ch.n==="Heiji Hattori")});
   for(var i=0;i<ks.length;i++){
   ks[i].trig=true;
-  var t=await pickChar(p.i,"Kazuha: sleep a character?","Once per turn, when she or Heiji Hattori enters your Scene. Up to 1 character, either side.",function(x){return x.state==="active"},"sleep");
-  if(t){t.c.state="sleep";log(t.c.n+" falls asleep (Kazuha).")}
+  await starterHit(p,ks[i],{v:"sleep"},"Kazuha: sleep a character?","Once per turn, when she or Heiji Hattori enters your Scene. Up to 1 character, either side.",function(x){return x.state==="active"},"sleep");
   }
 }
 async function stunGain(p,src){
@@ -680,13 +694,12 @@ async function stunGain(p,src){
   var yes=await pick(p.i,src.n+": remove a card from hand?","If you do, stun up to 1 character and gain 1 evidence.",[{l:"Remove a card",v:true},{l:"Do not use",v:false}],true);
   if(!yes)return;
   await removeHandCard(p,src.n+": remove 1 card from hand");
-  var t=await pickChar(p.i,src.n+": stun which character?","Up to 1 character, either side. Stunned characters become sleeping instead of active in the Auto phase.",function(x){return x.state!=="stun"},"sleep");
-  if(t){t.c.state="stun";log(t.c.n+" is stunned.")}
+  await starterHit(p,src,{v:"stun"},src.n+": stun which character?","Up to 1 character, either side. Stunned characters become sleeping instead of active in the Auto phase.",function(x){return x.state!=="stun"},"sleep");
   p.ev.push(takeTop(p));log(nm(p.i)+" gain"+(p.i?"s":"")+" 1 evidence.");
 }
 async function snipe(p,src){
   if(!p.hand.length)return;
-  var cands=allChars(function(c,o){return apOf(c,o)<=8000});
+  var cands=allChars(function(c,o){return apOf(c,o)<=8000&&!untargetable(c,o,p)});
   if(!cands.length)return;
   var card=null;
   if(isHuman(p.i)){
@@ -699,12 +712,10 @@ async function snipe(p,src){
   }
   p.hand=p.hand.filter(function(c){return c.uid!==card.uid});p.rem.push(card);
   log(nm(p.i)+" remove"+(p.i?"s":"")+" "+card.n+" from hand to use "+src.n+".");
-  var t=await pickChar(p.i,"Remove which character?","AP 8000 or less, either side.",function(c,o){return apOf(c,o)<=8000},"harm");
-  if(t)await removeChar(t.o,t.c,src.n+"'s effect");
+  await starterHit(p,src,{v:"remove"},"Remove which character?","AP 8000 or less, either side.",function(c,o){return apOf(c,o)<=8000},"harm");
 }
 async function boost(p,src){
-  var t=await pickChar(p.i,src.n+": +1000 AP to which character?","Up to 1 character, either side, until end of turn.",function(){return true},"boost");
-  if(t){t.c.mod=(t.c.mod||0)+1000;log(t.c.n+" gets +1000 AP this turn.")}
+  await starterHit(p,src,{v:"ap",n:1000},src.n+": +1000 AP to which character?","Up to 1 character, either side, until end of turn.",function(){return true},"boost");
 }
 async function agasa(p,src){
   var opts=p.hand.filter(function(c){return c.t==="c"&&c.lv<=4&&c.tr&&c.tr.indexOf("boys")>-1});
@@ -751,8 +762,7 @@ async function lookEnter(p,n,filter){
 async function resolveEvent(p,c){
   if(c.ev==="fx"){var abs=eventAbility(c),ec={isEvent:true};for(var n=0;n<abs.length;n++)await runAbility(p,c,abs[n],ec);return !!ec.claimed}
   else if(c.ev==="snipeEv"){
-    var t=await pickChar(p.i,c.n+": remove which character?","AP 8000 or less, either side.",function(x,o){return apOf(x,o)<=8000},"harm");
-    if(t)await removeChar(t.o,t.c,c.n);
+    await starterHit(p,c,{v:"remove"},c.n+": remove which character?","AP 8000 or less, either side.",function(x,o){return apOf(x,o)<=8000},"harm");
   }else if(c.ev==="search3enter"){
     await lookAdd(p,3,function(x){return x.t==="c"});
     var opts=p.hand.filter(function(x){return x.t==="c"&&x.lv<=cap(p)});
@@ -775,8 +785,7 @@ async function hirameki(o,c){
   }
   if(c.hira==="draw1")draw(o,1);
   else if(c.hira==="sleep1"){
-    var t=await pickChar(o.i,"Flash: sleep which character?","Up to 1 character, either side.",function(){return true},"sleep");
-    if(t){if(t.c.state==="active")t.c.state="sleep";log(t.c.n+" falls asleep.")}
+    await starterHit(o,c,{v:"sleep"},"Flash: sleep which character?","Up to 1 character, either side.",function(x){return x.state==="active"},"sleep");
   }
 }
 
@@ -797,7 +806,7 @@ function showText(c,missing){
   return s||TT("No card text.","Không có nội dung.");
 }
 function buildCard(raw,count){
-  var fx=ConanFx.parse(raw),c={k:raw.card_num,n:showName(raw),jnames:cardNames(raw.title),col:colorsOf(raw),
+  var fx=ConanFx.parse(raw),c={k:raw.card_num,id:raw.card_id,n:showName(raw),jnames:cardNames(raw.title),col:colorsOf(raw),
     jt:[raw.category1,raw.category_more].filter(Boolean).join(",").split(",").map(jn),
     tr:[],lv:+raw.cost||0,x:count,set:"remote",img:/^https:\/\//.test(raw.image_url||"")?clean(raw.image_url).replace(/"/g,""):"",
     fx:fx.abs,missing:fx.missing.length,custom:true,mr:!!fx.mr};
@@ -910,6 +919,7 @@ function statics(c){
         if(!ready(a,p,src))return;
         var times=1;
         if(a.per==="set")times=(src.under||[]).length;
+        else if(a.per==="stack")times=(src.stack||[]).length;
         else if(a.per&&a.per.pa)times=p.pa.filter(function(x){return match(x,p,Object.assign({},a.per.pa,{side:"any"}),p,src)}).length;
         else if(a.per&&a.per.ev!==undefined)times=p.ev.filter(function(x){return !!x.up===a.per.ev}).length;
         else if(a.per)times=countChars(a.per,p,src);
@@ -995,7 +1005,9 @@ function holds(k,p,src,ctx){
   if(k.c==="byContact")return !!(ctx&&ctx.byContact);
   if(k.c==="byEffect")return !!src.byEffect&&src.byEffect>=k.lv;
   if(k.c==="entered")return !!(ctx&&ctx.that&&match(ctx.that.c,ctx.that.o,k.f,p,src));
-  if(k.c==="under")return (src.under||[]).length>=k.n||(src.foundTurn===G.turn&&(src.foundN||0)>=k.n);
+  /* "[N or more]": cards stacked under it, or for one card the number its Investigation found */
+  if(k.c==="under")return (src.fx||[]).some(function(a){return (a.steps||[]).some(function(s){return s.id==="traitInv"})})?src.foundTurn===G.turn&&(src.foundN||0)>=k.n:(src.stack||[]).length>=k.n;
+  if(k.c==="selfStack")return (src.stack||[]).length>0;
   if(k.c==="not")return !holds(k.x,p,src,ctx);
   if(k.c==="paCount")return p.pa.filter(function(x){return match(x,p,Object.assign({},k.f,{side:"any"}),p,src)}).length>=k.min;
   if(k.c==="selfAp")return apOf(src,p)>=k.n;
@@ -1068,6 +1080,7 @@ function leaveScene(o,c){
   /* MR rule: leaving the Scene during the opponent's turn sends it on to the Partner area (see settleMR) */
   if(c.mr&&!c.noMRMove&&G&&G.cur!==o.i)(G.mrOut=G.mrOut||[]).push({o:o,card:c.base,n:c.n});
   var und=c.under||[];c.under=[];if(und.length)c.lastUnder=und;und.forEach(function(u){setToRem(o,c,u)});
+  if(c.stack&&c.stack.length){o.rem=o.rem.concat(c.stack);c.stack=[]}
   return true;
 }
 /* MR rule: the card first lands where it was sent, then moves to its owner's Partner area */
@@ -1078,7 +1091,7 @@ function settleMR(){
     var o=x.o,found=false;
     G.p.forEach(function(q){
       ["rem","deck","hand","ev","file"].forEach(function(z){var i=q[z].indexOf(x.card);if(i>-1&&!found){q[z].splice(i,1);found=true}});
-      q.scene.forEach(function(s){(s.under||[]).forEach(function(u,i){if(u.card===x.card&&!found){s.under.splice(i,1);found=true}})});
+      q.scene.forEach(function(s){(s.under||[]).forEach(function(u,i){if(u.card===x.card&&!found){s.under.splice(i,1);found=true}});var si=(s.stack||[]).indexOf(x.card);if(si>-1&&!found){s.stack.splice(si,1);found=true}});
     });
     if(!found)return;
     delete x.card.up;
@@ -1119,6 +1132,9 @@ async function flushSetGone(){
 function takeSet(o,c,entry){
   if(entry.card.t==="e"&&(entry.card.fx||[]).some(function(a){return a.trig==="setGone"}))(G.setGone=G.setGone||[]).push({o:o,card:entry.card});c.under.splice(c.under.indexOf(entry),1);setToRem(o,c,entry)}
 function putSet(c,card,up){c.under=c.under||[];c.under.push({card:card,up:!!up});if(G)(G.setQ=G.setQ||[]).push({c:c,card:card})}
+/* Rule Manual p.23: a card stacked under a character (重ねる) is not "set" on it. Set cards are in c.under, stacked cards in c.stack;
+   stacked cards have no information except how many there are, and go to the Remove area when the character leaves. */
+function putStack(c,card){delete card.up;(c.stack=c.stack||[]).push(card)}
 /* a card set on a character leaves the Scene for the Remove area (or, for some Events, moves to another character instead) */
 function setToRem(o,c,u){
   if(G)(G.setLeftQ=G.setLeftQ||[]).push({o:o,up:!!u.up,card:u.card});
@@ -1230,6 +1246,7 @@ function verbLabel(v){
   if(v.v==="ap"||v.v==="lp"||v.v==="lv")return (v.v==="lv"?TT("level","cấp"):v.v.toUpperCase())+" "+(v.n>0?"+":"")+v.n;
   if(v.v==="kw")return KWN[v.kw]?TT(KWN[v.kw][0],KWN[v.kw][1]):TT("an ability","một năng lực");
   if(v.v==="choose")return v.a.map(verbLabel).join(", ")+TT(" or "," hoặc ")+v.b.map(verbLabel).join(", ");
+  if(v.v==="toSet")return v.stack?TT("stack under this character","xếp xuống dưới nhân vật này"):TT("set on this character","gắn vào nhân vật này");
   return TT(VERBS[v.v][0],VERBS[v.v][1]);
 }
 async function applyVerbs(p,src,t,list){
@@ -1272,9 +1289,18 @@ function untargetable(c,o,p){return o!==p&&(has(c,"untargetable")||(has(c,"untar
 async function chooseCard(p,src,cards,question,none){
   if(!cards.length)return null;
   var opts=cards.map(function(c){return {l:c.n+(c.t==="c"?" (Lv "+c.lv+")":""),v:c.uid}});
-  opts.push({l:none||TT("Choose nothing","Không chọn"),v:null});
-  var v=await pick(p.i,src.n,question,opts,best(cards).uid);
+  /* none===false: a cost or an order, something has to be chosen (the bot gives up its least useful card) */
+  if(none!==false)opts.push({l:none||TT("Choose nothing","Không chọn"),v:null});
+  var v=await pick(p.i,src.n,question,opts,(none===false?cards.slice().sort(function(a,b){return cardVal(a)-cardVal(b)})[0]:best(cards)).uid);
   return v===null||v===undefined?null:cards.find(function(c){return c.uid===v})||null;
+}
+/* choose face-down evidence: nobody may see what it is, so the choices are only numbered from the top */
+async function pickHidden(p,src,list,question,none){
+  if(!list.length)return null;
+  var opts=list.map(function(c,i){return {l:TT("Face-down evidence ","Chứng cứ úp ")+(list.length-i)+(i===list.length-1?TT(" (top)"," (trên cùng)"):""),v:i}}).reverse();
+  if(none)opts.push({l:none,v:null});
+  var v=await pick(p.i,src.n,question,opts,list.length-1);
+  return v===null||v===undefined?null:list[v]||null;
 }
 async function discardN(p,src,n){
   var done=0;
@@ -1286,10 +1312,27 @@ async function discardedByFoe(p,c){
   var abs=(c.fx||[]).filter(function(a){return a.trig==="discardedByFoe"});
   for(var i=0;i<abs.length;i++)await runAbility(p,c,abs[i],{});
 }
+/* can this part of "you may do A and B" be done completely? */
+function canDo(p,src,x){
+  if(x.op==="self")return p.scene.indexOf(src)>-1&&(x.list[0].v!=="sleep"||src.state==="active");
+  if(x.op==="discard")return p.hand.length>=x.n;
+  if(x.op==="discardF"||x.op==="showF")return handMatch(p,src,x.f).length>=x.n;
+  if(x.op==="fileRemove")return p.file.length>=(x.n||1);
+  if(x.op==="target")return x.f.zone==="rem"?p.rem.filter(function(y){return match(y,p,x.f,p,src)}).length>=x.n:
+    allChars(function(y,q){return !untargetable(y,q,p)&&match(y,q,x.f,p,src)&&(x.list[0].v!=="sleep"||y.state==="active")}).length>=x.n;
+  return true;
+}
 async function runOp(p,src,op,ctx){
   var o=G.p[1-p.i],who=op.opp?o:p,i,c,list;
   switch(op.op){
   case "seq":
+    if(op.all){
+      if(!op.list.every(function(x){return canDo(p,src,x)}))return false;
+      if(!await yesNo(p,src,TT("Do this? ","Thực hiện? ")+(stepsDesc(op.list)||""),p.hand.length>1&&(o.scene.length>0||!op.list.some(function(x){return x.op==="target"}))))return false;
+      var allDone=true;
+      for(i=0;i<op.list.length;i++)allDone=await runOp(p,src,op.list[i],ctx)&&allDone;
+      return allDone;
+    }
     if(op.needSelfActive&&src.state!=="active")return false;
     if(op.opt){
       var cost=op.list.filter(function(x){return x.op==="discard"}).reduce(function(s,x){return s+x.n},0);
@@ -1306,7 +1349,7 @@ async function runOp(p,src,op,ctx){
       if(p.hand.length<op.n)return false;
       if(!await yesNo(p,src,TT("Remove "+op.n+" card(s) from your hand?","Loại bỏ "+op.n+" lá trên tay?"),p.hand.length>op.n))return false;
     }
-    if(op.random){for(i=0;i<op.n&&who.hand.length;i++){c=who.hand.splice(rnd(who.hand.length),1)[0];who.rem.push(c);log(nm(who.i)+TT(" lose"+(who.i?"s ":" ")+c.n+" at random."," bị loại ngẫu nhiên "+c.n+"."))}return true}
+    if(op.random){for(i=0;i<op.n&&who.hand.length;i++){c=who.hand.splice(rnd(who.hand.length),1)[0];who.rem.push(c);hit(c,"remove");log(nm(who.i)+TT(" lose"+(who.i?"s ":" ")+c.n+" at random."," bị loại ngẫu nhiên "+c.n+"."));if(who!==p)await discardedByFoe(who,c)}return true}
     return await discardN(who,src,op.n);
   case "gain":
     var gets=op.opp?o:p;
@@ -1338,10 +1381,11 @@ async function runOp(p,src,op,ctx){
     else return false;
     log(src.n+TT(" becomes evidence."," trở thành chứng cứ."));return true;
   case "fileToHand":
+    if(op.opt&&ctx.nextIfDid&&p.file.length<op.n)return false;
     if(!p.file.length||(op.opt&&!await yesNo(p,src,TT("Take the top card of your FILE area into your hand? Your FILE area gets smaller.","Đưa lá trên cùng Khu FILE lên tay? Khu FILE sẽ giảm."),false)))return false;
     for(i=0;i<op.n&&p.file.length;i++)p.hand.push(p.file.pop());await fileTaken(p);return true;
   case "fileRemove":
-    if(!p.file.length)return false;p.rem.push(p.file.pop());return true;
+    if(!p.file.length)return false;for(i=0;i<(op.n||1)&&p.file.length;i++)p.rem.push(p.file.pop());return true;
   case "battle":
     var inC=(ctx.contact||[]).filter(function(x){return x.o.scene.indexOf(x.c)>-1});
     if(!inC.length)return false;
@@ -1368,12 +1412,12 @@ async function runOp(p,src,op,ctx){
     if(list.length<op.n)return false;
     var chosen=[];
     for(i=0;i<op.n;i++){
-      c=await chooseCard(p,src,list.filter(function(x){return chosen.indexOf(x)<0}),op.op==="showF"?TT("Reveal which card?","Lật lá nào?"):TT("Remove which card from hand?","Loại bỏ lá nào trên tay?"));
+      c=await chooseCard(p,src,list.filter(function(x){return chosen.indexOf(x)<0}),op.op==="showF"?TT("Reveal which card?","Lật lá nào?"):TT("Remove which card from hand?","Loại bỏ lá nào trên tay?"),op.must?false:undefined);
       if(!c)return false;
       chosen.push(c);
     }
     if(op.op==="showF"){chosen.forEach(function(x){hit(x,"show")});G.lastShown=chosen;log(TT("Revealed: ","Lật: ")+chosen.map(function(x){return x.n}).join(", ")+".");await shownFromHand(p,chosen);return true}
-    chosen.forEach(function(x){p.hand.splice(p.hand.indexOf(x),1);p.rem.push(x);log(nm(p.i)+TT(" remove"+(p.i?"s ":" ")+x.n+" from hand."," loại bỏ "+x.n+" từ tay."))});
+    chosen.forEach(function(x){p.hand.splice(p.hand.indexOf(x),1);p.rem.push(x);hit(x,"remove");log(nm(p.i)+TT(" remove"+(p.i?"s ":" ")+x.n+" from hand."," loại bỏ "+x.n+" từ tay."))});
     return true;
   case "handToEv":
     var put=0;
@@ -1386,7 +1430,7 @@ async function runOp(p,src,op,ctx){
   case "flip":
     var sides=op.who==="opp"?[o]:op.who==="own"?[p]:[p,o],want=op.to==="up";
     var found2=[];sides.forEach(function(q){q.ev.forEach(function(x){if(!!x.up!==want)found2.push({x:x,q:q})})});
-    if(!found2.length)return false;
+    if(!found2.length||(op.opt&&ctx.nextIfDid&&found2.length<op.n))return false;
     if(op.opt&&!await yesNo(p,src,TT("Turn "+op.n+" evidence face "+op.to+"?",(want?"Lật ngửa ":"Úp ")+op.n+" chứng cứ?"),true))return false;
     found2.slice(-op.n).forEach(function(z){z.x.up=want});
     log(TT(Math.min(op.n,found2.length)+" evidence turned face "+op.to+".",(want?"Lật ngửa ":"Úp ")+Math.min(op.n,found2.length)+" chứng cứ."));
@@ -1430,12 +1474,14 @@ async function runOp(p,src,op,ctx){
     if(!host||host.o.scene.indexOf(host.c)<0)return false;
     await attachEvent(p,src,host);ctx.claimed=true;ctx.that=host;return true;
   case "unset":
-    var done=0;
+    /* "remove 2 in all. If you do, ...": needs 2 */
+    var done=0,exact=op.opt&&op.n>1;
+    if(exact&&allChars(function(x,q){return op.who==="any"||(op.who==="own")===(q===p)}).reduce(function(s,x){return s+(x.c.under||[]).filter(function(u){return !op.down||!u.up}).length},0)<op.n)return false;
     for(i=0;i<op.n;i++){
       var opts3=allChars(function(x,q){return (op.who==="any"||(op.who==="own")===(q===p))&&(x.under||[]).some(function(u){return !op.down||!u.up})});
       if(!opts3.length)break;
       var mineFirst=opts3.slice().sort(function(a,b){return (a.o===p?0:1)-(b.o===p?0:1)});
-      var uv=await pick(p.i,src.n,TT("Remove a set card from which character?","Loại bỏ lá được gắn của nhân vật nào?"),opts3.map(function(x){return {l:(x.o===p?TT("Your ","Của bạn: "):TT("Their ","Đối thủ: "))+x.c.n,v:x.c.uid}}).concat(op.opt?[{l:TT("None","Không"),v:null}]:[]),mineFirst[0].c.uid);
+      var uv=await pick(p.i,src.n,TT("Remove a set card from which character?","Loại bỏ lá được gắn của nhân vật nào?"),opts3.map(function(x){return {l:(x.o===p?TT("Your ","Của bạn: "):TT("Their ","Đối thủ: "))+x.c.n,v:x.c.uid}}).concat(op.opt&&!(exact&&i)?[{l:TT("None","Không"),v:null}]:[]),mineFirst[0].c.uid);
       if(uv===null||uv===undefined)break;
       var z=opts3.find(function(x){return x.c.uid===uv});if(!z)break;
       var ue=await pickUnder(p,src,z.c,z.c.under.filter(function(u){return !op.down||!u.up}));hit(ue.card,"remove");takeSet(z.o,z.c,ue);done++;
@@ -1569,13 +1615,14 @@ async function runOp(p,src,op,ctx){
     var base=src.base||src,ri=p.rem.indexOf(base);
     if(ri<0||p.scene.length>=maxScene(p))return false;
     if(!await yesNo(p,src,TT("Enter "+src.n+" again from the Remove area, asleep?","Cho "+src.n+" vào sân lại từ Khu loại bỏ, ở trạng thái ngủ?"),true))return false;
-    p.rem.splice(ri,1);p.hand.push(base);
+    p.rem.splice(ri,1);remLeft(p,base);p.hand.push(base);
     return !!(await enterChar(p,base,{sleep:true}));
   case "remToDeck":
     if(!p.rem.length)return false;
-    p.deck=shuffle(p.rem.splice(0).concat(p.deck));log(nm(p.i)+TT(" shuffle"+(p.i?"s":"")+" the Remove area into the deck."," xáo Khu loại bỏ vào bộ bài."));return true;
+    p.rem.forEach(function(x){remLeft(p,x)});p.deck=shuffle(p.rem.splice(0).concat(p.deck));log(nm(p.i)+TT(" shuffle"+(p.i?"s":"")+" the Remove area into the deck."," xáo Khu loại bỏ vào bộ bài."));return true;
   case "all":
-    var everyone=allChars(function(x,q){return !untargetable(x,q,p)&&match(x,q,op.f,p,src)});
+    /* "all" chooses nobody, so "cannot be chosen" does not protect */
+    var everyone=allChars(function(x,q){return match(x,q,op.f,p,src)});
     for(i=0;i<everyone.length;i++)await applyVerbs(p,src,everyone[i],op.list);
     return everyone.length>0;
   case "evTake":
@@ -1608,7 +1655,7 @@ async function runTarget(p,src,op,ctx){
       else if(v.v==="bottom")p.deck.unshift(c);
       else if(v.v==="top")p.deck.push(c);
       else if(v.v==="toPA"){p.pa.push(c);log(c.n+TT(" moves to the Partner area."," chuyển vào khu Cộng sự."))}
-      else if(v.v==="toSet"){if(p.scene.indexOf(src)<0){p.rem.push(c);break}putSet(src,c,true)}
+      else if(v.v==="toSet"){if(p.scene.indexOf(src)<0){p.rem.push(c);break}if(v.stack)putStack(src,c);else putSet(src,c,!v.down)}
       else{
         var e=await enterChar(p,c,{sleep:v.sleep,keepHand:true});
         if(!e){p.rem.push(c);break}
@@ -1624,7 +1671,7 @@ async function runTarget(p,src,op,ctx){
     if(op.list.length===1&&v.v==="sleep")cands=cands.filter(function(x){return x.c.state==="active"});
     if(!cands.length)break;
     var opts=cands.map(function(x){return {l:(x.o===p?TT("Your ","Của bạn: "):TT("Their ","Đối thủ: "))+x.c.n+" (AP "+apOf(x.c,x.o)+")",v:x.c.uid}});
-    if(!lures.length)opts.push({l:TT("No target","Không chọn"),v:null});
+    if(!lures.length&&!op.must)opts.push({l:TT("No target","Không chọn"),v:null});
     var pool=cands.filter(function(x){return op.own||v.v==="toEvUp"&&f.side==="own"?x.o===p:harmful(op.list)?x.o!==p:x.o===p});
     pool.sort(function(a,b){return op.own?val(a.c,a.o)-val(b.c,b.o):val(b.c,b.o)-val(a.c,a.o)});
     var pref=pool.length?pool[0].c.uid:null;
@@ -1636,7 +1683,7 @@ async function runTarget(p,src,op,ctx){
     picked.push(t.c);ctx.that=t;
     if(src.mr&&t.o===p)t.c.mrChosen=G.turn;
     if(await chosenBy(t,p,src)){done=true;continue}
-    if(v.v==="toSet"){if(p.scene.indexOf(src)<0)break;var card=t.c.base;leaveScene(t.o,t.c);putSet(src,card,true);log(card.n+TT(" is set under "," được đặt dưới ")+src.n+".")}
+    if(v.v==="toSet"){if(p.scene.indexOf(src)<0)break;var card=t.c.base;leaveScene(t.o,t.c);if(v.stack)putStack(src,card);else putSet(src,card,!v.down);log(card.n+(v.stack?TT(" is stacked under "," được xếp dưới "):TT(" is set on "," được gắn vào "))+src.n+".")}
     else await applyVerbs(p,src,t,op.list);
     done=true;
   }
@@ -1912,6 +1959,11 @@ function stepsDesc(list){
   if(!parts.length||parts.some(function(x){return x===null}))return null;
   return parts.filter(Boolean).join("; ");
 }
+/* for a choice between abilities: what can be put into words, "…" for a rare part, else where to read it */
+function abilityDesc(a){
+  var known=(a.steps||[]).map(sdesc);
+  return stepsDesc(a.steps)||(known.some(Boolean)?known.map(function(x){return x===null?"…":x}).filter(Boolean).join("; "):TT("see this ability in the card's text","xem năng lực này trong chữ trên lá"));
+}
 /* which of the cards set on character c (face-up ones can be told apart; face-down ones cannot, so the newest is taken) */
 async function pickUnder(p,src,c,list,question){
   if(list.length<2||!list.some(function(u){return u.up}))return list[list.length-1];
@@ -1984,7 +2036,7 @@ SCRIPT.taxShield=async function(p,src,ctx){
 };
 SCRIPT.cutEnterSelf=async function(p,src){
   var at=p.rem.indexOf(src);if(at<0||p.scene.length>=maxScene(p))return false;
-  p.rem.splice(at,1);
+  p.rem.splice(at,1);remLeft(p,src);
   if(await enterChar(p,src,{sleep:true,keepHand:true}))return true;
   p.rem.push(src);return false;
 };
@@ -2044,7 +2096,8 @@ SCRIPT.peelHand=async function(p,src,ctx,P,Fs,op){
   await runOp(p,src,{op:"reveal"},ctx);
   var c=await chooseCard(p,src,o.hand.filter(function(x){return match(x,o,F2(Fs[0],{side:"any",zone:"hand"}),p,src)}),TT("Choose a card the opponent removes.","Chọn lá đối thủ phải loại bỏ."));
   if(!c)return false;
-  o.hand.splice(o.hand.indexOf(c),1);o.rem.push(c);log(nm(o.i)+TT(" remove"+(o.i?"s ":" ")+c.n+" from hand."," loại bỏ "+c.n+" từ tay."));
+  o.hand.splice(o.hand.indexOf(c),1);o.rem.push(c);hit(c,"remove");log(nm(o.i)+TT(" remove"+(o.i?"s ":" ")+c.n+" from hand."," loại bỏ "+c.n+" từ tay."));
+  await discardedByFoe(o,c);
   if(op.k&&o.hand.length<=op.k){draw(o,1);log(nm(o.i)+TT(" draw"+(o.i?"s":"")+" 1 card."," rút 1 lá."))}
   return true;
 };
@@ -2144,7 +2197,7 @@ SCRIPT.twoFromRem=async function(p,src,ctx,P,Fs,op){
   if(!chosen.length)return true;
   var first=chosen[0];
   if(chosen.length>1){var fv=await pick(p.i,src.n,TT("Which one enters active? The other enters asleep.","Lá nào vào sân hoạt động? Lá kia vào sân ở trạng thái ngủ."),chosen.map(function(x){return {l:x.n,v:x.uid}}),best(chosen).uid);first=chosen.find(function(x){return x.uid===fv})||chosen[0]}
-  for(i=0;i<chosen.length;i++){var c2=chosen[i];p.rem.splice(p.rem.indexOf(c2),1);if(!await enterChar(p,c2,{keepHand:true,sleep:c2!==first}))p.rem.push(c2)}
+  for(i=0;i<chosen.length;i++){var c2=chosen[i];p.rem.splice(p.rem.indexOf(c2),1);remLeft(p,c2);if(!await enterChar(p,c2,{keepHand:true,sleep:c2!==first}))p.rem.push(c2)}
   return true;
 };
 
@@ -2205,7 +2258,7 @@ SCRIPT.foePicks=async function(p,src,ctx,P,Fs,op){
 SCRIPT.becomeDetective=async function(p,src){
   if((src.jt||[]).indexOf("警察")<0||p.rem.indexOf(src.base||src)<0)return false;
   if(!await yesNo(p,src,TT("Enter "+src.n+" again asleep and draw 1? It then becomes a Detective.","Cho "+src.n+" vào sân lại (ngủ) và rút 1? Nó sẽ thành Thám tử."),true))return false;
-  var b=src.base||src;p.rem.splice(p.rem.indexOf(b),1);
+  var b=src.base||src;p.rem.splice(p.rem.indexOf(b),1);remLeft(p,b);
   var ch=await enterChar(p,b,{sleep:true,keepHand:true});
   if(!ch){p.rem.push(b);return false}
   draw(p,1);ch.jt=(ch.jt||[]).filter(function(t){return t!=="警察"&&t!=="警視庁"}).concat(["探偵"]);
@@ -2213,24 +2266,24 @@ SCRIPT.becomeDetective=async function(p,src){
 };
 SCRIPT.enterFromRem=async function(p,src){
   var at=p.rem.indexOf(src);if(at<0||!await yesNo(p,src,TT("Enter "+src.n+" from your Remove area?","Cho "+src.n+" vào sân từ Khu loại bỏ?"),true))return false;
-  p.rem.splice(at,1);if(await enterChar(p,src,{keepHand:true}))return true;p.rem.push(src);return false;
+  p.rem.splice(at,1);remLeft(p,src);if(await enterChar(p,src,{keepHand:true}))return true;p.rem.push(src);return false;
 };
 SCRIPT.stackSum=async function(p,src,ctx,P,Fs){
   if(p.scene.indexOf(src)<0)return false;
-  var before=(src.under||[]).length;await RS(p,src,ctx,P[0]);
-  var added=(src.under||[]).slice(before);if(!added.length)return false;
-  var sum=added.reduce(function(t,u){return t+(u.card.lv||0)},0);
+  var before=(src.stack||[]).length;await RS(p,src,ctx,P[0]);
+  var added=(src.stack||[]).slice(before);if(!added.length)return false;
+  var sum=added.reduce(function(t,u){return t+(u.lv||0)},0);
   return await tgt(p,src,ctx,F2(Fs[0],{lvMax:sum}),1,[{v:"remove"}])||true;
 };
 SCRIPT.passUnder=async function(p,src,ctx,P,Fs,op){
-  if(!(src.under||[]).length)return false;
+  if(!(src.stack||[]).length)return false;
   ctx.that=null;
   var host=await chooseCard(p,src,p.scene.filter(function(x){return match(x,p,Fs[0],p,src)}),TT("Move cards stacked under "+src.n+" to which character?","Chuyển các lá dưới "+src.n+" sang nhân vật nào?"));
   if(!host)return false;
-  for(var i=0;i<op.k&&src.under.length;i++){
-    var u=src.under[src.under.length-1];
-    if(isHuman(p.i)){var uv=await pick(p.i,src.n,TT("Move which card? ("+(i+1)+"/"+op.k+")","Chuyển lá nào? ("+(i+1)+"/"+op.k+")"),src.under.map(function(x,j){return {l:x.up?x.card.n:TT("Face-down card","Lá úp"),v:j}}).concat([{l:TT("Stop","Dừng"),v:null}]),src.under.length-1);if(uv===null||uv===undefined)break;u=src.under[uv]}
-    src.under.splice(src.under.indexOf(u),1);host.under=host.under||[];host.under.push(u);(G.setQ=G.setQ||[]).push({c:host,card:u.card});
+  for(var i=0;i<op.k&&src.stack.length;i++){
+    var u=src.stack[src.stack.length-1];
+    if(isHuman(p.i)){var uv=await pick(p.i,src.n,TT("Move which card? ("+(i+1)+"/"+op.k+")","Chuyển lá nào? ("+(i+1)+"/"+op.k+")"),src.stack.map(function(x,j){return {l:x.n,v:j}}).concat([{l:TT("Stop","Dừng"),v:null}]),src.stack.length-1);if(uv===null||uv===undefined)break;u=src.stack[uv]}
+    src.stack.splice(src.stack.indexOf(u),1);putStack(host,u);
   }
   log(TT("Cards move under ","Các lá chuyển xuống dưới ")+host.n+".");return true;
 };
@@ -2239,7 +2292,7 @@ SCRIPT.stackSelf=async function(p,src,ctx,P,Fs){
   var list=p.scene.filter(function(x){return x!==src&&match(x,p,Fs[0],p,src)});if(!list.length)return false;
   var v=await pick(p.i,src.n,TT("Stack "+src.n+" under which character?","Đặt "+src.n+" xuống dưới nhân vật nào?"),list.map(function(x){return {l:x.n,v:x.uid}}),list.slice().sort(function(a,b){return val(b,p)-val(a,p)})[0].uid);
   var host=list.find(function(x){return x.uid===v})||list[0],b=src.base;
-  leaveScene(p,src);putSet(host,b,true);settleMR();log(src.n+TT(" is stacked under "," được đặt dưới ")+host.n+".");
+  leaveScene(p,src);putStack(host,b);settleMR();log(src.n+TT(" is stacked under "," được đặt dưới ")+host.n+".");
   return await RS(p,src,ctx,P[0])||true;
 };
 SCRIPT.dropSelfSet=async function(p,src,ctx,P){
@@ -2266,7 +2319,7 @@ SCRIPT.costHira=async function(p,src,ctx,P,Fs,op){
 };
 SCRIPT.flipHira=async function(p,src,ctx,P,Fs,op){
   var down=p.ev.filter(function(x){return !x.up});if(!down.length)return false;
-  var c=await chooseCard(p,src,down,TT("Turn which evidence face up?","Lật ngửa chứng cứ nào?"));if(!c)return false;
+  var c=await pickHidden(p,src,down,TT("Turn which evidence face up?","Lật ngửa chứng cứ nào?"),TT("None","Không"));if(!c)return false;
   c.up=true;log(c.n+TT(" is turned face up."," được lật ngửa."));
   if(hiraOf([c],op.k).length)await runHira(p,c);
   return true;
@@ -2298,8 +2351,8 @@ SCRIPT.evPunishMR=async function(p,src,ctx,P){
 };
 SCRIPT.flipBoth=async function(p,src){
   var o=foe(p),a=p.ev.filter(function(x){return !x.up}),b=o.ev.filter(function(x){return !x.up}),n=0;
-  if(a.length){var c=await chooseCard(p,src,a,TT("Turn which of your evidence face up?","Lật ngửa chứng cứ nào của bạn?"))||a[0];c.up=true;n++}
-  if(b.length){var d=await chooseCard(p,src,b,TT("Turn which opposing evidence face up?","Lật ngửa chứng cứ nào của đối thủ?"))||b[0];d.up=true;n++}
+  if(a.length){var c=await pickHidden(p,src,a,TT("Turn which of your evidence face up?","Lật ngửa chứng cứ nào của bạn?"))||a[0];c.up=true;n++}
+  if(b.length){var d=await pickHidden(p,src,b,TT("Turn which opposing evidence face up?","Lật ngửa chứng cứ nào của đối thủ?"))||b[0];d.up=true;n++}
   if(n)log(TT(n+" evidence turned face up.","Lật ngửa "+n+" chứng cứ."));
   if(n===2&&p.scene.indexOf(src)>-1)await applyVerbs(p,src,{c:src,o:p},[{v:"ap",n:1000}]);
   return n>0;
@@ -2314,21 +2367,21 @@ SCRIPT.ginSwap=async function(p,src,ctx,P,Fs){
 };
 SCRIPT.discardLvDraw=async function(p,src,ctx,P,Fs,op){
   var o=foe(p);if(!o.hand.length)return false;
-  await discardN(o,src,1);var c=o.rem[o.rem.length-1];
+  await discardN(o,src,1);var c=G.lastDiscard;
   if(c&&c.lv<=op.k){draw(p,1);log(nm(p.i)+TT(" draw"+(p.i?"s":"")+" 1 card."," rút 1 lá."))}
   return true;
 };
 SCOST.kidToTop={
   list:function(p){return p.hand.filter(function(x){return hasName(x,"怪盗キッド")})},
   can:function(p){return this.list(p).length>0},
-  pay:async function(p,c){var x=await chooseCard(p,c,this.list(p),TT("Cost: reveal which card and put it on top of your deck?","Chi phí: lật lá nào và đặt lên đầu bộ bài?"))||this.list(p)[0];p.hand.splice(p.hand.indexOf(x),1);p.deck.push(x);G.costShown.push(x);log(TT("Revealed: ","Lật: ")+x.n+".")}
+  pay:async function(p,c){var x=await chooseCard(p,c,this.list(p),TT("Cost: reveal which card and put it on top of your deck?","Chi phí: lật lá nào và đặt lên đầu bộ bài?"),false)||this.list(p)[0];p.hand.splice(p.hand.indexOf(x),1);p.deck.push(x);G.costShown.push(x);log(TT("Revealed: ","Lật: ")+x.n+".")}
 };
-function unsetCount(down){var n=0;allChars().forEach(function(x){(x.c.under||[]).forEach(function(u){if(!down||!u.up)n++})});return n}
+function unsetCount(p,down){var n=0;p.scene.forEach(function(x){(x.under||[]).forEach(function(u){if(!down||!u.up)n++})});return n}
 function discardOrUnset(down){return {
-  can:function(p){return p.hand.length>0||unsetCount(down)>0},
+  can:function(p){return p.hand.length>0||unsetCount(p,down)>0},
   pay:async function(p,c){
-    var useSet=!p.hand.length||(unsetCount(down)>0&&await pick(p.i,c.n,TT("Cost: which one?","Chi phí: chọn cách nào?"),[{l:TT("Remove a card from hand","Loại 1 lá trên tay"),v:false},{l:TT("Remove a set card","Loại 1 lá được gắn"),v:true}],p.hand.length<3));
-    if(useSet)await runOp(p,c,{op:"unset",who:"any",down:down,n:1},{});else await discardN(p,c,1);
+    var useSet=!p.hand.length||(unsetCount(p,down)>0&&await pick(p.i,c.n,TT("Cost: which one?","Chi phí: chọn cách nào?"),[{l:TT("Remove a card from hand","Loại 1 lá trên tay"),v:false},{l:TT("Remove a set card","Loại 1 lá được gắn"),v:true}],p.hand.length<3));
+    if(useSet)await runOp(p,c,{op:"unset",who:"own",down:down,n:1},{});else await discardN(p,c,1);
   }
 }}
 SCOST.discardOrUnset=discardOrUnset(false);
@@ -2369,7 +2422,7 @@ SCRIPT.oppNameBottom=async function(p,src,ctx,P,Fs){
   await tgt(p,src,ctx,Fs[0],1,[{v:"bottom"}]);
   var gone=ctx.that&&ctx.that.c;if(!gone)return false;
   var c=await chooseCard(p,src,o.rem.filter(function(x){return x.t==="c"&&namesOf(gone,false).some(function(n){return hasName(x,n)})}),TT("Also put a card with the same name from their Remove area on the bottom of their deck?","Đặt thêm 1 lá cùng tên từ Khu loại bỏ của đối thủ xuống đáy bộ bài?"));
-  if(c){o.rem.splice(o.rem.indexOf(c),1);o.deck.unshift(c);log(c.n+TT(" goes to the bottom of the deck."," xuống đáy bộ bài."))}
+  if(c){o.rem.splice(o.rem.indexOf(c),1);remLeft(o,c);o.deck.unshift(c);log(c.n+TT(" goes to the bottom of the deck."," xuống đáy bộ bài."))}
   return true;
 };
 SCRIPT.rps=async function(p,src,ctx,P){
@@ -2402,7 +2455,7 @@ SCRIPT.costRef=async function(p,src,ctx,P,Fs,op){
 async function digFor(p,src,ok){
   var seen=[],got=null;
   while(p.deck.length&&!got){var x=p.deck.pop();if(ok(x))got=x;else seen.push(x)}
-  p.deck=shuffle(seen).concat(p.deck);
+  p.deck=shuffle(seen.concat(p.deck)); /* "...and shuffle your deck" */
   if(got){log(nm(p.i)+TT(" reveal"+(p.i?"s":"")+" cards until "+got.n+" and take"+(p.i?"s":"")+" it."," lật bài đến khi gặp "+got.n+" và lấy nó."));p.hand.push(got)}
   if(!p.deck.length)refresh(p);
   return got;
@@ -2471,7 +2524,7 @@ SCRIPT.remUnderOwn=async function(p,src,ctx,P,Fs){
   var hosts=p.scene.filter(function(x){return match(x,p,Fs[1],p,src)});if(!hosts.length)return false;
   var hv=await pick(p.i,src.n,TT("Stack it under which character?","Đặt dưới nhân vật nào?"),hosts.map(function(x){return {l:x.n,v:x.uid}}),hosts.slice().sort(function(a,b){return val(b,p)-val(a,p)})[0].uid);
   var h=hosts.find(function(x){return x.uid===hv})||hosts[0];
-  p.rem.splice(p.rem.indexOf(c),1);remLeft(p,c);putSet(h,c,true);log(c.n+TT(" is stacked under "," được đặt dưới ")+h.n+".");
+  p.rem.splice(p.rem.indexOf(c),1);remLeft(p,c);putStack(h,c);log(c.n+TT(" is stacked under "," được đặt dưới ")+h.n+".");
   ctx.that={c:h,o:p};
   if(P[0])await RS(p,src,ctx,P[0]);
   return true;
@@ -2488,13 +2541,13 @@ SCRIPT.foePickUnder=async function(p,src,ctx,P,Fs){
 };
 SCRIPT.bothRemToDeck=async function(p,src,ctx,P){
   if(!await RS(p,src,ctx,P[0]))return false;
-  G.p.forEach(function(q){q.deck=shuffle(q.rem.splice(0).concat(q.deck))});
+  G.p.forEach(function(q){q.rem.forEach(function(x){remLeft(q,x)});q.deck=shuffle(q.rem.splice(0).concat(q.deck))});
   log(TT("Both players shuffle their Remove areas into their decks.","Cả hai người chơi xáo Khu loại bỏ vào bộ bài."));return true;
 };
 SCRIPT.flipMatch=async function(p,src){
   var mine=p.ev.filter(function(x){return !x.up}),n=0;
-  for(var i=0;i<mine.length;i++){var c=await chooseCard(p,src,mine.filter(function(x){return !x.up}),TT("Turn one of your evidence face up?","Lật ngửa 1 chứng cứ của bạn?"),TT("Stop","Dừng"));if(!c)break;c.up=true;n++}
-  var o=foe(p),theirs=o.ev.filter(function(x){return !x.up}).slice(-n);
+  for(var i=0;i<mine.length;i++){var c=await pickHidden(p,src,mine.filter(function(x){return !x.up}),TT("Turn one of your evidence face up?","Lật ngửa 1 chứng cứ của bạn?"),TT("Stop","Dừng"));if(!c)break;c.up=true;n++}
+  var o=foe(p),theirs=n?o.ev.filter(function(x){return !x.up}).slice(-n):[];
   theirs.forEach(function(x){x.up=true});
   log(TT(n+" of your evidence and "+theirs.length+" opposing evidence turned face up.",n+" chứng cứ của bạn và "+theirs.length+" chứng cứ đối thủ được lật ngửa."));
   return n>0;
@@ -2555,20 +2608,21 @@ SCRIPT.traitInv=async function(p,src,ctx,P,Fs,op){
 };
 SCRIPT.borrowLeave=async function(p,src,ctx,P){
   if(!await RS(p,src,ctx,P[0]))return false;
+  var c=((G.hits||[]).filter(function(h){return h.verb==="remove"}).pop()||{}).c; /* before drawing, which may refresh the deck */
   await RS(p,src,ctx,P[1]);
-  var c=p.rem[p.rem.length-1],abs=(c&&c.fx||[]).filter(function(a){return a.trig==="leave"});
+  var abs=(c&&c.fx||[]).filter(function(a){return a.trig==="leave"});
   if(abs.length&&await yesNo(p,src,TT("Use the leave-the-Scene ability of "+c.n+"?","Dùng năng lực rời sân của "+c.n+"?"),true))for(var i=0;i<abs.length;i++)await runAbility(p,c,abs[i],{});
   return true;
 };
 SCOST.under3={
-  can:function(p,c){return (c.under||[]).length>=3},
-  pay:async function(p,c){for(var i=0;i<3;i++){var u=await pickUnder(p,c,c,c.under.slice(),TT("Cost: remove which card stacked under "+c.n+"? ("+(i+1)+"/3)","Chi phí: loại lá nào dưới "+c.n+"? ("+(i+1)+"/3)"));c.under.splice(c.under.indexOf(u),1);G.costMoved.push(u.card);setToRem(p,c,u)}}
+  can:function(p,c){return (c.stack||[]).length>=3},
+  pay:async function(p,c){for(var i=0;i<3;i++){var u=c.stack.length>3-i?await chooseCard(p,c,c.stack,TT("Cost: remove which card stacked under "+c.n+"? ("+(i+1)+"/3)","Chi phí: loại lá nào dưới "+c.n+"? ("+(i+1)+"/3)"),false)||c.stack[0]:c.stack[0];c.stack.splice(c.stack.indexOf(u),1);G.costMoved.push(u);p.rem.push(u);hit(u,"remove")}}
 };
 SCOST.showUnderBlue={
   cards:function(p){return p.hand.filter(function(x){return x.t==="c"&&(x.jt||[]).indexOf("少年探偵団")>-1})},
   hosts:function(p){return p.scene.filter(function(x){return (x.col||[]).indexOf("青")>-1})},
   can:function(p){return this.cards(p).length>0&&this.hosts(p).length>0},
-  pay:async function(p,c){var x=await chooseCard(p,c,this.cards(p),TT("Cost: reveal which card?","Chi phí: lật lá nào?"))||this.cards(p)[0],hs=this.hosts(p),hv=await pick(p.i,c.n,TT("Stack it under which character?","Đặt dưới nhân vật nào?"),hs.map(function(y){return {l:y.n,v:y.uid}}),hs[0].uid),h=hs.find(function(y){return y.uid===hv})||hs[0];p.hand.splice(p.hand.indexOf(x),1);G.costShown.push(x);hit(x,"show");putSet(h,x,true);log(x.n+TT(" is stacked under "," được đặt dưới ")+h.n+".")}
+  pay:async function(p,c){var x=await chooseCard(p,c,this.cards(p),TT("Cost: reveal which card?","Chi phí: lật lá nào?"),false)||this.cards(p)[0],hs=this.hosts(p),hv=await pick(p.i,c.n,TT("Stack it under which character?","Đặt dưới nhân vật nào?"),hs.map(function(y){return {l:y.n,v:y.uid}}),hs[0].uid),h=hs.find(function(y){return y.uid===hv})||hs[0];p.hand.splice(p.hand.indexOf(x),1);G.costShown.push(x);hit(x,"show");putStack(h,x);log(x.n+TT(" is stacked under "," được đặt dưới ")+h.n+".")}
 };
 SCOST.discardTo2={can:function(){return true},pay:async function(p,c){while(p.hand.length>2)await removeHandCard(p,c.n+TT(": remove 1 card from hand",": loại bỏ 1 lá trên tay"))}};
 SCOST.selfOrKeishicho={
@@ -2681,7 +2735,7 @@ SCRIPT.digTwin=async function(p,src,ctx,P,Fs){
   if(!t)return false;
   var nm0=namesOf(t,true)[0],lv=lvOf(t),seen=[],got=null;
   while(p.deck.length&&!got){var x=p.deck.pop();if(x.t==="c"&&x.lv===lv&&hasName(x,nm0))got=x;else seen.push(x)}
-  p.deck=shuffle(seen).concat(p.deck);
+  p.deck=shuffle(seen.concat(p.deck)); /* "...and shuffle your deck" */
   if(got){ctx.that=null;var e=await enterChar(p,got,{keepHand:true});if(!e)p.rem.push(got);else{ctx.that={c:e,o:p};await RS(p,src,ctx,P[0])}}
   if(!p.deck.length)refresh(p);return true;
 };
@@ -2715,12 +2769,12 @@ SCRIPT.nameCountLook=async function(p,src){
 SCOST.stackYellowPolice={
   list:function(p,c){return p.scene.filter(function(x){return x!==c&&lvOf(x)>=6&&(x.col||[]).indexOf("黄")>-1&&(x.jt||[]).concat(statics(x).trait).indexOf("警察")>-1})},
   can:function(p,c){return this.list(p,c).length>0},
-  pay:async function(p,c){var l=this.list(p,c),v=await pick(p.i,c.n,TT("Cost: stack which character under "+c.n+"?","Chi phí: đặt nhân vật nào dưới "+c.n+"?"),l.map(function(x){return {l:x.n,v:x.uid}}),l.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid),x=l.find(function(y){return y.uid===v})||l[0];leaveScene(p,x);putSet(c,x.base,true);settleMR()}
+  pay:async function(p,c){var l=this.list(p,c),v=await pick(p.i,c.n,TT("Cost: stack which character under "+c.n+"?","Chi phí: đặt nhân vật nào dưới "+c.n+"?"),l.map(function(x){return {l:x.n,v:x.uid}}),l.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid),x=l.find(function(y){return y.uid===v})||l[0];leaveScene(p,x);putStack(c,x.base);settleMR()}
 };
 SCOST.discardKanagawa={
   list:function(p){return p.hand.filter(function(x){return x.t==="c"&&((x.jt||[]).indexOf("神奈川県警")>-1||(x.fx||[]).some(function(a){return a.conds&&a.conds.some(function(k){return k.c==="gale"})}))})},
   can:function(p){return this.list(p).length>0},
-  pay:async function(p,c){var x=await chooseCard(p,c,this.list(p),TT("Cost: remove which card from hand?","Chi phí: loại lá nào trên tay?"))||this.list(p)[0];p.hand.splice(p.hand.indexOf(x),1);p.rem.push(x);hit(x,"remove")}
+  pay:async function(p,c){var x=await chooseCard(p,c,this.list(p),TT("Cost: remove which card from hand?","Chi phí: loại lá nào trên tay?"),false)||this.list(p)[0];p.hand.splice(p.hand.indexOf(x),1);p.rem.push(x);hit(x,"remove")}
 };
 SCOST.millAll={can:function(p){return p.deck.length>0},pay:async function(p){millTop(p,p.deck.length);refresh(p)}};
 SCOND.guardedTurn=function(p,src){return src.guardedTurn===G.turn};
@@ -2796,7 +2850,7 @@ SCRIPT.forceBottom=async function(p,src,ctx,P,Fs){
 SCRIPT.cutEnterSelfIf=async function(p,src,ctx,P,Fs){
   var m=ctx.mine;if(!m||!match(m.c,m.o,F2(Fs[0],{side:"any"}),p,src))return false;
   var at=p.rem.indexOf(src);if(at<0||p.scene.length>=maxScene(p))return false;
-  p.rem.splice(at,1);var e=await enterChar(p,src,{keepHand:true});if(!e){p.rem.push(src);return false}
+  p.rem.splice(at,1);remLeft(p,src);var e=await enterChar(p,src,{keepHand:true});if(!e){p.rem.push(src);return false}
   e.byCut=G.turn;return true;
 };
 SCRIPT.removeFoePA=async function(p,src){
@@ -2887,8 +2941,8 @@ SCRIPT.b11098=async function(p,src,ctx,P,Fs){
   var o=foe(p),t=await pickChar(p.i,src.n,TT("Return which opposing character to hand?","Đưa nhân vật đối thủ nào về tay?"),function(x,q){return q===o&&!x.mr&&match(x,q,Fs[0],p,src)&&!untargetable(x,q,p)},"harm");
   var back=null;if(t&&!await chosenBy(t,p,src)){back=t.c.base;await applyVerbs(p,src,t,[{v:"bounce"}])}
   if(!o.hand.length)return true;
-  await discardN(o,src,1);var d=o.rem[o.rem.length-1];
-  if(back&&d&&namesOf(d,false)[0]!==namesOf(back,false)[0]&&o.hand.length)await discardN(o,src,1);
+  await discardN(o,src,1);var d=G.lastDiscard;
+  if(back&&d&&(d.id||d.k||d.n)!==(back.id||back.k||back.n)&&o.hand.length)await discardN(o,src,1);
   return true;
 };
 SCRIPT.remCutAp=async function(p,src){
@@ -2925,7 +2979,7 @@ SCRIPT.setRomance=async function(p,src){
 };
 SCRIPT.takeLeftSet=async function(p,src,ctx){
   var c=ctx.setCard;if(!c||p.rem.indexOf(c)<0||!await yesNo(p,src,TT("Add "+c.n+" to your hand?","Đưa "+c.n+" lên tay?"),true))return false;
-  p.rem.splice(p.rem.indexOf(c),1);p.hand.push(c);return true;
+  p.rem.splice(p.rem.indexOf(c),1);remLeft(p,c);p.hand.push(c);return true;
 };
 SCRIPT.searchMillLv=async function(p,src,ctx,P,Fs){
   var looked=lookTop(p,1),c=await chooseCard(p,src,looked.filter(function(x){return x.t==="c"&&match(x,p,F2(Fs[0],{side:"any"}),p,src)}),TT("Reveal and add it to your hand?","Lật và đưa lên tay?"));
@@ -2955,7 +3009,7 @@ SCOST.unsetHeijiPolice={
 SCOST.unsetAndSoccer={
   list:function(p){return p.hand.filter(function(x){return x.t==="e"||(x.jt||[]).indexOf("サッカー選手")>-1})},
   can:function(p,c){return (c.under||[]).some(function(u){return !u.up})&&this.list(p).length>0},
-  pay:async function(p,c){takeSet(p,c,c.under.filter(function(u){return !u.up}).pop());var x=await chooseCard(p,c,this.list(p),TT("Cost: remove which card from hand?","Chi phí: loại lá nào trên tay?"))||this.list(p)[0];p.hand.splice(p.hand.indexOf(x),1);p.rem.push(x);hit(x,"remove")}
+  pay:async function(p,c){takeSet(p,c,c.under.filter(function(u){return !u.up}).pop());var x=await chooseCard(p,c,this.list(p),TT("Cost: remove which card from hand?","Chi phí: loại lá nào trên tay?"),false)||this.list(p)[0];p.hand.splice(p.hand.indexOf(x),1);p.rem.push(x);hit(x,"remove")}
 };
 SCOND.b10018=function(p,src){
   if(p.hand.indexOf(src)<0||!p.scene.some(function(x){return hasName(x,"江戸川コナン")}))return false;
@@ -2988,8 +3042,8 @@ function costPayable(p,c,k){
   if(k.c==="sleepOther")return p.scene.some(function(x){return (x!==c||k.self)&&x.state==="active"&&(x===c||match(x,p,k.f,p,c))});
   if(k.c==="flip")return p.ev.filter(function(x){return !x.up}).length>=k.n;
   if(k.c==="fileRemove")return p.file.length>=k.n;
-  if(k.c==="unsetSelf")return (c.under||[]).length>0;
-  if(k.c==="unsetAny")return allChars(function(x){return true}).reduce(function(s,x){return s+(x.c.under||[]).length},0)>=(k.n||1);
+  if(k.c==="unsetSelf")return (c.under||[]).some(function(u){return !k.down||!u.up});
+  if(k.c==="unsetAny")return allChars(function(x,q){return q===p}).reduce( /* Rule Manual p.14: a cost is paid with your own cards only */function(s,x){return s+(x.c.under||[]).filter(function(u){return !k.down||!u.up}).length},0)>=(k.n||1);
   if(k.c==="remBottom")return p.rem.filter(function(x){return match(x,p,Object.assign({},k.f,{zone:"rem"}),p,c)}).length>=k.n;
   if(k.c==="bottomOther")return p.scene.filter(function(x){return x!==c&&match(x,p,k.f,p,c)}).length>=k.n;
   if(k.c==="discardF"||k.c==="showF")return costMatches(p,c,k).length>=k.n;
@@ -3028,7 +3082,7 @@ async function useCustomDecl(p,c){
   var usable=declAbilities(p,c);if(!usable.length)return;
   var a=usable[0];
   if(usable.length>1&&isHuman(p.i)){
-    var w=await ask(c.n,TT("This card has more than one ability. Which one?","Lá này có nhiều năng lực. Dùng cái nào?"),usable.map(function(x,n){return {l:TT("Ability ","Năng lực ")+(n+1)+": "+x.steps.map(function(s){return s.op}).join(", "),v:n}}));
+    var w=await ask(c.n,TT("This card has more than one ability. Which one?","Lá này có nhiều năng lực. Dùng cái nào?"),usable.map(function(x,n){return {l:TT("Ability ","Năng lực ")+(n+1)+": "+abilityDesc(x),v:n}}));
     a=usable[w]||a;
   }
   var tired=null,i,k;
@@ -3054,21 +3108,21 @@ async function useCustomDecl(p,c){
     else if(k.c==="discard")await discardN(p,c,k.n);
     else if(k.c==="mill"){millTop(p,k.n);if(!p.deck.length)refresh(p)}
     else if(k.c==="sleepOther"&&tired){tired.state="sleep";slept(tired);hit(tired,"sleep")}
-    else if(k.c==="unsetAny"&&k.n>1){for(var un=0;un<k.n;un++)await runOp(p,c,{op:"unset",who:"any",n:1},{})}
-    else if(k.c==="remBottom"){for(var rb=0;rb<k.n;rb++){var rc=await chooseCard(p,c,p.rem.filter(function(x){return match(x,p,Object.assign({},k.f,{zone:"rem"}),p,c)}),TT("Cost: put a card from your Remove area on the bottom of your deck","Chi phí: đặt 1 lá từ Khu loại bỏ xuống đáy bộ bài"));if(!rc)break;p.rem.splice(p.rem.indexOf(rc),1);p.deck.unshift(rc);hit(rc,"bottom");remLeft(p,rc)}}
+    else if(k.c==="unsetAny"&&k.n>1){for(var un=0;un<k.n;un++)await runOp(p,c,{op:"unset",who:"own",down:k.down,n:1},{})}
+    else if(k.c==="remBottom"){for(var rb=0;rb<k.n;rb++){var rc=await chooseCard(p,c,p.rem.filter(function(x){return match(x,p,Object.assign({},k.f,{zone:"rem"}),p,c)}),TT("Cost: put a card from your Remove area on the bottom of your deck","Chi phí: đặt 1 lá từ Khu loại bỏ xuống đáy bộ bài"),false);if(!rc)break;p.rem.splice(p.rem.indexOf(rc),1);p.deck.unshift(rc);hit(rc,"bottom");remLeft(p,rc)}}
     else if(k.c==="bottomOther"){for(var bo=0;bo<k.n;bo++){var bl=p.scene.filter(function(x){return x!==c&&match(x,p,k.f,p,c)});if(!bl.length)break;var bv=await pick(p.i,c.n,TT("Cost: put which character on the bottom of your deck?","Chi phí: đặt nhân vật nào xuống đáy bộ bài?"),bl.map(function(x){return {l:x.n,v:x.uid}}),bl.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid);var bc=bl.find(function(x){return x.uid===bv})||bl[0];hit(bc,"bottom");leaveScene(p,bc);p.deck.unshift(bc.base)}}
     else if(k.c==="bottomSelf"){var base=c.base;leaveScene(p,c);p.deck.unshift(base)}
     else if(k.c==="removeSelf"){if(p.scene.indexOf(c)>-1)await removeChar(p,c,c.n);else [p.ev,p.file].forEach(function(z){var zi=z.indexOf(c);if(zi>-1){z.splice(zi,1);delete c.up;p.rem.push(c)}})}
     else if(k.c==="flip"){var fl0=p.ev.filter(function(x){return !x.up}),fn0=k.more&&isHuman(p.i)?await pick(p.i,c.n,TT("Cost: turn how many evidence face up?","Chi phí: lật ngửa bao nhiêu chứng cứ?"),fl0.map(function(x,j){return {l:String(j+1),v:j+1}}).slice(k.n-1),k.n):k.more?Math.max(k.n,Math.min(fl0.length,3)):k.n;fl0.slice(-fn0).forEach(function(x){x.up=true;G.costFlipped.push(x)})}
     else if(k.c==="fileRemove"){for(var f=0;f<k.n;f++)p.rem.push(p.file.pop())}
-    else if(k.c==="unsetSelf")takeSet(p,c,c.under[c.under.length-1]);
-    else if(k.c==="unsetAny"&&!(k.n>1))await runOp(p,c,{op:"unset",who:"any",n:1},{});
-    else if(k.c==="discardF"||k.c==="showF")await runOp(p,c,{op:k.c,f:k.f,n:k.n},{});
+    else if(k.c==="unsetSelf"){var us0=await pickUnder(p,c,c,c.under.filter(function(u){return !k.down||!u.up}));hit(us0.card,"remove");takeSet(p,c,us0)}
+    else if(k.c==="unsetAny"&&!(k.n>1))await runOp(p,c,{op:"unset",who:"own",down:k.down,n:1},{});
+    else if(k.c==="discardF"||k.c==="showF")await runOp(p,c,{op:k.c,f:k.f,n:k.n,must:true},{});
     else if(k.c==="removeOther"){for(var ro=0;ro<k.n;ro++){var rl=p.scene.filter(function(x){return x!==c&&match(x,p,k.f,p,c)});if(!rl.length)break;var rv=await pick(p.i,c.n,TT("Cost: remove which character?","Chi phí: loại nhân vật nào?"),rl.map(function(x){return {l:x.n,v:x.uid}}),rl.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid);var rc2=rl.find(function(x){return x.uid===rv})||rl[0];hit(rc2,"remove");await removeChar(p,rc2,c.n)}}
     else if(k.c==="script")await SCOST[k.id].pay(p,c);
     else if(k.c==="stunSelf"){c.state="stun";hit(c,"stun")}
     else if(k.c==="toPASelf"){var pb=c.base;leaveScene(p,c);p.pa.push(pb);log(c.n+TT(" moves to the Partner area."," chuyển vào khu Cộng sự."));settleMR()}
-    else if(k.c==="stackSelf"){var sk=p.scene.filter(function(x){return x!==c&&match(x,p,k.f,p,c)}),skv=await pick(p.i,c.n,TT("Cost: stack which character under "+c.n+"?","Chi phí: đặt nhân vật nào dưới "+c.n+"?"),sk.map(function(x){return {l:x.n,v:x.uid}}),sk.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid),skx=sk.find(function(x){return x.uid===skv})||sk[0];leaveScene(p,skx);putSet(c,skx.base,true);settleMR()}
+    else if(k.c==="stackSelf"){var sk=p.scene.filter(function(x){return x!==c&&match(x,p,k.f,p,c)}),skv=await pick(p.i,c.n,TT("Cost: stack which character under "+c.n+"?","Chi phí: đặt nhân vật nào dưới "+c.n+"?"),sk.map(function(x){return {l:x.n,v:x.uid}}),sk.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid),skx=sk.find(function(x){return x.uid===skv})||sk[0];leaveScene(p,skx);putStack(c,skx.base);settleMR()}
     else if(k.c==="stunOther"){var sl0=p.scene.filter(function(x){return x.state!=="stun"&&match(x,p,k.f,p,c)}),sv=await pick(p.i,c.n,TT("Cost: stun which character?","Chi phí: làm choáng nhân vật nào?"),sl0.map(function(x){return {l:x.n,v:x.uid}}),sl0.slice().sort(function(a,b){return val(a,p)-val(b,p)})[0].uid),sx=sl0.find(function(x){return x.uid===sv})||sl0[0];sx.state="stun";hit(sx,"stun");log(sx.n+TT(" is stunned."," bị choáng."))}
     else if(k.c==="paRemove")p.pa.filter(function(x){return match(x,p,Object.assign({},k.f,{side:"any",zone:"hand"}),p,c)}).slice(0,k.n).forEach(function(x){p.pa.splice(p.pa.indexOf(x),1);p.rem.push(x.base||x)});
   }
@@ -3279,7 +3333,7 @@ function declReason(p,c){
   if(c.decl==="shizuka"){
     if(!p.hand.length)return "Shizuka's ability needs a card in hand to remove.";
     if(downCount(G.p[1-p.i])<2)return "Shizuka's ability needs 2 or more sleeping or stunned characters in the opponent's Scene.";
-    if(!p.scene.some(function(x){return x!==c&&x.lv<=6}))return "Shizuka needs another character of level 6 or less in your Scene.";
+    if(!p.scene.some(function(x){return x!==c&&lvOf(x)<=6}))return "Shizuka needs another character of level 6 or less in your Scene.";
   }
   if(c.decl==="vermouth"){
     if(c.state!=="active")return "Vermouth must be active to use her ability.";
@@ -3305,7 +3359,7 @@ async function useDecl(p,c){
     log(nm(p.i)+" use"+(p.i?"s":"")+" Ran's ability.");
     await boost(p,c);
   }else if(c.decl==="shizuka"){
-    var tg=p.scene.filter(function(x){return x!==c&&x.lv<=6});
+    var tg=p.scene.filter(function(x){return x!==c&&lvOf(x)<=6});
     var sv=await pick(p.i,"Shizuka: give Assault to which character?","Level 6 or less. First remove 1 card from your hand as the cost.",tg.map(function(x){return {l:x.n+" (AP "+apOf(x,p)+")",v:x.uid}}).concat(isHuman(p.i)?[{l:"Cancel",v:null}]:[]),(tg.filter(function(x){return x.fresh&&x.state==="active"}).sort(function(a,b){return val(b,p)-val(a,p)})[0]||tg[0]).uid);
     if(sv===null||sv===undefined){c.usedTurn=false;return}
     await removeHandCard(p,"Shizuka: remove 1 card from hand");
@@ -3330,9 +3384,10 @@ async function contact(pi,atk,def){
   await trigger(p,atk,"contact",{contact:pair,that:{c:def,o:o}});await trigger(o,def,"contact",{contact:pair,that:{c:atk,o:p}});
   await allyTriggers(p,atk,"allyContact");await allyTriggers(o,def,"allyContact");
   if(p.scene.indexOf(atk)<0||o.scene.indexOf(def)<0)return;
-  if(atk.contact==="gin4"&&G.cur===pi&&def.lv<=6){
-    log("Gin's ability triggers: "+def.n+" (level "+def.lv+") is removed on contact.");
-    await removeChar(o,def,"Gin");return;
+  if(atk.contact==="gin4"&&G.cur===pi&&lvOf(def)<=6){
+    log("Gin's ability triggers: "+def.n+" (level "+lvOf(def)+") is removed on contact.");
+    await asEffect(p,atk,function(){return applyVerbs(p,atk,{c:def,o:o},[{v:"remove"}])});
+    if(o.scene.indexOf(def)<0)return;
   }
   var a0=apOf(atk,p),d0=apOf(def,o);
   var first=a0<d0?pi:dpi;
@@ -3532,7 +3587,7 @@ async function aiDeclares(p){
       var hs=p.hand.filter(function(x){return x.t==="c"&&x.lv<=5});
       if(hs.length&&score(best(hs))>score(c))await useDecl(p,c);
     }else if(c.decl==="shizuka"){
-      if(p.scene.some(function(x){return x!==c&&x.lv<=6&&x.fresh&&x.state==="active"&&!canAct(x)}))await useDecl(p,c);
+      if(p.scene.some(function(x){return x!==c&&lvOf(x)<=6&&x.fresh&&x.state==="active"&&!canAct(x)}))await useDecl(p,c);
     }
     await sleep(400);
   }
@@ -4315,7 +4370,7 @@ async function startGame(keyA,keyB,sim,bots,opts){
       var p=G.p[G.cur];
       if(G.sim){
         G.p.forEach(function(q){
-          var n=q.deck.length+q.hand.length+q.file.length+q.ev.length+q.rem.length+q.scene.length+q.pa.length+q.scene.reduce(function(s,c){return s+(c.under||[]).length},0);
+          var n=q.deck.length+q.hand.length+q.file.length+q.ev.length+q.rem.length+q.scene.length+q.pa.length+q.scene.reduce(function(s,c){return s+(c.under||[]).length+(c.stack||[]).length},0);
           if(n!==40)throw new Error("card count "+n+" for player "+q.i+" on turn "+G.turn);
         });
       }
@@ -4413,24 +4468,24 @@ var SUG=null;
 function suggest(){var t=suggest0();return t}
 function suggest0(){
   var p=G.p[0],o=G.p[1];SUG={a:"end"};
-  if(!solveReason(p)&&p.ev.length>=p.lv){SUG={a:"solve"};return TT("💡 You have enough evidence and an active partner: declare Case Solved now to win!","💡 Bạn đã đủ chứng cứ và Cộng sự đang thức: tuyên bố Phá án ngay để thắng!");}
+  if(!solveReason(p)&&p.ev.length>=p.lv){SUG={a:"solve"};return TT("You have enough evidence and an active partner: declare Case Solved now to win!","Bạn đã đủ chứng cứ và Cộng sự đang thức: tuyên bố Phá án ngay để thắng!");}
   var hand=p.hand.filter(function(c){return !canPlay(p,c,false)}).sort(function(a,b){return playValue(p,b)-playValue(p,a)});
   var swift=hand.filter(function(c){return c.t==="c"&&c.swift&&lpOf(c)>0})[0];
-  if(p.phase==="solution"&&swift){SUG={a:"hand",v:swift.uid};return TT("💡 Play "+swift.n+" first. It has Swift, so it can deduce this turn.","💡 Hãy chơi "+swift.n+" trước. Lá này có Nhanh nhẹn nên suy luận được ngay lượt này.");}
+  if(p.phase==="solution"&&swift){SUG={a:"hand",v:swift.uid};return TT("Play "+swift.n+" first. It has Swift, so it can deduce this turn.","Hãy chơi "+swift.n+" trước. Lá này có Nhanh nhẹn nên suy luận được ngay lượt này.");}
   if(!swift&&!p.usedHint&&p.file.length&&!p.noHint&&p.phase==="solution"&&p.scene.length<maxScene(p)){
     var top=p.file[p.file.length-1];
-    if(top&&top.t==="c"&&top.swift&&top.lv<=cap(p)-1){SUG={a:"hint"};return TT("💡 Nothing in your hand helps. Try Next Hint: the top FILE card ("+top.n+") comes to your hand and you may play it.","💡 Bài trên tay không giúp được. Thử Gợi ý kế tiếp: lá FILE trên cùng ("+top.n+") về tay và bạn có thể chơi nó.");}
+    if(top&&top.t==="c"&&top.swift&&top.lv<=cap(p)-1){SUG={a:"hint"};return TT("Nothing in your hand helps. Try Next Hint: the top FILE card ("+top.n+") comes to your hand and you may play it.","Bài trên tay không giúp được. Thử Gợi ý kế tiếp: lá FILE trên cùng ("+top.n+") về tay và bạn có thể chơi nó.");}
   }
-  if(hand.length&&p.scene.length<maxScene(p)){SUG={a:"hand",v:hand[0].uid};return TT("💡 Play "+hand[0].n+" from your hand. It is your strongest card you can play now.","💡 Chơi "+hand[0].n+" từ tay. Đây là lá mạnh nhất bạn chơi được lúc này.");}
-  if(p.phase==="case"&&p.partner==="active"&&p.file.length>=6){SUG={a:"assist"};return TT("💡 Use Assist: your partner joins the FILE area, you reach 7 FILE cards and your case moves to the solution phase.","💡 Dùng Hỗ trợ: Cộng sự vào khu FILE, bạn có 7 lá FILE và Vụ án chuyển sang giai đoạn phá án.");}
+  if(hand.length&&p.scene.length<maxScene(p)){SUG={a:"hand",v:hand[0].uid};return TT("Play "+hand[0].n+" from your hand. It is your strongest card you can play now.","Chơi "+hand[0].n+" từ tay. Đây là lá mạnh nhất bạn chơi được lúc này.");}
+  if(p.phase==="case"&&p.partner==="active"&&p.file.length>=6){SUG={a:"assist"};return TT("Use Assist: your partner joins the FILE area, you reach 7 FILE cards and your case moves to the solution phase.","Dùng Hỗ trợ: Cộng sự vào khu FILE, bạn có 7 lá FILE và Vụ án chuyển sang giai đoạn phá án.");}
   var m=hardMove(p,o);
   if(m){
-    if(m.kind==="deduce"){SUG={a:"deduce"};return TT("💡 Deduce with "+m.c.n+" (LP "+lpOf(m.c)+")."+(p.phase==="solution"?" Keep your partner awake: it must be active to declare Case Solved.":""),"💡 Suy luận với "+m.c.n+" (LP "+lpOf(m.c)+")."+(p.phase==="solution"?" Giữ Cộng sự thức: phải thức mới tuyên bố Phá án được.":""));}
-    if(m.kind==="case"){SUG={a:"action"};return TT("💡 Take an Action with "+m.c.n+" against the opposing case to knock away their evidence.","💡 Dùng "+m.c.n+" thực hiện Hành động vào Vụ án của đối thủ để loại chứng cứ của họ.");}
-    SUG={a:"action"};return TT("💡 Take an Action with "+m.c.n+" (AP "+apOf(m.c,p)+") against the sleeping "+m.t.n+" (AP "+apOf(m.t,o)+").","💡 Dùng "+m.c.n+" (AP "+apOf(m.c,p)+") thực hiện Hành động vào "+m.t.n+" đang ngủ (AP "+apOf(m.t,o)+").");
+    if(m.kind==="deduce"){SUG={a:"deduce"};return TT("Deduce with "+m.c.n+" (LP "+lpOf(m.c)+")."+(p.phase==="solution"?" Keep your partner awake: it must be active to declare Case Solved.":""),"Suy luận với "+m.c.n+" (LP "+lpOf(m.c)+")."+(p.phase==="solution"?" Giữ Cộng sự thức: phải thức mới tuyên bố Phá án được.":""));}
+    if(m.kind==="case"){SUG={a:"action"};return TT("Take an Action with "+m.c.n+" against the opposing case to knock away their evidence.","Dùng "+m.c.n+" thực hiện Hành động vào Vụ án của đối thủ để loại chứng cứ của họ.");}
+    SUG={a:"action"};return TT("Take an Action with "+m.c.n+" (AP "+apOf(m.c,p)+") against the sleeping "+m.t.n+" (AP "+apOf(m.t,o)+").","Dùng "+m.c.n+" (AP "+apOf(m.c,p)+") thực hiện Hành động vào "+m.t.n+" đang ngủ (AP "+apOf(m.t,o)+").");
   }
-  if(p.partner==="active"&&p.phase==="case"){SUG={a:"deduce"};return TT("💡 Deduce with your partner before you end the turn: free evidence.","💡 Suy luận bằng Cộng sự trước khi kết thúc lượt: chứng cứ miễn phí.");}
-  return TT("💡 Nothing more to gain this turn. End your turn.","💡 Lượt này không còn gì để làm. Kết thúc lượt.");
+  if(p.partner==="active"&&p.phase==="case"){SUG={a:"deduce"};return TT("Deduce with your partner before you end the turn: free evidence.","Suy luận bằng Cộng sự trước khi kết thúc lượt: chứng cứ miễn phí.");}
+  return TT("Nothing more to gain this turn. End your turn.","Lượt này không còn gì để làm. Kết thúc lượt.");
 }
 
 /* ---------- puzzles: win this turn ---------- */
@@ -4452,7 +4507,7 @@ async function startPuzzle(i){
   me.hand=[];me.lv=7;me.phase="solution";z.setup(me);
   op.lv=6;op.scene=[onScene(op,"vodka"),onScene(op,"korn")];op.scene.forEach(function(c){c.state="sleep"});op.hand=[take(op,"chianti")];op.ev=takeN(op,2);op.file=takeN(op,5);
   log(TT("Puzzle "+(i+1)+": "+z.name[0]+".","Câu đố "+(i+1)+": "+z.name[1]+"."));
-  G.tip="🧩 "+TT(z.goal[0],z.goal[1]);
+  G.tip=""+TT(z.goal[0],z.goal[1]);
   try{
     await humanTurn();
     G.over={w:1,why:TT("The turn ended before the case was solved. Try again!","Lượt đã hết mà chưa phá được án. Thử lại nhé!")};
@@ -4487,7 +4542,7 @@ async function deckTest(per){
 }
 function testPanel(){
   if(!TEST)return "";
-  var h='<div class="note" style="margin:0 0 12px"><b>'+TT("🧪 Deck test","🧪 Thử bộ bài")+'</b> · '+(TEST.running?TT("Playing "+TEST.done+" of "+TEST.total+" bot-vs-bot games…","Đang chơi "+TEST.done+"/"+TEST.total+" ván bot đấu bot…"):TT("Your deck, played by the Sleuth bot against each starter deck.","Bộ bài của bạn do bot Thám tử chơi, đấu với từng bộ khởi đầu."));
+  var h='<div class="note" style="margin:0 0 12px"><b>'+TT("Deck test","Thử bộ bài")+'</b> · '+(TEST.running?TT("Playing "+TEST.done+" of "+TEST.total+" bot-vs-bot games…","Đang chơi "+TEST.done+"/"+TEST.total+" ván bot đấu bot…"):TT("Your deck, played by the Sleuth bot against each starter deck.","Bộ bài của bạn do bot Thám tử chơi, đấu với từng bộ khởi đầu."));
   h+='<table class="ttable"><tr><th>'+TT("Against","Đấu với")+'</th><th>'+TT("Won","Thắng")+'</th><th>'+TT("Win rate","Tỉ lệ thắng")+'</th></tr>';
   Object.keys(TEST.res).forEach(function(k){var r=TEST.res[k],n=r[0]+r[1];h+='<tr><td><span class="dot dk-'+DECKS[k].color+'"></span>'+DECKS[k].name+'</td><td>'+r[0]+' / '+n+'</td><td><span class="tbar"><i style="width:'+(n?Math.round(100*r[0]/n):0)+'%"></i></span> '+(n?Math.round(100*r[0]/n):0)+'%</td></tr>'});
   h+='</table>';
@@ -4501,7 +4556,7 @@ function fxOn(){return !!(FX&&G&&!G.sim)}
 var ZONES=["hand","scene","deck","file","ev","rem","pa"],ZCELL={hand:".c-hand",scene:".c-scene",deck:".c-deck",file:".c-file",ev:".c-evidence",rem:".c-remove",pa:".c-partner"};
 function zoneMap(){
   var m={};
-  G.p.forEach(function(p){ZONES.forEach(function(z){p[z].forEach(function(c){if(c)m[c.uid]={p:p.i,z:z}})});p.scene.forEach(function(c){(c.under||[]).forEach(function(x){if(x)m[x.uid]={p:p.i,z:"scene"}})})});
+  G.p.forEach(function(p){ZONES.forEach(function(z){p[z].forEach(function(c){if(c)m[c.uid]={p:p.i,z:z}})});p.scene.forEach(function(c){(c.under||[]).forEach(function(x){if(x)m[x.uid]={p:p.i,z:"scene"}});(c.stack||[]).forEach(function(x){m[x.uid]={p:p.i,z:"scene"}})})});
   return m;
 }
 function zoneRect(z){if(!z)return null;var mat=root.querySelector(z.p===0?".mat-me":".mat-op");return FX.rectOf(mat&&mat.querySelector(ZCELL[z.z]))}
@@ -4615,7 +4670,7 @@ function replayHTML(){
     return '<div class="rvrow'+(f.cur===k?' rvturn':'')+'"><div class="rvhead"><b><span class="dot dk-'+x.col+'"></span>'+names[k]+'</b> · '+x.d+'</div><div class="rvstats"><span>🔎 '+x.ev+' / '+x.lv+'</span><span>FILE '+x.file+'</span><span>'+TT("Deck ","Bộ bài ")+x.deck+'</span><span>'+TT("Hand ","Tay ")+x.hand+'</span><span>'+TT("Partner ","Cộng sự ")+st+'</span>'+(x.ph==="solution"?'<span class="hotx">'+TT("Solution phase","Giai đoạn phá án")+'</span>':'')+'</div><div class="rvscene">'+
       (x.sc.length?x.sc.map(function(c){return '<div class="rvc '+c[3]+'">'+cimg(c[1],c[2],"rvim",c[0])+'<small>'+c[0]+'</small><span>'+c[4]+' · LP '+c[5]+'</span></div>'}).join(""):'<span class="why">'+TT("No characters in Scene","Hiện trường trống")+'</span>')+'</div></div>';
   }
-  return '<div class="panel replay"><div class="rvtop"><b>🎞️ '+TT("Replay","Xem lại")+'</b><span class="mono">'+TT("Turn ","Lượt ")+f.turn+' · '+(i+1)+' / '+F.length+'</span><button class="btn ghost" data-a="rvclose">'+TT("Close","Đóng")+'</button></div>'+
+  return '<div class="panel replay"><div class="rvtop"><b>'+TT("Replay","Xem lại")+'</b><span class="mono">'+TT("Turn ","Lượt ")+f.turn+' · '+(i+1)+' / '+F.length+'</span><button class="btn ghost" data-a="rvclose">'+TT("Close","Đóng")+'</button></div>'+
     '<div class="rvline">'+f.t+'</div>'+row(f.s[1],1)+row(f.s[0],0)+
     '<div class="pbtns rvctl"><button class="btn ghost" data-a="rvgo" data-v="0" aria-label="First">⏮</button><button class="btn ghost" data-a="rvturn" data-v="-1">'+TT("◀ Turn","◀ Lượt")+'</button><button class="btn ghost" data-a="rvgo" data-v="'+(i-1)+'">◀</button><button class="btn" data-a="rvplay">'+(RVT?"⏸":"▶ "+TT("Play","Chạy"))+'</button><button class="btn ghost" data-a="rvgo" data-v="'+(i+1)+'">▶</button><button class="btn ghost" data-a="rvturn" data-v="1">'+TT("Turn ▶","Lượt ▶")+'</button><button class="btn ghost" data-a="rvgo" data-v="'+(F.length-1)+'" aria-label="Last">⏭</button></div>'+
     '<input type="range" class="rvseek" data-a="rvseek" min="0" max="'+(F.length-1)+'" value="'+i+'" aria-label="'+TT("Position in the game","Vị trí trong ván")+'"></div>';
@@ -4669,7 +4724,7 @@ function recordHTML(){
   var r=recGet(),rows="";
   Object.keys(BOTS).forEach(function(k){var w=r.w[k]||0,l=r.l[k]||0,n=w+l;rows+='<tr><td>'+BOTS[k].name+'</td><td>'+w+' – '+l+'</td><td><span class="tbar"><i style="width:'+(n?Math.round(100*w/n):0)+'%"></i></span> '+(n?Math.round(100*w/n)+'%':'–')+'</td></tr>'});
   var got=BADGES.filter(function(b){return r.badges[b[0]]}).length;
-  return '<details class="more recbox"><summary>🏅 '+TT("Your record and badges","Thành tích và huy hiệu")+' · '+got+' / '+BADGES.length+'</summary><div class="inside">'+
+  return '<details class="more recbox"><summary>'+TT("Your record and badges","Thành tích và huy hiệu")+' · '+got+' / '+BADGES.length+'</summary><div class="inside">'+
     '<table class="ttable"><tr><th>'+TT("Bot","Bot")+'</th><th>'+TT("Won – lost","Thắng – thua")+'</th><th>'+TT("Win rate","Tỉ lệ thắng")+'</th></tr>'+rows+'</table>'+
     '<div class="badges">'+BADGES.map(function(b){var on=!!r.badges[b[0]];return '<div class="badge'+(on?' on':'')+'" title="'+(LANG==="vi"?b[3][1]:b[3][0])+'"><span>'+(on?b[1]:"🔒")+'</span><b>'+(LANG==="vi"?b[2][1]:b[2][0])+'</b><small>'+(LANG==="vi"?b[3][1]:b[3][0])+'</small></div>'}).join("")+'</div>'+
     '<p class="why">'+TT("Saved in this browser only. Two-player games and puzzles do not count toward the win rate.","Chỉ lưu trong trình duyệt này. Ván hai người và câu đố không tính vào tỉ lệ thắng.")+'</p></div></details>';
@@ -4721,7 +4776,7 @@ async function startDaily(){
   if(!g){G=null;render();return null}
   G=g;
   log(TT("Daily case for "+key+".","Vụ án ngày "+key+"."));
-  G.tip="📅 "+TT("Solve the case this turn. You need "+G.p[0].lv+" evidence and have "+G.p[0].ev.length+". The opponent plays Master Sleuth and will try to stop you. Everyone gets the same board today.","Hãy phá án trong lượt này. Bạn cần "+G.p[0].lv+" chứng cứ và đang có "+G.p[0].ev.length+". Đối thủ là Thám tử bậc thầy và sẽ tìm cách cản bạn. Hôm nay mọi người đều có cùng bàn chơi.");
+  G.tip=""+TT("Solve the case this turn. You need "+G.p[0].lv+" evidence and have "+G.p[0].ev.length+". The opponent plays Master Sleuth and will try to stop you. Everyone gets the same board today.","Hãy phá án trong lượt này. Bạn cần "+G.p[0].lv+" chứng cứ và đang có "+G.p[0].ev.length+". Đối thủ là Thám tử bậc thầy và sẽ tìm cách cản bạn. Hôm nay mọi người đều có cùng bàn chơi.");
   try{
     await humanTurn();
     G.over={w:1,why:TT("The turn ended before the case was solved. Try again: today's board stays the same until midnight.","Lượt đã hết mà chưa phá được án. Thử lại nhé: bàn chơi hôm nay giữ nguyên đến nửa đêm.")};
@@ -4742,7 +4797,7 @@ function markDaily(key){
 function dailyHTML(){
   var r=recGet(),d=r.daily,today=dayKey(),y=dayKey(new Date(Date.now()-864e5));
   var done=d.last===today,streak=(d.last===today||d.last===y)?d.streak:0;
-  return '<div class="panel daily"><h3 title="'+TT("A new board every day, the same for everyone.","Mỗi ngày một bàn chơi mới, giống nhau cho mọi người.")+'">📅 '+TT("Daily case: win in one turn","Vụ án hằng ngày: thắng trong một lượt")+'</h3><div class="dailyside"><span class="streak'+(streak?' lit':'')+'"><b>🔥 '+streak+'</b> <small>'+TT("day streak · best ","ngày liên tiếp · cao nhất ")+(d.best||0)+'</small></span>'+
+  return '<div class="panel daily"><h3 title="'+TT("A new board every day, the same for everyone.","Mỗi ngày một bàn chơi mới, giống nhau cho mọi người.")+'">'+TT("Daily case: win in one turn","Vụ án hằng ngày: thắng trong một lượt")+'</h3><div class="dailyside"><span class="streak'+(streak?' lit':'')+'"><b>'+streak+'</b> <small>'+TT("day streak · best ","ngày liên tiếp · cao nhất ")+(d.best||0)+'</small></span>'+
     '<button class="btn'+(done?' ghost':'')+'" data-a="daily">'+(done?TT("✅ Solved · play again","✅ Đã giải · chơi lại"):TT("Play today's case","Chơi vụ án hôm nay"))+'</button></div></div>';
 }
 
@@ -4773,7 +4828,7 @@ function settingsHTML(){
   if(!FX)return "";
   var S=FX.settings;
   function b(k,v,l){return '<button class="btn '+(S[k]===v?'':'ghost')+'" data-a="fxset" data-v="'+k+':'+v+'" aria-pressed="'+(S[k]===v)+'">'+l+'</button>'}
-  return '<div class="note setbox"><b>⚙️ '+TT("Settings","Cài đặt")+'</b><div class="pbtns"><span class="mono">'+TT("Animations","Hoạt ảnh")+'</span>'+b("anim",true,TT("On","Bật"))+b("anim",false,TT("Off","Tắt"))+'</div>'+
+  return '<div class="note setbox"><b>'+TT("Settings","Cài đặt")+'</b><div class="pbtns"><span class="mono">'+TT("Animations","Hoạt ảnh")+'</span>'+b("anim",true,TT("On","Bật"))+b("anim",false,TT("Off","Tắt"))+'</div>'+
     '<div class="pbtns"><span class="mono">'+TT("Speed","Tốc độ")+'</span>'+b("speed",1.6,TT("Slow","Chậm"))+b("speed",1,TT("Normal","Vừa"))+b("speed",0.55,TT("Fast","Nhanh"))+'</div>'+
     '<div class="pbtns"><span class="mono">'+TT("Sound","Âm thanh")+'</span>'+b("sound",true,TT("On","Bật"))+b("sound",false,TT("Off","Tắt"))+'</div></div>';
 }
@@ -4811,7 +4866,7 @@ var DQWHY={
 };
 function dqResult(){var best=null,bs=-1;["conan","kid","heiji","akai","amuro","org"].forEach(function(k){if(DECKS[k]&&(DQ.sc[k]||0)>bs){bs=DQ.sc[k]||0;best=k}});return best}
 function dqHTML(){
-  if(!DQ)return '<button type="button" class="btn ghost dqopen" data-a="dqopen">🤔 '+TT("Not sure? Take a 4-question quiz","Chưa biết chọn? Làm bài đố 4 câu")+'</button>';
+  if(!DQ)return '<button type="button" class="btn ghost dqopen" data-a="dqopen">'+TT("Not sure? Take a 4-question quiz","Chưa biết chọn? Làm bài đố 4 câu")+'</button>';
   var h='<div class="panel dkq">';
   if(DQ.i<DQS.length){
     var Q=DQS[DQ.i];
@@ -4823,7 +4878,7 @@ function dqHTML(){
     h+='<div class="dqtop"><span class="mono">'+TT("Your deck","Bộ bài của bạn")+'</span><button type="button" class="chip" data-a="dqclose">✕ '+TT("Close","Đóng")+'</button></div>'+
       '<div class="dqres dk-'+d.color+'">'+(pic?'<button type="button" class="dkpic" data-a="start" data-v="'+k+'" aria-label="'+TT("Play "+d.name,"Chơi bộ "+nmz(d.name))+'">'+pic+'</button>':'')+
       '<div><h3>'+TT("You're a "+d.name+" player!","Bạn hợp với bộ "+d.name+"!")+'</h3><p>'+TT(DQWHY[k][0],DQWHY[k][1])+'</p><p class="why">'+TT("Partner","Cộng sự")+': '+d.partner.n+'</p>'+
-      '<div class="pbtns"><button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button><button type="button" class="btn ghost" data-a="tutor" data-v="'+k+'">'+TT("🎒 Try it with a coach","🎒 Thử với huấn luyện viên")+'</button><button type="button" class="btn ghost" data-a="dqopen">'+TT("🔄 Try again","🔄 Làm lại")+'</button></div></div></div>';
+      '<div class="pbtns"><button class="btn" data-a="start" data-v="'+k+'">Play '+d.name+'</button><button type="button" class="btn ghost" data-a="tutor" data-v="'+k+'">'+TT("Try it with a coach","Thử với huấn luyện viên")+'</button><button type="button" class="btn ghost" data-a="dqopen">'+TT("Try again","Làm lại")+'</button></div></div></div>';
   }
   return h+'</div>';
 }
@@ -4839,24 +4894,24 @@ function menuHTML(){
   var h='<div class="pmenu">';
   if(baseOK===-2)h+='<div class="note">Card images were not found. To see them, keep this HTML file next to your <b>Card_List</b> folder (with the CT-D01 to CT-D07 subfolders) and open it from there. The game works without them.</div>';
   /* left: the characters */
-  h+='<div class="panel pm-pick"><div class="pm-head"><h2>'+TT("Choose your deck","Chọn bộ bài")+'</h2>'+(DQ?'':dqHTML())+(FX?'<button type="button" class="chip" data-a="settings" aria-expanded="'+SET_OPEN+'">⚙️ '+TT("Sound & animations","Âm thanh & hoạt ảnh")+'</button>':'')+'</div>'+(FX&&SET_OPEN?settingsHTML():'');
+  h+='<div class="panel pm-pick"><div class="pm-head"><h2>'+TT("Choose your deck","Chọn bộ bài")+'</h2>'+(DQ?'':dqHTML())+(FX?'<button type="button" class="chip" data-a="settings" aria-expanded="'+SET_OPEN+'">'+TT("Sound & animations","Âm thanh & hoạt ảnh")+'</button>':'')+'</div>'+(FX&&SET_OPEN?settingsHTML():'');
   if(DQ)h+=dqHTML();
   else{
     h+='<div class="pm-tiles" role="group" aria-label="'+TT("Decks","Bộ bài")+'">'+keys.map(function(q){var e=DECKS[q];
       return '<button type="button" class="pm-tile dk-'+e.color+'" data-a="pickdeck" data-v="'+q+'" aria-pressed="'+(q===k)+'"><span class="pm-art">'+cimg(e.set,e.partnerNo,"dkp",e.partner.n)+'</span><b>'+e.name+'</b></button>'}).join("")+
       (mine.deck?'':'<a class="pm-tile pm-build" href="deck.html"><span class="pm-art" aria-hidden="true">+</span><b>'+TT("Build your own","Tự xếp bộ bài")+'</b></a>')+'</div>';
     h+='<div class="pm-about dk-'+d.color+'"><p><b>'+d.name+'</b> · '+TT("Partner","Cộng sự")+': '+d.partner.n+'</p><p>'+d.blurb+'</p><p class="why">Case: '+d.caze.n+'.</p>'+
-      (own?'<p class="why">'+(mine.full>=40?TT("All 40 cards are fully automated.","Cả 40 lá đều được tự động hóa đầy đủ."):TT(mine.full+" of 40 cards are fully automated; on the others, some text does nothing.",mine.full+"/40 lá được tự động hóa đầy đủ; ở các lá còn lại, một phần chữ không có tác dụng."))+' <a href="deck.html">'+TT("Edit deck","Sửa bộ bài")+'</a> <button type="button" class="chip" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("🧪 Test my deck","🧪 Thử bộ bài")+'</button></p>':mine.error?'<p class="why">'+TT("Your own deck is not ready: ","Bộ bài của bạn chưa sẵn sàng: ")+mine.error+' <a href="deck.html">'+TT("Finish it","Xếp tiếp")+'</a></p>':'')+'</div>';
+      (own?'<p class="why">'+(mine.full>=40?TT("All 40 cards are fully automated.","Cả 40 lá đều được tự động hóa đầy đủ."):TT(mine.full+" of 40 cards are fully automated; on the others, some text does nothing.",mine.full+"/40 lá được tự động hóa đầy đủ; ở các lá còn lại, một phần chữ không có tác dụng."))+' <a href="deck.html">'+TT("Edit deck","Sửa bộ bài")+'</a> <button type="button" class="chip" data-a="decktest"'+(TEST&&TEST.running?' disabled':'')+'>'+TT("Test my deck","Thử bộ bài")+'</button></p>':mine.error?'<p class="why">'+TT("Your own deck is not ready: ","Bộ bài của bạn chưa sẵn sàng: ")+mine.error+' <a href="deck.html">'+TT("Finish it","Xếp tiếp")+'</a></p>':'')+'</div>';
   }
   h+=testPanel()+'</div>';
   /* right: the opponent, and Play */
-  h+='<div class="panel pm-opp"><h2>'+TT("Opponent","Đối thủ")+'</h2><div class="pm-seg" role="group"><button type="button" data-a="oppkind" data-v="bot" aria-pressed="'+!hot+'">🤖 '+TT("A bot","Bot")+'</button><button type="button" data-a="oppkind" data-v="hot" aria-pressed="'+hot+'">👥 '+TT("A friend","Bạn bè")+'</button></div>';
+  h+='<div class="panel pm-opp"><h2>'+TT("Opponent","Đối thủ")+'</h2><div class="pm-seg" role="group"><button type="button" data-a="oppkind" data-v="bot" aria-pressed="'+!hot+'">'+TT("A bot","Bot")+'</button><button type="button" data-a="oppkind" data-v="hot" aria-pressed="'+hot+'">'+TT("A friend","Bạn bè")+'</button></div>';
   if(!hot)h+='<label class="pm-field"><span>'+TT("Bot level","Độ khó")+'</span><select data-a="lvsel">'+Object.keys(BOTS).map(function(q){return opt(q,V(BOTS[q].name)+" · "+V(BOTS[q].tag),BOT===q)}).join("")+'</select></label><p class="why">'+BOTS[BOT].desc+'</p>';
   h+='<label class="pm-field"><span>'+(hot?TT("Player 2's deck","Bộ bài của Người chơi 2"):TT("Bot's deck","Bộ bài của bot"))+'</span><select data-a="oppsel">'+opt("random",TT("Random starter deck","Bộ khởi đầu ngẫu nhiên"),!DECKS[OPP])+Object.keys(DECKS).map(function(q){return opt(q,V(DECKS[q].name),OPP===q)}).join("")+'</select></label>';
   h+=hot?'<p class="why">'+TT("Take turns on this device. The screen hides each hand when you pass it over.","Thay phiên trên cùng thiết bị. Màn hình che bài khi đổi người.")+'</p>':
     '<p class="why">'+(BOTDECK.error?TT("The bot's deck is not finished. ","Bộ bài của bot chưa xong. ")+BOTDECK.error+' ':'')+'<a href="deck.html#slot=bot">'+TT("Build a deck for the bot","Xếp bộ bài cho bot")+'</a></p>';
   h+='<div class="pm-go"><button class="btn pm-play" data-a="start" data-v="'+k+'">Play '+d.name+'</button>'+
-    '<button type="button" class="btn ghost" data-a="tutor" data-v="'+k+'">'+(newbie?TT("🎒 New here? Play with a coach","🎒 Mới chơi? Chơi cùng huấn luyện viên"):TT("🎒 Guided game with a coach","🎒 Ván có huấn luyện viên"))+'</button></div></div>';
+    '<button type="button" class="btn ghost" data-a="tutor" data-v="'+k+'">'+(newbie?TT("New here? Play with a coach","Mới chơi? Chơi cùng huấn luyện viên"):TT("Guided game with a coach","Ván có huấn luyện viên"))+'</button></div></div>';
   /* below: other ways to play */
   h+=dailyHTML()+puzzleMenu()+recordHTML();
   return h+'</div>';
@@ -4871,7 +4926,7 @@ function askIdx(v,name){
 function slot(c,o){
   var st=c.state==="sleep"?"Sleeping":c.state==="stun"?"Stunned":(c.fresh?"Just arrived":"Active"),k=askIdx(c.uid,c.n);
   var ready=o.i===0&&G.act&&!G.hintMode&&(canDeduce(c)||canAct(c));
-  return '<button class="slot ch '+c.state+(c.fresh&&c.state==="active"?" fresh":"")+(k>-1?" pickable":"")+(ready?" ready":"")+'" data-a="'+(k>-1?"ask":"info")+'" data-v="'+(k>-1?k:c.uid)+'" data-u="'+c.uid+'"><span class="art"><i class="noart">'+c.n+'</i>'+cimg(c.set,c.img,"sl",c.n)+'</span><span class="plate"><b>'+c.n+'</b><span class="stat"><span>AP '+apOf(c,o)+'</span><span>LP '+lpOf(c)+'</span></span><span class="s2">'+st+((c.under||[]).length?' · 📎'+c.under.length:'')+'</span></span></button>';
+  return '<button class="slot ch '+c.state+(c.fresh&&c.state==="active"?" fresh":"")+(k>-1?" pickable":"")+(ready?" ready":"")+'" data-a="'+(k>-1?"ask":"info")+'" data-v="'+(k>-1?k:c.uid)+'" data-u="'+c.uid+'"><span class="art"><i class="noart">'+c.n+'</i>'+cimg(c.set,c.img,"sl",c.n)+'</span><span class="plate"><b>'+c.n+'</b><span class="stat"><span>AP '+apOf(c,o)+'</span><span>LP '+lpOf(c)+'</span></span><span class="s2">'+st+((c.under||[]).length?' · <span title="'+TT("Set cards","Lá được gắn")+'">📎'+c.under.length+'</span>':'')+((c.stack||[]).length?' · <span title="'+TT("Cards stacked under it","Lá xếp bên dưới")+'">📚'+c.stack.length+'</span>':'')+'</span></span></button>';
 }
 /* the strip between the two sides: whose turn it is and how close each player is to solving the case */
 function raceHTML(){
@@ -4934,7 +4989,7 @@ function controls(p){
   var defs=[["hint","Next Hint"],["assist","Assist"],["solve",p.def.caze.alt?"Evidence Destruction":"Case Solved"],["deduce","Deduce"],["action","Action"],["abil","Ability"]];
   var h='<div class="pbtns">';
   defs.forEach(function(d){h+='<button class="btn ghost" data-a="'+d[0]+'"'+((!live||hm||R[d[0]])?" disabled":"")+'>'+d[1]+'</button>'});
-  h+='<button class="btn ghost hintbtn" data-a="hintme"'+(live?"":" disabled")+'>'+TT("💡 Hint","💡 Gợi ý")+'</button>';
+  h+='<button class="btn ghost hintbtn" data-a="hintme"'+(live?"":" disabled")+'>'+TT("Hint","Gợi ý")+'</button>';
   h+=hm?'<button class="btn" data-a="skip"'+(live?"":" disabled")+'>Skip playing</button>':'<button class="btn" data-a="end"'+(live?"":" disabled")+'>End turn</button>';
   h+='</div>';
   if(live&&!hm){
@@ -4945,7 +5000,7 @@ function controls(p){
 }
 function puzzleMenu(){
   var done=puzzlesDone();
-  return '<div class="panel pm-puz"><h3>'+TT("🧩 Puzzles: win this turn","🧩 Câu đố: thắng trong lượt này")+'</h3><div class="pbtns">'+
+  return '<div class="panel pm-puz"><h3>'+TT("Puzzles: win this turn","Câu đố: thắng trong lượt này")+'</h3><div class="pbtns">'+
     PUZZLES.map(function(z,i){return '<button class="btn '+(done[i]?'':'ghost')+'" data-a="puzzle" data-v="'+i+'">'+(done[i]?'✅ ':'')+(i+1)+'. '+(LANG==="vi"?z.name[1]:z.name[0])+'</button>'}).join("")+'</div></div>';
 }
 function findChar(uid){var r=null;G.p.forEach(function(o){o.scene.forEach(function(c){if(c.uid===uid)r=c})});return r}
@@ -4983,10 +5038,10 @@ function actPanel(me,op){
   var foot="",listing=G.cur===1&&!G.over&&!G.ask&&G.recap&&G.recap.length;
   var h=G.ask||listing?"":coachHTML(),busy=G.mull||G.ask||G.over||(G.cur===1&&!G.act);
   if(G.over){
-    h+='<div class="out '+(G.over.w===0?"good":"bad")+'"><b>'+(G.puzzle!==undefined||G.daily?(G.over.w===0?TT("🧩 Puzzle solved!","🧩 Giải được câu đố!"):TT("🧩 Not yet.","🧩 Chưa được.")):G.hot?TT("Player "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" wins.","Người chơi "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" thắng."):(G.over.w===0?"You win.":"You lose."))+'</b> '+G.over.why+'<div class="pbtns">'+
+    h+='<div class="out '+(G.over.w===0?"good":"bad")+'"><b>'+(G.puzzle!==undefined||G.daily?(G.over.w===0?TT("Puzzle solved!","Giải được câu đố!"):TT("Not yet.","Chưa được.")):G.hot?TT("Player "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" wins.","Người chơi "+(seatOf(G.p[G.over.w]||G.p[0])+1)+" thắng."):(G.over.w===0?"You win.":"You lose."))+'</b> '+G.over.why+'<div class="pbtns">'+
       (G.daily?'<button class="btn ghost" data-a="daily">'+TT("Try again","Thử lại")+'</button>':'')+
       (G.puzzle!==undefined?'<button class="btn ghost" data-a="puzzle" data-v="'+G.puzzle+'">'+TT("Try again","Thử lại")+'</button>'+(G.puzzle+1<PUZZLES.length?'<button class="btn" data-a="puzzle" data-v="'+(G.puzzle+1)+'">'+TT("Next puzzle ▶","Câu đố tiếp ▶")+'</button>':''):'')+
-      (G.frames&&G.frames.length>2&&G.puzzle===undefined&&!G.daily?'<button class="btn ghost" data-a="replay">🎞️ '+TT("Replay this game","Xem lại ván này")+'</button>':'')+
+      (G.frames&&G.frames.length>2&&G.puzzle===undefined&&!G.daily?'<button class="btn ghost" data-a="replay">'+TT("Replay this game","Xem lại ván này")+'</button>':'')+
       '<button class="btn" data-a="menu">Play again</button></div></div>';
   }
   if(G.mull){

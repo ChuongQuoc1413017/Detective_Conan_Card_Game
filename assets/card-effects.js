@@ -72,6 +72,9 @@ function filter(src){
       if(lvA){if(lvA[2]==="以下")a.lvMax=+lvA[1];else if(lvA[2]==="以上")a.lvMin=+lvA[1];else{a.lvMin=+lvA[1];a.lvMax=+lvA[1]}}
       alts.push(a);
     }
+    /* "【青】か【白】の〚特徴[高校生]〛": the trait goes with every colour of the list */
+    var tail=alts[alts.length-1];
+    if(tail.color&&tail.trait&&alts.slice(0,-1).every(function(x){return x.color&&!x.trait&&!x.name}))alts.forEach(function(x){x.trait=tail.trait});
     f.alts=alts;
   }
   /* a bare name on the Scene means a character of that name */
@@ -124,11 +127,13 @@ function verbs(text){
   }
   var one={"リムーブする":"remove","リムーブし":"remove","スリープさせる":"sleep","スリープさせ":"sleep","スタンさせる":"stun","スタンさせ":"stun",
     "アクティブにする":"activate","アクティブにし":"activate","デッキの下に移す":"bottom","手札に移す":"bounce","手札に移し":"bounce","手札に加える":"toHand",
-    "登場させる":"enter","デッキの上に移す":"top","パートナーエリアに移す":"toPA","裏向きでこのキャラにセットする":"toSet","このキャラの下に重ねる":"toSet",
+    "登場させる":"enter","デッキの上に移す":"top","パートナーエリアに移す":"toPA",
     "相手はそのカードを表向きのまま証拠として得る":"toEvUp","元の能力を無効にする":"blank","手札に加えてもよい":"toHand","リムーブしてもよい":"remove",
     "さらにアクティブにする":"activate","好きな順番でデッキの下に移す":"bottom","このキャラにセットされている裏向きのカードを1枚移す":"takeMyDown",
     "このキャラにセットする":"toSet","現場に登場させる":"enter","表向きのまま証拠として得る":"toEvUp"};
   if(one[text])return [{v:one[text]}];
+  if(text==="裏向きでこのキャラにセットする")return [{v:"toSet",down:true}];
+  if(text==="このキャラの下に重ねる")return [{v:"toSet",stack:true}]; /* stacked is not "set" (Rule Manual p.23) */
   if(text==="スリープ状態で登場させる")return [{v:"enter",sleep:true}];
   if(/^(自分の|相手の|持ち主の)?デッキのカードを上から1枚裏向きで(選んだキャラに)?セットする$/.test(text))return [{v:"setTop"}];
   if((m=/^〚特徴\[([^\]]+)\]〛を持つ$/.exec(text)))return [{v:"trait",n:m[1]}];
@@ -195,7 +200,7 @@ function condition(c){
   if((m=/^お互いの証拠が合わせて(\d+)つ(以上|以下)(ある)?$/.exec(c)))return m[2]==="以上"?{c:"evBoth",n:+m[1]}:{c:"evBothMax",n:+m[1]};
   if(c==="このターン中に相手の現場にいるキャラがこのキャラとのコンタクトによってリムーブされていた")return {c:"koThisTurn"};
   if(c==="このターン中にこのキャラがアクションしていた")return {c:"actedTurn"};
-  if(c==="このキャラの下にカードが重なっている")return {c:"selfSet"};
+  if(c==="このキャラの下にカードが重なっている")return {c:"selfStack"};
   if((m=/^自分の現場にいるキャラに裏向きでセットされているカードが合わせて(\d+)枚以上ある$/.exec(c)))return {c:"ownDownSet",n:+m[1]};
   if((m=/^自分か相手の現場に(.+?)がいる$/.exec(c))&&(f=filter(m[1].replace(/^/,"")+(/キャラ$/.test(m[1])?"":"のキャラ"))))return {c:"count",f:f,min:1};
   if((m=/^自分の現場かパートナーエリアに(.+?)がいる$/.exec(c))&&(f=filter("自分の現場にいる"+m[1]))&&(g=handFilter(m[1])))return {c:"any",list:[{c:"count",f:f,min:1},{c:"paCount",f:g,min:1}]};
@@ -447,6 +452,7 @@ function revealTop(text){
   var f=handFilter(m[2]),before=m[1].trim()?steps(m[1].trim()):[];
   return f&&before?before.concat([{op:"revealTop",f:f,enter:m[3]==="登場させる",elseHand:m[4]==="手札に加える"}]):null;
 }
+var GROUP=/^(self|discard|discardF|showF|fileRemove|target)$/;
 var JOIN={"し":"する","き":"く","え":"える","せ":"せる"};
 function steps(text){
   var rv=revealTop(text);if(rv)return rv;
@@ -480,7 +486,9 @@ function steps(text){
       var re=/(し|き|え|せ)、/g,hit,done=false;
       while(!done&&(hit=re.exec(s))){
         var left=effect(s.slice(0,hit.index)+JOIN[hit[1]]),right=effect(s.slice(hit.index+2));
-        if(left&&right&&left.op!=="target"&&left.op!=="look"&&!left.ifDid&&!left.cond){out.push(left,right);done=true}
+        /* "Aし、Bしてもよい": one choice, all or nothing */
+        if(left&&right&&/てもよい$/.test(s)&&GROUP.test(left.op)&&GROUP.test(right.op)&&!left.ifDid&&!left.cond&&!right.ifDid&&!right.cond){out.push({op:"seq",opt:true,all:true,list:[Object.assign({},left,{opt:false,must:true}),Object.assign({},right,{opt:false,must:true})]});done=true}
+        else if(left&&right&&left.op!=="target"&&left.op!=="look"&&!left.ifDid&&!left.cond){out.push(left,right);done=true}
         else if(left&&right&&left.ifDid&&left.op!=="target"){right.ifDid=true;out.push(left,right);done=true}
       }
       if(!done)return null;
@@ -536,9 +544,9 @@ function costs(head){
     else if((m=/^デッキのカードを上から(\d+)枚リムーブする$/.exec(x)))out.push({c:"mill",n:+m[1]});
     else if((m=/^FILEエリアにあるカードを上から(\d+)枚リムーブする$/.exec(x)))out.push({c:"fileRemove",n:+m[1]});
     else if((m=/^裏向きの証拠を(\d+)つ(以上)?表向きにする$/.exec(x)))out.push({c:"flip",n:+m[1],more:!!m[2]});
-    else if(/^このキャラに(裏向きで)?セットされているカードを1枚リムーブする$/.test(x))out.push({c:"unsetSelf"});
-    else if(/^現場にいるキャラに(裏向きで)?セットされているカードを1枚リムーブする$/.test(x))out.push({c:"unsetAny",n:1});
-    else if((m=/^現場にいるキャラに(裏向きで)?セットされているカードを合わせて(\d+)枚リムーブする$/.exec(x)))out.push({c:"unsetAny",n:+m[2]});
+    else if((m=/^このキャラに(裏向きで)?セットされているカードを1枚リムーブする$/.exec(x)))out.push({c:"unsetSelf",down:!!m[1]});
+    else if((m=/^現場にいるキャラに(裏向きで)?セットされているカードを1枚リムーブする$/.exec(x)))out.push({c:"unsetAny",n:1,down:!!m[1]});
+    else if((m=/^現場にいるキャラに(裏向きで)?セットされているカードを合わせて(\d+)枚リムーブする$/.exec(x)))out.push({c:"unsetAny",n:+m[2],down:!!m[1]});
     else if((m=/^リムーブエリアにある(.+?)を(\d+)枚(?:好きな順番で)?デッキの下に移す$/.exec(x))&&(f=filter("自分のリムーブエリアにある"+m[1])))out.push({c:"remBottom",f:f,n:+m[2]});
     else if((m=/^(?:現場にいる)?(.+?)を(?:(\d+)枚)?(リムーブする|リムーブエリアに移す)$/.exec(x))&&!/^(手札|デッキ|FILE|このキャラに|現場にいるキャラに|パートナー)/.test(m[1])&&(f=filter("自分の現場にいる"+m[1])))out.push({c:"removeOther",f:f,n:+(m[2]||1)});
     else if((m=/^現場にいる(.+?)を(\d+)枚デッキの下に移す$/.exec(x))&&(f=filter("自分の現場にいる"+m[1])))out.push({c:"bottomOther",f:f,n:+m[2]});
@@ -748,7 +756,7 @@ function staticAbility(t,ab){
   if((m=/^このキャラは「Q(\d+)」を持つ$/.exec(s))){v=grant(m[1]);return v?self([v]):null}
   if(fixed[s])return self([{v:"kw",kw:fixed[s]}]);
   if((m=/^このキャラにセットされているカード1枚につき、このキャラをAP\+(\d+)する$/.exec(s))){ab.per="set";return self([{v:"ap",n:+m[1]}])}
-  if((m=/^このキャラの下に重なっているカード1枚につき、このキャラをAP\+(\d+)する$/.exec(s))){ab.per="set";return self([{v:"ap",n:+m[1]}])}
+  if((m=/^このキャラの下に重なっているカード1枚につき、このキャラをAP\+(\d+)する$/.exec(s))){ab.per="stack";return self([{v:"ap",n:+m[1]}])}
   if((m=/^自分のパートナーエリアにある(.+?)1枚につき、このキャラをAP\+(\d+)する$/.exec(s))&&(f=handFilter(m[1]))){ab.per={pa:f};return self([{v:"ap",n:+m[2]}])}
   if((m=/^自分の現場にいる(このキャラ以外の.+?)1枚につき、このキャラをAP\+(\d+)する$/.exec(s))&&(f=filter("自分の現場にいる"+m[1]))){ab.per=f;return self([{v:"ap",n:+m[2]}])}
   if((m=/^相手の現場にいる(.+?)1枚につき、このキャラをAP\+(\d+)する$/.exec(s))&&(f=filter("相手の現場にいる"+m[1]))){ab.per=f;return self([{v:"ap",n:+m[2]}])}

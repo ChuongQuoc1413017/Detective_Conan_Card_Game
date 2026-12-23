@@ -19,11 +19,9 @@
 .cl-pawn.big{--s:48px}
 .cl-pawn.clue{--s:40px;border-width:2px;box-shadow:none}
 .cl-clue.big .cl-pawn.clue{--s:68px;border-width:3px}
-.cl-pawn.pick{--s:76px;border-width:4px}
-/* faces: the partner card picture, scaled and moved so the face fills the circle */
-.cl-pawn.face{background-color:#fbf6ea;background-repeat:no-repeat;background-origin:border-box;
-  background-size:calc(var(--s) * var(--z)) auto;
-  background-position:calc(var(--s) * (0.5 - var(--fx) * var(--z))) calc(var(--s) * (0.5 - var(--fy) * var(--z) * 1.3966))}
+.cl-pawn.pick{--s:96px;border-width:4px}
+/* faces: portraits that already fill the circle */
+.cl-pawn.face{background-color:#fbf6ea;background-position:center;background-size:cover;background-origin:border-box}
 .cl-sym{display:none;font-style:normal}
 .cl-pawn.big .cl-sym,.cl-pawn.pick .cl-sym{display:grid;place-items:center;position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;border-radius:50%;background:#fbf6ea;border:2px solid var(--sc);font-size:.72rem;line-height:1}
 .cl-pawn.xs{--s:22px;border-width:2px;font-size:.7rem;box-shadow:none}
@@ -250,5 +248,5 @@
   .arena .cl-flash{left:50%;width:92vw}
   .cl-mbox{padding:16px 14px}.cl-pick{grid-template-columns:1fr 1fr;gap:5px}.cl-opt{padding:7px;font-size:.8rem}
   .cl-setup .field{flex:1 1 calc(50% - 8px);max-width:none}.cl-setup .field:first-child{display:none}
-  .cl-picks{grid-template-columns:repeat(3,1fr);gap:6px}.cl-pick1{padding:10px 4px 8px}.cl-pick1 b{font-size:.78rem}.cl-pick1 small{display:none}.cl-pawn.pick{--s:64px}
+  .cl-picks{grid-template-columns:repeat(3,1fr);gap:6px}.cl-pick1{padding:10px 4px 8px}.cl-pick1 b{font-size:.78rem}.cl-pick1 small{display:none}.cl-pawn.pick{--s:76px}
 }

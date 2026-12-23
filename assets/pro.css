@@ -1,13 +1,13 @@
-/* The site's current look: calmer colors, flat surfaces, grouped menu. Loaded last, on top of style.css.
-   The brick wall stays as the backdrop; everything in front of it is plain paper so cards stand out. */
+/* The site's current look, loaded last on top of style.css: brown and paper in front of the brick wall, like the back of the cards.
+   Everything on the paper is plain, so the cards stand out. */
 :root{
   --bg:#f8f2e8;--surface:#fffdf9;--surface2:#efe5d4;--fg:#2a1c12;--muted:#6a5444;--line:#dccdb6;
   --accent:#8f3b1e;--accent-fg:#fff;--brown:#8f3b1e;--brown-fg:#fff;--brown-line:#b59472;
   --gold:#8a5c00;--gold-bg:#fdf1cf;--ink:#21140c;
   --font-display:'Bricolage Grotesque','Nunito',system-ui,sans-serif;
 }
-html{background:var(--ink)}
-body{background:linear-gradient(rgba(28,16,9,.62),rgba(28,16,9,.86)) fixed,#442614 var(--bigwall)}
+html{background:var(--ink);scroll-padding-top:76px}
+body{background:linear-gradient(rgba(28,16,9,.62),rgba(28,16,9,.86)) fixed,#442614 var(--bigwall);overflow-x:clip}
 h1,h2,h3{letter-spacing:-.015em}
 main.wrap{border:0;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:12px clamp(14px,4vw,48px) 40px;outline:0}
 section>h2::after{display:none}
@@ -34,7 +34,7 @@ details.more{border:1px solid var(--line);border-radius:14px}
 /* ---------- top bar ---------- */
 .skip{position:absolute;left:12px;top:-60px;z-index:20;padding:10px 16px;background:#fff;color:#21140c;border-radius:0 0 10px 10px}
 .skip:focus{top:0}
-nav.top{background:var(--ink);--surface2:#4a2c19;--line:#6b4327;padding:10px 16px 18px}
+nav.top{background:var(--ink);--surface2:#4a2c19;--line:#6b4327;--accent-fg:#21140c;padding:10px 16px 18px}
 nav.top::after{height:8px;background-size:22px 8px}
 nav.top .wrap{flex-wrap:nowrap;gap:12px;max-width:1080px}
 nav.top a.brand{margin:0 8px 0 0;flex:none}
@@ -56,7 +56,7 @@ nav.top .menubtn{display:none}
   nav.top .navmenu a[aria-current="page"]{box-shadow:none;border-radius:8px;background:var(--surface2)}
 }
 @media (max-width:860px){
-  nav.top{position:relative;top:0;padding:8px 12px 16px}
+  nav.top{position:sticky;top:0;padding:8px 12px 16px}
   nav.top .wrap{flex-wrap:wrap;gap:8px}
   nav.top .langsw{order:2;margin-left:auto}
   nav.top .menubtn{order:3;display:inline-flex;border-width:1px;border-radius:8px;min-height:40px}
@@ -77,17 +77,6 @@ nav.top .menubtn{display:none}
 .cta{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 0}
 .cta .btn{padding:13px 24px;font-size:1.08rem}
 .lead .fine{font-size:.95rem;margin-top:18px}
-.casefile{background:radial-gradient(circle at 70% 15%,#24386e,#0d1734 65%);color:#eef2ff;border-radius:18px;padding:24px;overflow:hidden}
-.casefile .cf-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:700 1.05rem var(--font-display)}
-.casefile .cf-top b{font-size:1.5rem;font-variant-numeric:tabular-nums}
-.evrow{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin:12px 0 22px}
-.evrow i{aspect-ratio:5/7;border-radius:5px;background:#f8f2e8;border:3px solid #f8f2e8;background-image:repeating-linear-gradient(45deg,#8f3b1e 0 4px,#b2603d 4px 8px)}
-.evrow.file i{background-image:repeating-linear-gradient(-45deg,#2f5fa8 0 4px,#5a88cc 4px 8px)}
-.cf-end{margin:0;padding:12px 14px;border-radius:10px;background:rgba(255,255,255,.1);font:700 1.05rem var(--font-display);color:#ffd98a}
-main .lead .cf-end{color:#ffd98a;max-width:none}
-.mo .evrow i{animation:evIn .5s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(.25s + var(--n)*.09s)}
-.mo .cf-end{animation:evIn .5s ease-out 1.7s both}
-@keyframes evIn{from{opacity:0;translate:0 -26px;rotate:-8deg}}
 .tiles{gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0 8px}
 .tile,.tile-bonus{padding:20px;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(60,35,15,.06);background:var(--surface)}
 .tile::before{display:none}
@@ -125,7 +114,7 @@ table.data{width:100%;border-collapse:collapse;background:var(--surface);font-va
 .oddsbars small{color:var(--muted);font-weight:600;padding-top:6px}
 
 /* ---------- footer ---------- */
-footer.site{background:var(--ink);color:#e9d8c0;border:0;border-top:1px solid #6b4327;border-radius:18px;box-shadow:none;margin-top:28px;padding:32px clamp(16px,4vw,48px) 24px}
+footer.site{background:var(--ink);color:#e9d8c0;border:0;border-radius:0;box-shadow:none;max-width:none}
 footer.site::before{display:none}
 footer.site p{color:#cdb99f;max-width:60ch;margin:0 0 10px}
 footer.site a{color:#f3e4cf;font-weight:600;text-decoration:none}
@@ -138,9 +127,6 @@ footer.site .footname{font:800 1.2rem var(--font-display);color:#fff}
 .footcols li a{display:inline-block;padding:3px 0}
 footer.site .legal{max-width:none;margin:24px 0 0;padding-top:16px;border-top:1px solid #4a2c19;font-size:.86rem}
 @media (max-width:760px){.footcols{grid-template-columns:1fr 1fr}.footabout{grid-column:1/-1}}
-
-/* the drifting clues stay in the background */
-.mo-gutter{opacity:.4;filter:sepia(1) saturate(.6)}
 
 /* ---------- Detective School lessons ---------- */
 .sc-lesson{gap:22px;padding:clamp(16px,3vw,32px)}
@@ -198,7 +184,10 @@ nav.top{padding:6px 16px 13px}
 .sp-lbl{font-size:.78rem}
 @media (max-width:560px){.steppath ol{gap:2px}.sp-dot,.sp-now .sp-dot{width:21px;height:21px}.steppath li:not(.sp-now) .sp-lbl{display:none}.steppath ol{display:flex;justify-content:space-between}}
 /* footer: links in rows instead of long columns */
-footer.site{margin-top:12px;padding:16px clamp(14px,3vw,30px) 14px}
+/* the footer stays at the bottom of short pages */
+body{padding-bottom:0;display:flex;flex-direction:column}
+main.wrap{width:100%;flex:1 0 auto;box-sizing:border-box}
+footer.site{flex:none;margin:20px calc(50% - 50vw) 0;padding:30px max(16px,calc((100vw - 1060px)/2)) 22px}
 .footcols{gap:10px 26px;grid-template-columns:1.3fr 1fr 1fr 1fr}
 footer.site p{margin:0 0 4px;font-size:.84rem;line-height:1.4}
 footer.site .footname{font-size:1.02rem}
@@ -214,9 +203,6 @@ footer.site .legal{margin-top:8px;padding-top:8px;font-size:.74rem;line-height:1
 .lead p{font-size:1.02rem;margin-top:10px}
 .lead .fine{font-size:.86rem;margin-top:10px}
 .cta{margin-top:14px}.cta .btn{padding:10px 20px;font-size:1rem}
-.casefile{padding:14px 18px;border-radius:14px}
-.casefile .cf-top b{font-size:1.15rem}.evrow{gap:6px;margin:6px 0 10px;max-width:310px}.evrow i{border-width:2px}
-.cf-end{padding:7px 12px;font-size:.95rem}
 .goal{margin-top:8px;gap:10px}.goal>div{display:flex;gap:12px;padding:12px 14px}
 .goal span{font-size:.88rem;line-height:1.4}.goal .gw{margin-top:6px}
 .tile .ico,.goal div>.ico{margin:1px 0 0;flex:none}.ico svg{width:26px;height:26px}
@@ -342,10 +328,70 @@ main .mv-rules h3,main .cl-rules h3{margin-bottom:3px;font-size:1rem}main>.mv-hi
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .tile,.tile-bonus{grid-template-columns:minmax(0,1fr);padding:10px 11px}.tile .ico,.tile>:not(.ico){grid-column:1;grid-row:auto}.tile .ico{margin:0 0 4px}.ico svg{width:22px;height:22px}
   .tile b{font-size:.92rem}.tile .d{font-size:.78rem}
-  .cta .btn{flex:1 1 40%;padding:10px 8px}.casefile{display:none}
+  .cta .btn{flex:1 1 40%;padding:10px 8px}
   .goal{gap:7px}.gl{gap:5px}.gl div{padding:6px 10px}
   .topictabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.topictabs .tab{flex:none}
   .pagehead p{font-size:.88rem}section>.mono{display:none}
   .sc-lesson{padding:11px 12px}
   footer.site .footabout p:nth-child(2){display:none}
 }
+
+/* ========== Finish: type, home banner, quiet labels, focus ========== */
+main.wrap{max-width:1120px;margin-top:14px;padding-top:12px;padding-bottom:24px}
+main.deckpage.wrap{max-width:1240px}
+h1,h2,h3{text-wrap:balance}
+:focus-visible{outline:3px solid #d98a2b;outline-offset:2px}
+/* small labels read as plain captions */
+.mono{font:700 .76rem/1.4 var(--font-body);letter-spacing:0;text-transform:none}
+section>.mono{font-weight:600;font-size:.78rem}
+.panel,.tile,.tile-bonus,.goal>div{border-color:var(--line)}
+.btn{min-height:40px}
+.pm-head .btn,.pm-head .chip,.dailyside .btn,.pm-puz .btn,.cc .btn,.deckpanel .btn,.filters .btn{min-height:0}
+.pager{border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+.motionbtn{display:grid;place-items:center;width:36px;padding:0}
+.motionbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.slot.ch.sleep .s2::after,.slot.ch.stun .s2::after{content:none}
+nav.top .brand img{border-radius:6px}
+.steppath .sp-now a{color:var(--accent)}
+
+/* home banner: lamplight on the brick wall, across the top of the page */
+.lead{display:block;position:relative;margin:-12px calc(-1*clamp(14px,3vw,30px)) 24px;padding:0;color:#fff4e2;overflow:hidden;border-radius:18px 18px 0 0;
+  background:radial-gradient(56% 110% at 76% 42%,rgba(255,190,96,.34),transparent 72%),linear-gradient(90deg,rgba(33,18,9,.93) 0%,rgba(33,18,9,.8) 48%,rgba(33,18,9,.42) 100%),#442614 var(--bigwall)}
+.leadin{max-width:1120px;margin:0 auto;padding:clamp(26px,5vw,58px) clamp(14px,3vw,30px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center}
+.lead h1{color:#fff;font-size:clamp(2.1rem,4.6vw,3.5rem);line-height:1.05}
+.lead p{color:#f0dfc6;font-size:1.08rem;max-width:44ch}
+.lead .fine{color:#dcc6a6;font-size:.9rem}
+.lead .cta{margin-top:22px}.lead .cta .btn{display:grid;place-items:center;text-align:center;line-height:1.2}
+.lead .cta .btn{padding:12px 24px;font-size:1.02rem;background:#ffc56b;color:#21140c}
+.lead .cta .btn:hover:not(:disabled){background:#ffd793}
+.lead .cta .btn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.4)}
+.lead .cta .btn.ghost:hover:not(:disabled){background:rgba(255,255,255,.18)}
+.herofan{--px:0;--py:0;position:relative;height:clamp(230px,29vw,350px)}
+.herofan img{position:absolute;left:50%;top:50%;width:clamp(120px,15.5vw,190px);height:auto;border-radius:9px;box-shadow:0 14px 34px rgba(14,6,2,.6);transform-origin:50% 130%;
+  z-index:calc(3 - max(var(--i),-1*var(--i)));translate:-50% -52%;transform:translateX(calc(var(--i)*clamp(20px,3.2vw,40px))) rotate(calc(var(--i)*9deg + var(--px)*4deg)) translateY(calc(var(--py)*-10px));transition:transform .25s ease-out}
+.facts{list-style:none;margin:0;padding:12px clamp(14px,3vw,30px);display:flex;flex-wrap:wrap;gap:6px 34px;background:rgba(20,10,4,.62);color:#e4d0b2;font-size:.92rem}
+.facts b{font:800 1.1rem var(--font-display);color:#fff;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.leadin{grid-template-columns:minmax(0,1fr);gap:16px}.herofan{height:215px;order:-1}.herofan img{width:112px}.facts{gap:3px 20px;font-size:.84rem}.lead .cta .btn{flex:1 1 40%;padding:12px 10px}}
+
+/* home, below the banner */
+main h2{font-size:clamp(1.3rem,2.5vw,1.6rem);margin-top:30px}
+.lead+h2{margin-top:0}
+section>h2,.pmenu h2,.panel h2,.deckpanel h2,#dSay h2,.cl-start h2{margin-top:0}
+.goal>div,.tile,.tile-bonus{padding:16px}
+.goal .gn{border-radius:99px}
+.mo .tile{transition:transform .16s ease-out,border-color .16s,box-shadow .16s}
+.mo .tile:hover,.mo .tile:focus-visible{transform:translateY(-3px)}
+.bonustag{background:var(--surface2);color:var(--muted);border:0}
+.pagehead h1{font-size:clamp(1.7rem,3.6vw,2.3rem)}
+@media (max-width:520px){.goal>div,.tile,.tile-bonus{padding:13px}}
+
+/* ---------- the last of the old look ---------- */
+.sp-head,.cotd-stat span,.cotd-date{font:700 .76rem/1.4 var(--font-body);letter-spacing:0;text-transform:none}
+.cotd-stat{background:var(--surface)}
+.funfact{border:1px solid var(--line);background:var(--surface)}
+.ctype,.ctype:nth-child(n){border-top:1px solid var(--line)}
+.panel.ctype.dk{border-top:4px solid var(--dk)}
+nav.top .navlinks a[aria-current="page"],.navgrp.here>.navbtn{border-radius:0}
+.pm-about{box-shadow:inset 3px 0 0 var(--dk,var(--accent));border-radius:4px 10px 10px 4px}
+.deckpanel h2{margin-bottom:8px}.deckpanel .pbtns{margin-top:10px}
+@media (max-width:860px){nav.top.open{max-height:100dvh;overflow-y:auto}}

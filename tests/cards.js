@@ -123,7 +123,7 @@ const shape=(trig,op,more)=>find((r,c)=>r.abs.some(a=>a.trig===trig&&a.conds.len
     G=board();[p,o]=G.p;const c=card(raw.card_num);const a=c.fx[idx];if(!a||!a.steps)continue;
     for(const q of G.p){q.hand=[plain(2,2000,1),plain(4,4000,1,{cutin:1000})];q.rem=[plain(2,2000,1),Object.assign(card(raw.card_num),{})];q.ev=[plain(1,1,1),plain(1,1,1)];put(q,plain(5,5000,1),'sleep');put(q,plain(7,8000,2))}
     const me=c.t==='e'?c:put(p,c);const x=put(p,plain(3,3000,1,{under:[{card:plain(1,1,1),up:false}]}));
-    const count=()=>G.p.reduce((s,q)=>s+q.deck.length+q.hand.length+q.file.length+q.ev.length+q.rem.length+q.scene.length+q.pa.length+q.scene.reduce((n,y)=>n+(y.under||[]).length,0),0);
+    const count=()=>G.p.reduce((s,q)=>s+q.deck.length+q.hand.length+q.file.length+q.ev.length+q.rem.length+q.scene.length+q.pa.length+q.scene.reduce((n,y)=>n+(y.under||[]).length+(y.stack||[]).length,0),0);
     const before=count();G.attacker={c:o.scene[0],o};const rc={isEvent:c.t==='e',fromEvidence:a.trig==='hira',found:[plain(8,1,1)],contact:[{c:me,o:p},{c:o.scene[0],o}]};
     if(rc.fromEvidence||rc.isEvent){/* the card itself is outside every zone */}
     try{runs++;for(const cond of [a]){const keep=cond.conds,t=cond.turn;cond.conds=[];cond.turn=undefined;await T.runAbility(p,me,cond,rc);cond.conds=keep;cond.turn=t}

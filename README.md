@@ -125,7 +125,7 @@ Card_List/             Starter deck card images
   node tests/run.js
   ```
 
-  They cover ability coverage (`tests/baseline.json`), card effects, rare scripted rules, random own-deck games, bot level ordering, puzzles, MR rules, daily case and two-player mode, the learned bots (no peeking, strength, mistakes), Rule Manual Ver.2.7 changes, and both variants. GitHub Actions runs them on every push and publishes `main` to GitHub Pages when they pass.
+  They cover ability coverage (`tests/baseline.json`), card effects, effects compared with the printed text, rare scripted rules, random own-deck games, bot level ordering, puzzles, MR rules, daily case and two-player mode, the learned bots (no peeking, strength, mistakes), Rule Manual Ver.2.7 changes, and both variants. GitHub Actions runs them on every push and publishes `main` to GitHub Pages when they pass.
 - **Bot training:** `node tools/train-bots.js practice` (or `multiverse`, `cluedo`; `--minutes 20`) learns from scratch and saves to `assets/bot-weights.js`. Retrain after changing rules or what the bots look at (`rlState` / `rlMove`). The network is in `assets/bot-brain.js`; without weights, bots fall back to the older fixed rules, also available as levels `old-easy` to `old-supreme` for comparison.
 - **Card list update:** `node tools/update-cards.js --dry-run` reports new cards, missing translations and unsupported abilities; run without `--dry-run` to save (the old file goes to `old/`). `node tools/why-unsupported.js` explains what the card reader doesn't understand yet; `node tests/coverage.js --save` raises the baseline.
 

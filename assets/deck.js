@@ -144,14 +144,14 @@ function deckStats(){
   h+='<table class="odds"><tr><th>'+T("At least one…","Có ít nhất một…")+'</th><th>'+T("Opening hand (5)","Tay đầu (5)")+'</th><th>'+T("By turn 3 (8)","Đến lượt 3 (8)")+'</th></tr>'+
     groups.filter(function(g){return g[1]}).map(function(g){return '<tr><td>'+esc(g[0])+' <small>('+g[1]+')</small></td><td>'+atLeastOne(g[1],5)+'%</td><td>'+atLeastOne(g[1],8)+'%</td></tr>'}).join("")+'</table>';
   h+='<p class="why">'+T("Odds of drawing at least one such card, before any redraw. By turn 3 counts your 5 starting cards plus 3 draws.","Xác suất rút được ít nhất một lá như vậy, trước khi đổi bài. Đến lượt 3 tính 5 lá đầu và 3 lần rút.")+'</p>';
-  h+='<p><button type="button" class="btn ghost" id="samplebtn">'+T("🎴 Sample opening hand","🎴 Thử rút tay đầu")+'</button></p><div id="sample" class="samplehand"></div>';
+  h+='<p><button type="button" class="btn ghost" id="samplebtn">'+T("Sample opening hand","Thử rút tay đầu")+'</button></p><div id="sample" class="samplehand"></div>';
   return h;
 }
 function sampleHand(){
   var all=mainCards();if(!all.length)return;
   for(var i=all.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=all[i];all[i]=all[j];all[j]=x}
   $("#sample").innerHTML=all.slice(0,5).map(function(c){return '<button type="button" class="cc-img" data-view="'+esc(c.num)+'" title="'+esc(c.name)+'">'+pic(c,"cimg2")+'</button>'}).join("");
-  $("#samplebtn").textContent=T("🎴 Draw again","🎴 Rút lại");
+  $("#samplebtn").textContent=T("Draw again","Rút lại");
 }
 
 /* ---------- share link and print ---------- */
@@ -220,7 +220,7 @@ async function deckPicture(){
   }
   var cv=draw(true),url;
   try{url=cv.toDataURL("image/png")}catch(e){cv=draw(false);url=cv.toDataURL("image/png")}
-  $("#picbody").innerHTML='<h3>'+T("Deck picture","Ảnh bộ bài")+'</h3><img src="'+url+'" alt="'+esc(T("Picture of the deck","Ảnh bộ bài"))+'"><div class="pbtns"><a class="btn" download="conan-deck.png" href="'+url+'">'+T("⬇️ Save picture","⬇️ Lưu ảnh")+'</a>'+(navigator.canShare?'<button type="button" class="btn ghost" id="picshare">'+T("📤 Share","📤 Chia sẻ")+'</button>':'')+'<button type="button" class="btn ghost" data-close>'+T("Close","Đóng")+'</button></div>';
+  $("#picbody").innerHTML='<h3>'+T("Deck picture","Ảnh bộ bài")+'</h3><img src="'+url+'" alt="'+esc(T("Picture of the deck","Ảnh bộ bài"))+'"><div class="pbtns"><a class="btn" download="conan-deck.png" href="'+url+'">'+T("Save picture","Lưu ảnh")+'</a>'+(navigator.canShare?'<button type="button" class="btn ghost" id="picshare">'+T("Share","Chia sẻ")+'</button>':'')+'<button type="button" class="btn ghost" data-close>'+T("Close","Đóng")+'</button></div>';
   var sh=$("#picshare");
   if(sh)sh.addEventListener("click",function(){cv.toBlob(function(b){var file=new File([b],"conan-deck.png",{type:"image/png"});if(navigator.canShare({files:[file]}))navigator.share({files:[file],title:T("My Conan TCG deck","Bộ bài Conan TCG của tôi")}).catch(function(){});else say(T("This browser cannot share pictures. Use Save instead.","Trình duyệt này không chia sẻ được ảnh. Hãy dùng Lưu ảnh."))})});
   $("#picview").showModal();say("");
@@ -270,7 +270,7 @@ function renderDeck(){
   h+=todo.length?'<ul class="tight todo">'+todo.map(function(t){return '<li>'+esc(t)+'</li>'}).join("")+'</ul>':'<p class="note ready">'+T("✅ Your deck follows the building rules.","✅ Bộ bài đúng luật xây dựng.")+'</p>';
   if(p&&k&&n===DECK_SIZE){
     var full=main.reduce(function(s,c){return s+(c.manual?0:deck.list[c.num])},0);
-    h+='<p><a class="btn" href="practice.html" id="playdeck">'+(SLOT==="bot"?T("🎮 Play against this deck","🎮 Đấu với bộ bài này"):T("🎮 Play this deck","🎮 Chơi bộ bài này"))+'</a></p><p class="why">'+T(full+" of 40 cards are fully automated against the bot.",full+"/40 lá được tự động hóa đầy đủ khi đấu bot.")+'</p>';
+    h+='<p><a class="btn" href="practice.html" id="playdeck">'+(SLOT==="bot"?T("Play against this deck","Đấu với bộ bài này"):T("Play this deck","Chơi bộ bài này"))+'</a></p><p class="why">'+T(full+" of 40 cards are fully automated against the bot.",full+"/40 lá được tự động hóa đầy đủ khi đấu bot.")+'</p>';
   }
   if(k){
     var off=main.reduce(function(s,c){return s+(c.colors.some(function(x){return k.colors.indexOf(x)>-1})?0:deck.list[c.num])},0);
@@ -290,7 +290,7 @@ function renderDeck(){
   }
   h+=deckStats();
   $("#deck").innerHTML=h;
-  $("#jump").textContent=(SLOT==="bot"?"🤖 "+T("Bot's deck","Bộ bài của bot"):T("My deck","Bộ bài"))+" "+n+"/"+DECK_SIZE+" ▼";
+  $("#jump").textContent=(SLOT==="bot"?""+T("Bot's deck","Bộ bài của bot"):T("My deck","Bộ bài"))+" "+n+"/"+DECK_SIZE+" ▼";
   slotUI();
 }
 function renderAll(){renderResults();renderDeck()}
@@ -310,10 +310,10 @@ function view(num){
     (c.type==="事件"&&window.conanStoryHTML?conanStoryHTML(c.jp,LANG==="vi"):'')+
     block(T("Ability","Năng lực"),t.text,1)+block(T("Flash of insight","Tia linh cảm"),t.hira,1)+block("Cut-in",t.cut,1)+'<p class="note kwtip" id="kwtip" hidden></p>'+
     (ja?'<details class="more"><summary>'+T("Original Japanese","Bản gốc tiếng Nhật")+'</summary><div class="inside" lang="ja">'+ja+'</div></details>':'')+
-    (/^MR/.test(c.rarity)?'<p class="note">'+T("⭐ MR card: if it leaves the Scene during your opponent's turn, it moves to your Partner area. There it cannot deduce or take Actions, but abilities that say so still work. When a new MR enters your Scene, any MR already in your Scene or Partner area is removed.","⭐ Lá MR: nếu rời Hiện trường trong lượt của đối thủ, lá này chuyển vào khu Cộng sự. Ở đó không thể suy luận hay thực hiện Hành động, nhưng các năng lực có ghi vẫn dùng được. Khi một MR mới vào Hiện trường, MR đang ở Hiện trường hoặc khu Cộng sự sẽ bị loại.")+'</p>':'')+
+    (/^MR/.test(c.rarity)?'<p class="note">'+T("MR card: if it leaves the Scene during your opponent's turn, it moves to your Partner area. There it cannot deduce or take Actions, but abilities that say so still work. When a new MR enters your Scene, any MR already in your Scene or Partner area is removed.","Lá MR: nếu rời Hiện trường trong lượt của đối thủ, lá này chuyển vào khu Cộng sự. Ở đó không thể suy luận hay thực hiện Hành động, nhưng các năng lực có ghi vẫn dùng được. Khi một MR mới vào Hiện trường, MR đang ở Hiện trường hoặc khu Cộng sự sẽ bị loại.")+'</p>':'')+
     (c.manual?'<p class="note">'+T("⚠️ In the practice game, some text on this card is not automated and does nothing.","⚠️ Trong ván chơi thử, một phần chữ trên lá này chưa được tự động hóa và không có tác dụng.")+'</p>':'')+
     '<small>'+T("Unofficial translation. The Japanese card text is the correct one. Tap a [keyword] to see what it means.","Bản dịch không chính thức. Chữ tiếng Nhật trên lá bài mới là chuẩn. Chạm vào một [từ khóa] để xem nghĩa.")+'</small>'+
-    '<p class="why"><a href="'+esc(reportUrl(c))+'" target="_blank" rel="noopener">'+T("🐞 Report a problem with this card","🐞 Báo lỗi lá bài này")+'</a></p>'+
+    '<p class="why"><a href="'+esc(reportUrl(c))+'" target="_blank" rel="noopener">'+T("Report a problem with this card","Báo lỗi lá bài này")+'</a></p>'+
     '<div class="pbtns"><button type="button" class="btn" data-add="'+esc(c.num)+'" data-close'+(why?' disabled':'')+'>'+T("+ Add to deck","+ Thêm vào bộ")+'</button><button type="button" class="btn ghost" data-close>'+T("Close","Đóng")+'</button></div>'+(why?'<p class="why">'+esc(why)+'</p>':'')+'</div>';
   $("#view").showModal();
 }
@@ -389,7 +389,7 @@ function openShared(){
 }
 function slotUI(){
   document.querySelectorAll("#slotsw [data-slot]").forEach(function(b){var on=b.dataset.slot===SLOT;b.setAttribute("aria-pressed",String(on));b.classList.toggle("ghost",!on)});
-  $("#slotnote").textContent=SLOT==="bot"?T("🤖 You are building the bot's deck. On the Play page, pick “Bot's deck” as the opponent's deck.","🤖 Bạn đang xếp bộ bài cho bot. Ở trang Chơi thử, chọn “Bộ bài của bot” làm bộ bài đối thủ."):T("🙋 You are building your own deck.","🙋 Bạn đang xếp bộ bài của mình.");
+  $("#slotnote").textContent=SLOT==="bot"?T("You are building the bot's deck. On the Play page, pick “Bot's deck” as the opponent's deck.","Bạn đang xếp bộ bài cho bot. Ở trang Chơi thử, chọn “Bộ bài của bot” làm bộ bài đối thủ."):T("You are building your own deck.","Bạn đang xếp bộ bài của mình.");
   $("#copyme").hidden=SLOT!=="bot";
 }
 function setSlot(s){

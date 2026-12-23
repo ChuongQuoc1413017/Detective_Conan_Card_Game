@@ -726,16 +726,11 @@ function seatName(pi) { return SEAT[pi][li()]; }
 function pLabel(pi) { return pi === HUMAN ? L("You", "Bạn") : "🤖 " + seatName(pi); }
 function deckName(k) { return LANG === "vi" ? DECK_VI[k] || DECKS[k].name : DECKS[k].name; }
 function cname(id) { return E.clueName(id, li()); }
-/* Each partner's face, cut from its starter deck's partner card: card picture, face centre (fraction of the card's
-   width and height) and zoom (how many avatar widths the card is wide). */
-var FACE = {
-  conan: ["CT-D01/D01001", 0.42, 0.32, 1.6], heiji: ["CT-D02/D02001", 0.47, 0.305, 1.75], kid: ["CT-D03/D03001", 0.46, 0.32, 1.7],
-  akai: ["CT-D04/D04001", 0.52, 0.285, 1.85], amuro: ["CT-D05/D05001", 0.53, 0.305, 1.8], org: ["CT-D07/D07001", 0.59, 0.295, 1.75]
-};
+/* Portraits (assets/faces): the head of each detective, cut from the character art of their starter deck. */
 function face(key, cls, col, label) {
-  var f = FACE[key], nm = label || E.SUS[key].n[li()];
+  var nm = label || E.SUS[key].n[li()];
   return '<span class="cl-pawn face ' + (cls || "") + '" role="img" aria-label="' + esc(nm) + '" title="' + esc(nm) + '" style="--sc:' + (col || "#c9b48e") +
-    ";background-image:url(Card_List/" + f[0] + ".webp);--fx:" + f[1] + ";--fy:" + f[2] + ";--z:" + f[3] + '"><i class="cl-sym" aria-hidden="true">' + E.SUS[key].e + "</i></span>";
+    ";background-image:url(assets/faces/" + key + '.webp)"><i class="cl-sym" aria-hidden="true">' + E.SUS[key].e + "</i></span>";
 }
 /* the picture on a clue card: a face for suspects, an emoji for tricks and places */
 function clueIcon(c) { return E.cat(c) === 0 ? '<span class="cl-ce">' + face(E.SUSPECTS[c], "clue") + "</span>" : '<span class="cl-ce">' + E.clueInfo(c).e + "</span>"; }
@@ -1149,11 +1144,13 @@ $("clResume").addEventListener("click", function () { openTable(); render(); });
 $("clLook").addEventListener("click", function () { $("clOver").hidden = true; });
 $("clPlay").addEventListener("click", startPlay);
 /* the start screen: tap a face to pick your detective; the game begins only when you press Play */
+var DECK_COLOR = { conan: ["Blue deck", "Bộ bài xanh dương"], org: ["Black deck", "Bộ bài đen"], heiji: ["Green deck", "Bộ bài xanh lá"],
+  kid: ["White deck", "Bộ bài trắng"], akai: ["Red deck", "Bộ bài đỏ"], amuro: ["Yellow deck", "Bộ bài vàng"] };
 function renderPicks() {
   var cur = $("clDeck").value;
   $("clPicks").innerHTML = Object.keys(DECKS).map(function (k) {
     return '<button type="button" class="cl-pick1' + (k === cur ? " on" : "") + '" role="radio" aria-checked="' + (k === cur) + '" data-pick="' + k + '">' + face(k, "pick", k === cur ? "#3ee089" : "#c9b48e") +
-      "<b>" + esc(E.SUS[k].n[li()]) + "</b><small>" + esc(deckName(k)) + "</small></button>";
+      "<b>" + esc(E.SUS[k].n[li()]) + "</b><small>" + esc(L(DECK_COLOR[k][0], DECK_COLOR[k][1])) + "</small></button>";
   }).join("");
 }
 $("clPicks").addEventListener("click", function (e) {
