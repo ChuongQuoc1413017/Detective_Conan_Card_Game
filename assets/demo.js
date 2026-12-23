@@ -66,7 +66,7 @@ STEPS.forEach(function(s){
 var i=0,timer=null;
 /* The table is laid out like the one on the Play page: your case with the evidence below it on the left, the Scene with the partner
    and the FILE row behind it, the deck and the Remove area on the right. The opponent's half is the same, turned around. */
-var PIC="Card_List/"+(matchMedia("(max-width:700px)").matches?"small/":"");
+var PIC="Card_List/"+(matchMedia("(max-width:700px),(max-width:950px) and (max-height:520px)").matches?"small/":"");
 function pic(path){return '<img src="'+PIC+path+'.webp" alt="" onerror="this.style.visibility=\'hidden\'">'}
 function img(id,extra){
   var c=C[id];
