@@ -264,6 +264,32 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-cut{position:absolute;left:-14px;right:-6px;top:44%;height:5px;background:linear-gradient(90deg,transparent,#fff 20% 75%,transparent);box-shadow:0 0 12px 2px #ff5a45;rotate:-11deg}
 .fx-cut.two{top:60%;rotate:9deg}
 .fx-swirl{position:absolute;left:-16px;top:-18px;width:94px;height:94px;border-radius:50%;background:conic-gradient(transparent 0 25%,#a9dcff 45%,transparent 50% 75%,#fff 95%,transparent);-webkit-mask:radial-gradient(circle,transparent 56%,#000 58% 68%,transparent 70%);mask:radial-gradient(circle,transparent 56%,#000 58% 68%,transparent 70%)}
+/* the Case card: a glow that follows the investigation */
+.arena .c-case .imgbtn{position:relative}
+.arena .c-case .imgbtn::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(105deg,transparent 40%,rgba(255,244,205,.75) 50%,transparent 60%) no-repeat 180% 0/250% 100%}
+.arena .case-warm:not(.pickable):not(.targeted) .imgbtn{box-shadow:0 0 calc(4px + 14px*var(--ev)) calc(4px*var(--ev)) rgba(120,200,255,calc(.25 + .5*var(--ev)))}
+.arena .case-solution:not(.pickable):not(.targeted) .imgbtn{box-shadow:0 0 0 2px #ffd274,0 0 calc(8px + 12px*var(--ev)) 3px rgba(255,200,90,.6)}
+.arena .case-ready:not(.pickable):not(.targeted) .imgbtn{box-shadow:0 0 0 3px #ffe9ab,0 0 26px 8px rgba(255,190,70,.9)}
+.fxon .case-solution:not(.pickable):not(.targeted) .imgbtn{animation:arcase 3s ease-in-out var(--t) infinite}
+.fxon .case-near:not(.pickable):not(.targeted) .imgbtn{animation-duration:1.5s}
+.fxon .case-ready:not(.pickable):not(.targeted) .imgbtn{animation:arcaseready 1s ease-in-out var(--t) infinite}
+.fxon .case-solution .imgbtn::after{opacity:1;animation:arsweep 4s linear var(--t) infinite}.fxon .case-ready .imgbtn::after{opacity:1;animation:arsweep 2s linear var(--t) infinite}
+@keyframes arcase{50%{box-shadow:0 0 0 2px #fff0c4,0 0 calc(16px + 14px*var(--ev)) 6px rgba(255,200,90,.85)}}
+@keyframes arcaseready{50%{scale:1.05;box-shadow:0 0 0 4px #fff,0 0 38px 14px rgba(255,190,70,1)}}
+@keyframes arsweep{0%,45%{background-position:180% 0}100%{background-position:-80% 0}}
+.fx-scan,.fx-crack{position:fixed;border-radius:6px;overflow:hidden}
+.fx-scan i{position:absolute;inset:0 auto 0 0;width:34%;background:linear-gradient(90deg,transparent,rgba(190,235,255,.85),transparent)}
+.fx-scan span{position:absolute;left:0;top:0;font-size:clamp(1.1rem,3.4dvh,2rem);filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.fx-crack{background:rgba(255,60,40,.3);box-shadow:0 0 0 3px #ff6248,0 0 20px 4px rgba(255,98,72,.7)}
+.fx-crack svg{width:100%;height:100%;display:block}.fx-crack path{fill:none;stroke:#fff;stroke-width:1.7;stroke-linejoin:round;stroke-dasharray:1;filter:drop-shadow(0 0 1.5px #000)}
+.fx-case{position:fixed;z-index:2;text-align:center}
+.fx-casecard{position:absolute;left:50%;top:42%;translate:-50% -50%;border-radius:10px;overflow:hidden;background:var(--c);box-shadow:0 0 0 4px #ffe9ab,0 0 44px 12px rgba(255,200,90,.8)}
+.fx-casecard img{width:100%;height:100%;object-fit:cover;display:block}
+.fx-caserays{position:absolute;left:50%;top:42%;width:420px;height:420px;margin:-210px;border-radius:50%;background:repeating-conic-gradient(rgba(255,215,120,.6) 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%)}
+.fx-case.ready .fx-caserays{background:repeating-conic-gradient(#fff2c0 0 9deg,rgba(255,150,40,.55) 9deg 14deg,transparent 14deg 24deg)}
+.fx-case b{position:absolute;left:0;right:0;bottom:12%;color:#ffe25a;font:900 italic clamp(1.4rem,3.8vw,3rem)/1 var(--font-display);-webkit-text-stroke:8px #07070c;paint-order:stroke fill;filter:drop-shadow(4px 4px 0 #d3231c)}
+.fx-case small{position:absolute;left:0;right:0;bottom:2%;color:#fff;font:800 .9rem var(--font-body);text-shadow:0 1px 4px #000,0 0 8px #000}
+@media (max-width:700px){.fx-caserays{width:270px;height:270px;margin:-135px}.fx-case b{bottom:17%;font-size:1.45rem;-webkit-text-stroke-width:6px}.fx-case small{font-size:.8rem}}
 .fx-manga{--h:clamp(190px,44dvh,430px);position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:auto;cursor:pointer;background:rgba(4,6,14,.62)}
 .fx-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 1.2deg,transparent 1.2deg 5deg,rgba(0,0,0,.3) 5deg 6.4deg,transparent 6.4deg 11deg);-webkit-mask:radial-gradient(circle,transparent 18%,#000 45%);mask:radial-gradient(circle,transparent 18%,#000 45%);animation:fxrays .5s steps(3) infinite}
 @keyframes fxrays{to{transform:rotate(11deg)}}

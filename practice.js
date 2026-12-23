@@ -4745,6 +4745,16 @@ function afterRender(before){
       var src=asleep.map(function(u){return u==="p"+p.i?root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-partner"):now[u]&&now[u].p===p.i?root.querySelector('.slot[data-u="'+u+'"]'):null}).filter(Boolean)[0];
       FX.orbs(FX.rectOf(src)||zoneRect({p:p.i,z:"deck"}),FX.rectOf(cell),p.ev.length-shown);
     }else FX.shake(cell);
+    if(FX.caseScan){var cs=root.querySelector((p.i===0?".mat-me":".mat-op")+" .c-case .imgbtn");FX[p.ev.length>shown?"caseScan":"caseCrack"](cs)}
+  });
+  /* the case opens its solution phase, or has all the evidence it needs: a moment of its own */
+  G.p.forEach(function(p){
+    var st=caseReady(p)?2:p.phase==="solution"?1:0,was=p._caseShown;p._caseShown=st;
+    if(was===undefined||st<=was||G.over||!FX.caseMoment)return;
+    var d=p.def,m=p.i===0?".mat-me":".mat-op",col=CALLCOL[d.color]||CALLCOL.blue;
+    FX.caseMoment({side:p.i===0?"me":"op",ready:st===2,img:cimg(d.set,d.cardNo,"fxim",""),color:col[0],spot:function(){return root.querySelector(m+" .c-case .imgbtn")},area:zoneRect({p:p.i,z:"scene"}),
+      title:st===2?TT("All evidence gathered!","Đã đủ chứng cứ!"):TT("Solution phase!","Giai đoạn phá án!"),
+      sub:st===2?(d.caze.alt?TT("Evidence Destruction is possible","Có thể Xóa chứng cứ"):TT("The case can be solved","Có thể phá án")):TT("Evidence: ","Chứng cứ: ")+p.ev.length+" / "+p.lv});
   });
   (G.fxq||[]).splice(0).forEach(function(e){
     if(e.k==="ring"){var el=root.querySelector('[data-u="'+e.u+'"]');FX.ring(FX.rectOf(el),e.kind)}
@@ -5085,6 +5095,10 @@ function raceHTML(){
   var t=G.over?TT("Game over","Hết ván"):G.turn<=0?TT("Opening hands","Bài mở đầu"):G.cur===0?(G.hot?nameOf(G.p[0],true):TT("Your turn","Lượt của bạn")):TT("Opponent's turn","Lượt đối thủ");
   return '<div class="race">'+side(G.p[1],"rc-op",nameOf(G.p[1],false))+'<div class="rcv">'+t+'</div>'+side(G.p[0],"rc-me",nameOf(G.p[0],true))+'</div>';
 }
+/* how the Case card glows (assets/arena.css): warmer with every evidence card (--ev), gold in the solution phase, bright when
+   it can be solved. --t keeps the glow moving smoothly although the table is redrawn often. */
+function caseReady(p){return p.phase==="solution"&&p.ev.length>=p.lv}
+function caseMood(p){return G.over?"":caseReady(p)?" case-ready":p.phase==="solution"?" case-solution"+(p.lv-p.ev.length<=2?" case-near":""):p.ev.length?" case-warm":""}
 function mat(p,isMe,panel){
   var d=p.def,pt={active:"Active",sleep:"Sleeping",file:"In FILE area"}[p.partner],pips="";
   for(var k=0;k<p.lv;k++)pips+='<i class="'+(k<p.ev.length?"on":"")+'"></i>';
@@ -5095,7 +5109,7 @@ function mat(p,isMe,panel){
   h+='<div class="cell c-scene'+(p.scene.length?" has":"")+'" aria-label="'+TT("Scene","Hiện trường")+'"><div class="slotrow">'+p.scene.map(function(c){return slot(c,p)}).join("")+'</div></div>';
   h+='<div class="wing w-id">';
   h+='<div class="cell c-partner'+(pk>-1?" pickable":"")+'"><div class="mono">Partner</div><button type="button" class="imgbtn pos-'+p.partner+'" data-a="'+(pk>-1?"ask":"zoomp")+'" data-v="'+(pk>-1?pk:p.i)+'" data-side="'+p.i+'" aria-label="'+d.partner.n+'">'+cimg(d.set,d.partnerNo,"pt",d.partner.n)+'</button><span class="cap2"><b>'+d.partner.n+'</b><span>'+pt+' · LP '+d.partner.lp+'</span></span>'+(p.pa.length?'<span class="mrs">+ '+p.pa.map(function(x){return x.n}).join(", ")+'</span>':'')+'</div>';
-  h+='<div class="cell c-case'+(ck>-1?" pickable":"")+'"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="'+(ck>-1?"ask":"zoomk")+'" data-v="'+(ck>-1?ck:p.i)+'" data-side="'+p.i+'" aria-label="'+d.caze.n+'">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><span class="cap2"><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></span></div>';
+  h+='<div class="cell c-case'+(ck>-1?" pickable":"")+caseMood(p)+'" style="--ev:'+Math.min(1,p.ev.length/p.lv).toFixed(2)+';--t:-'+Date.now()%12000+'ms"><div class="mono">Case</div><button type="button" class="imgbtn" data-a="'+(ck>-1?"ask":"zoomk")+'" data-v="'+(ck>-1?ck:p.i)+'" data-side="'+p.i+'" aria-label="'+d.caze.n+'">'+cimg(d.set,d.cardNo,"cs",d.caze.n)+'</button><span class="cap2"><span class="'+(p.phase==="solution"?"hotx":"")+'">'+(p.phase==="case"?"Case phase":"Solution phase")+'</span></span></div>';
   h+='<div class="cell c-evidence"'+(up.length?' title="'+TT("Face up: ","Ngửa: ")+up.map(function(x){return x.n}).join(", ").replace(/"/g,"")+'"':'')+'><div class="mono">'+TT("Evidence","Chứng cứ")+'</div><div class="big">'+p.ev.length+' / '+p.lv+'</div><div class="pips" aria-hidden="true">'+pips+'</div></div>';
   h+='</div><div class="wing w-piles">';
   h+='<div class="cell c-file"><div class="mono">FILE</div><div class="pile filep'+(fn?'':' empty')+'"><div class="big">'+p.file.length+(p.partner==="file"?"+1":"")+'</div></div><div class="pips fpips" aria-hidden="true">'+fpips+'</div></div>';

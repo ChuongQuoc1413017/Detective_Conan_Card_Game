@@ -251,11 +251,48 @@ function showRemovedPanel(o){
   }
   sound(foe?"robbed":"letgo");
 }
+/* ---------- the Case card ---------- */
+/* evidence arrives: a magnifying glass sweeps over the card */
+function caseScan(el){
+  var r=on()&&rectOf(el);if(!r)return;
+  var e=put("fx-scan","left:"+r.x+"px;top:"+r.y+"px;width:"+r.w+"px;height:"+r.h+"px");e.innerHTML="<i></i><span>🔍</span>";
+  var T=dur(1150);
+  e.querySelector("i").animate([{transform:"translateX(-110%) skewX(-18deg)"},{transform:"translateX(330%) skewX(-18deg)"}],{duration:T*.8,easing:"ease-in-out",fill:"both"});
+  e.querySelector("span").animate([{transform:"translate(-20%,10%) scale(.4) rotate(-20deg)",opacity:0},{transform:"translate("+r.w*.12+"px,"+r.h*.1+"px) scale(1)",opacity:1,offset:.25},{transform:"translate("+r.w*.62+"px,"+r.h*.38+"px) scale(1.1) rotate(12deg)",opacity:1,offset:.75},{transform:"translate("+r.w*.7+"px,"+r.h*.2+"px) scale(1.5)",opacity:0}],{duration:T,easing:"ease-in-out",fill:"both"}).onfinish=function(){e.remove()};
+}
+/* evidence is lost: the card cracks and shakes */
+function caseCrack(el){
+  var r=on()&&rectOf(el);if(!r)return;
+  var e=put("fx-crack","left:"+r.x+"px;top:"+r.y+"px;width:"+r.w+"px;height:"+r.h+"px");
+  e.innerHTML='<svg viewBox="0 0 88 63" preserveAspectRatio="none"><path pathLength="1" d="M46 0 40 14 49 24 37 35 45 46 38 63M49 24 66 18 74 25 88 20M37 35 20 31 13 39 0 36M45 46 60 52 66 63M40 14 24 8 18 0"/></svg>';
+  e.querySelector("path").animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:dur(260),easing:"ease-out",fill:"both"});
+  e.animate([{opacity:1},{opacity:1,offset:.6},{opacity:0}],{duration:dur(1150),fill:"both"}).onfinish=function(){e.remove()};
+  shake(el);
+}
+/* a turning point: the card flies out, grows over its side of the table, flips in a burst of light and goes home.
+   o: {side, ready, img, color, title, sub, spot(), area} */
+function caseMoment(o){
+  var r=on()&&rectOf(o.spot());if(!r||!o.area)return;
+  layer().querySelectorAll(".fx-case."+o.side).forEach(function(x){x.remove()});
+  var a=o.area,H=Math.min(a.h*.62,190),W=H*88/63,T=dur(2500),e=put("fx-case "+o.side+(o.ready?" ready":""),"left:"+a.x+"px;top:"+a.y+"px;width:"+a.w+"px;height:"+a.h+"px;--c:"+o.color);
+  e.innerHTML='<i class="fx-caserays"></i><span class="fx-casecard" style="width:'+W+'px;height:'+H+'px">'+(o.img||"")+'</span><b></b><small></small>';
+  e.querySelector("b").textContent=o.title;e.querySelector("small").textContent=o.sub;
+  var im=e.querySelector("img");if(im){im.loading="eager";im.addEventListener("error",function(){im.remove()})}
+  var home="translate("+(r.x+r.w/2-a.x-a.w/2)+"px,"+(r.y+r.h/2-a.y-a.h*.42)+"px) scale("+r.w/W+")",P="perspective(700px) ";
+  e.querySelector(".fx-casecard").animate([
+    {transform:home+" rotateY(0deg)",easing:"cubic-bezier(.2,.8,.3,1)"},{transform:P+"translate(0,0) scale(1.06) rotateY(0deg)",filter:"brightness(1)",offset:.2,easing:"ease-in"},
+    {transform:P+"scale(1.12) rotateY(180deg)",filter:"brightness(2.4)",offset:.32,easing:"ease-out"},{transform:P+"scale(1) rotateY(360deg)",filter:"brightness(1)",offset:.46},
+    {transform:P+"scale(1.03) rotateY(360deg)",offset:.82,easing:"cubic-bezier(.6,0,.8,.4)"},{transform:home+" rotateY(360deg)"}],{duration:T,fill:"both"}).onfinish=function(){e.remove();burst(rectOf(o.spot()))};
+  e.querySelector(".fx-caserays").animate([{transform:"rotate(0deg) scale(.2)",opacity:0},{opacity:0,transform:"rotate(20deg) scale(.4)",offset:.26},{transform:"rotate(60deg) scale(1)",opacity:1,offset:.42},{transform:"rotate(120deg) scale(1)",opacity:1,offset:.8},{transform:"rotate(140deg) scale(.5)",opacity:0}],{duration:T,fill:"both"});
+  e.querySelector("b").animate([{transform:"rotate(-4deg) scale(3)",opacity:0},{transform:"rotate(-4deg) scale(.94)",opacity:1,offset:.14},{transform:"rotate(-4deg)",opacity:1,offset:.2},{transform:"rotate(-4deg)",opacity:1,offset:.85},{transform:"rotate(-4deg) scale(.8)",opacity:0}],{duration:T*.6,delay:T*.3,fill:"both"});
+  e.querySelector("small").animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.8},{opacity:0}],{duration:T*.5,delay:T*.38,fill:"both"});
+  sound(o.ready?"ready":"flip");
+}
 /* a case is solved: a giant slanted manga panel with the Partner's eyes slashes across the screen, then their line.
    o: {face, color, color2, name, quote, jp, title}. A click or a key skips it. Resolves when it is over. */
 function manga(o){
   if(!on())return Promise.resolve();
-  layer().querySelectorAll(".fx-call,.fx-banner").forEach(function(x){x.remove()});
+  layer().querySelectorAll(".fx-call,.fx-banner,.fx-case").forEach(function(x){x.remove()});
   var e=put("fx-manga","--c:"+o.color+";--c2:"+(o.color2||o.color));
   e.innerHTML='<i class="fx-rays"></i><div class="fx-slash"><i class="fx-streaks"></i><span class="fx-face">'+(o.face.img||"")+'</span></div><i class="fx-white"></i>'+
     (o.jp?'<span class="fx-jp" lang="ja"></span>':'')+'<div class="fx-quote"><small></small><b></b></div><div class="fx-solved"></div>';
@@ -314,6 +351,8 @@ var SOUNDS={
   lost:function(){tone(330,0.1,0.18,"triangle",0.08,250);tone(220,0.27,0.32,"triangle",0.08,130)},
   robbed:function(){noise(0,0.14,0.06,1100);tone(290,0.02,0.2,"sawtooth",0.045,110)},
   letgo:function(){tone(520,0,0.16,"sine",0.05,390)},
+  flip:function(){noise(0.3,0.25,0.05,1600);[523,659,784].forEach(function(f,i){tone(f,0.75+i*0.07,0.3,"triangle",0.07)})},
+  ready:function(){noise(0.3,0.25,0.05,1600);[587,740,880,1175].forEach(function(f,i){tone(f,0.75+i*0.08,0.4,"triangle",0.08)})},
   swoosh:function(){noise(0,0.22,0.05,1400);tone(440,0.03,0.16,"triangle",0.05,900)},
   slash:function(){noise(0,0.4,0.12,2200);tone(1400,0,0.35,"sawtooth",0.05,180);tone(110,0.3,0.5,"sine",0.14,55)},
   turn:function(){tone(660,0,0.08,"sine",0.05)}
@@ -337,5 +376,5 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,manga:manga,toast:toast,sound:sound,shine:shine};
+window.ConanFX={settings:S,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,manga:manga,toast:toast,sound:sound,shine:shine};
 })();
