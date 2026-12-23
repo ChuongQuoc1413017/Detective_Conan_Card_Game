@@ -1,14 +1,18 @@
 /* Animations, sounds and small on-screen effects for the practice game and the deck page.
    Everything here is optional: the game works the same without this file (the tests run without it).
    Settings are saved in the browser: animations on/off, speed, sound on/off.
-   People whose system asks for reduced motion get no movement unless they switch it on here. */
+   Animations and sound are on until someone turns them off here, also on systems that ask for reduced motion
+   (the rest of the site, assets/motion.js, still follows that system setting). */
 (function(){
 "use strict";
 var KEY="conanFx";
 var reduce=false;try{reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
-var S={anim:!reduce,speed:1,sound:false};
-try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved)Object.keys(S).forEach(function(k){if(saved[k]!==undefined)S[k]=saved[k]})}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var S={anim:true,speed:1,sound:true};
+try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");
+  /* before version 2 the defaults were off and got saved along with any other change, so an old "off" that was only the default is dropped */
+  if(saved&&!saved.v){delete saved.sound;if(reduce)delete saved.anim}
+  if(saved)Object.keys(S).forEach(function(k){if(saved[k]!==undefined)S[k]=saved[k]})}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(Object.assign({v:2},S)))}catch(e){}}
 function on(){return S.anim&&!!document.body&&typeof document.body.animate==="function"}
 function dur(ms){return Math.round(ms*(S.speed||1))}
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
