@@ -754,7 +754,7 @@ function newGame() {
   render();
   nextTurn();
 }
-function openTable() { $("clStage").classList.remove("idle"); K.enter($("clStage"), { pages: pages, onLeave: function () { $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); }
+function openTable() { $("clStage").classList.remove("idle"); K.enter($("clStage"), { pages: pages, onLeave: function () { $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 /* the pages the ☰ menu offers during a game */
 function pages() {
   return [{ l: L("Case log", "Nhật ký vụ án"), h: function () { return '<ol class="cl-log">' + logRows().slice(-80).reverse().map(logLi).join("") + "</ol>"; } },
@@ -785,7 +785,9 @@ async function accuseScene() {
   await FX.accuse({ face: face(G.s.P[x.pi].key, "big", null, seatName(x.pi)), name: x.pi === HUMAN ? L("You", "Bạn") : seatName(x.pi), says: x.pi === HUMAN ? L("accuse…", "buộc tội…") : L("accuses…", "buộc tội…"), ok: x.ok,
     cards: x.a.map(function (c) { return { icon: clueIcon(c), name: E.clueInfo(c).n[li()] }; }), verdict: x.ok ? L("Correct!", "Chính xác!") : L("Wrong!", "Sai rồi!") });
 }
-function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+/* the bots wait while you are away from the table, so a "Show a card" window never opens over the rest of the page */
+var AWAY = [];
+function sleep(ms) { return new Promise(function (r) { setTimeout(function () { if (K.on()) r(); else AWAY.push(r); }, ms); }); }
 async function runBot() {
   var st = G.s, pi = st.turn, me = G;
   function alive() { return G === me && !st.over; }

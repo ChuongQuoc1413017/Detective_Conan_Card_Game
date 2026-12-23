@@ -9,7 +9,7 @@ try{reduce=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
 if(reduce||typeof root.animate!=="function"||!window.IntersectionObserver||!window.MutationObserver)return;
 
 function $$(s,r){return [].slice.call((r||document).querySelectorAll(s))}
-function saved(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||{}}catch(e){return {}}}
+function saved(){var s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}return s&&typeof s==="object"?s:{}}
 function on(){return root.classList.contains("mo")}
 var file=(location.pathname.split("/").pop()||"index.html").toLowerCase();
 var GAME={"practice.html":1,"multiverse.html":1,"cluedo.html":1}[file];

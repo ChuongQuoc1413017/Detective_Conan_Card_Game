@@ -9,11 +9,11 @@ var KEY=SLOTS[SLOT];
 var COLORS=[["青","blue","Blue","Xanh dương"],["緑","green","Green","Xanh lá"],["白","white","White","Trắng"],["赤","red","Red","Đỏ"],["黄","yellow","Yellow","Vàng"],["黒","black","Black","Đen"]];
 var TYPES={"キャラ":["Character","Nhân vật"],"イベント":["Event","Sự kiện"],"パートナー":["Partner","Cộng sự"],"事件":["Case","Vụ án"]};
 var $=function(s){return document.querySelector(s)};
-var LANG="en";try{if(localStorage.getItem("conanLang")==="vi")LANG="vi"}catch(e){}
+var LANG=(function(){try{var s=localStorage.getItem("conanLang");if(s==="vi"||s==="en")return s}catch(e){}return String(navigator.language||"en").toLowerCase().indexOf("vi")===0?"vi":"en"})();
 function T(en,vi){return LANG==="vi"?vi:en}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 
-var cards=[],byNum={},boxes=[], savedOn="",shown=PAGE;
+var cards=[],byNum={},upNum={},boxes=[], savedOn="",shown=PAGE;
 var deck={partner:null,caze:null,list:{}};
 function loadSlot(){
   deck={partner:null,caze:null,list:{}};
@@ -47,7 +47,7 @@ function boxName(p){return (TR&&TR.box(p.package_code,LANG))||String(p.package_n
 function use(data){
   cards=data.cards.map(function(r){return prep(r,data.names||{})});
   setNames();
-  byNum={};cards.forEach(function(c){byNum[c.num]=c});
+  byNum={};upNum={};cards.forEach(function(c){byNum[c.num]=c;upNum[c.num.toUpperCase()]=c}); /* some numbers have small letters: B01001Sec1 */
   boxes=data.packages.filter(function(p){return cards.some(function(c){return c.box===p.package_code})});
   savedOn=data.date;
   fillBoxes();renderAll();
@@ -313,7 +313,12 @@ function renderDeck(){
   $("#jump").textContent=(SLOT==="bot"?""+T("Bot's deck","Bộ bài của bot"):T("My deck","Bộ bài"))+" "+n+"/"+DECK_SIZE+" ▼";
   slotUI();
 }
-function renderAll(){renderResults();renderDeck()}
+/* the lists are drawn again after every change: keep the keyboard on the button that was used */
+function renderAll(){
+  var a=document.activeElement,k=a&&["add","remove","view"].filter(function(x){return a.dataset&&a.dataset[x]})[0],box=k&&a.closest("#results,#deck"),sel=k&&"[data-"+k+'="'+a.dataset[k]+'"]';
+  renderResults();renderDeck();
+  if(box){var b=box.querySelector(sel+":not(:disabled)")||box.querySelector('[data-view="'+a.dataset[k]+'"]')||(box.id==="deck"?box.querySelector("button"):null);if(b)b.focus({preventScroll:true})}
+}
 
 var ISSUES="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game/issues/new";
 function reportUrl(c){
@@ -345,13 +350,15 @@ function asText(){
   Object.keys(deck.list).sort().forEach(function(x){if(byNum[x])out.push(deck.list[x]+" "+x+" "+byNum[x].name)});
   return out.join("\n");
 }
+/* a damaged link must not stop the page */
+function decoded(x){try{return decodeURIComponent(x)}catch(e){return x}}
 function importText(text){
-  if(/[#&]deck=/.test(text))text=fromShareCode(decodeURIComponent(/[#&]deck=([^&\s]*)/.exec(text)[1]));
+  if(/[#&]deck=/.test(text))text=fromShareCode(decoded(/[#&]deck=([^&\s]*)/.exec(text)[1]));
   var next={partner:null,caze:null,list:{}},bad=0,old=deck;
   deck=next;
   text.split(/\n/).forEach(function(line){
     if(!line.trim())return;
-    var m=/^\s*(\d+)\s*[x×]?\s+([A-Za-z0-9-]+)/.exec(line),c=m&&byNum[m[2].toUpperCase()];
+    var m=/^\s*(\d+)\s*[x×]?\s+([A-Za-z0-9-]+)/.exec(line),c=m&&upNum[m[2].toUpperCase()];
     if(!c){bad++;return}
     if(c.type==="パートナー")next.partner=c.num;
     else if(c.type==="事件")next.caze=c.num;
@@ -402,7 +409,7 @@ $("#print").addEventListener("click",function(){if(!total()&&!deck.partner&&!dec
 /* a link like deck.html#deck=D01001,D01016,D01002*3 opens a shared deck */
 function openShared(){
   var m=/[#&]deck=([^&]*)/.exec(location.hash);if(!m)return;
-  var text=fromShareCode(decodeURIComponent(m[1]));
+  var text=fromShareCode(decoded(m[1]));
   try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
   if((total()||deck.partner||deck.caze)&&!confirm(T("Open the shared deck? It replaces the deck you have now.","Mở bộ bài được chia sẻ? Bộ bài hiện tại sẽ bị thay thế.")))return;
   importText(text);

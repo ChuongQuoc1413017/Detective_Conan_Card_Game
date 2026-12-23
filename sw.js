@@ -3,7 +3,7 @@
    minutes, mixing a new page with old styles after an update), fall back to the saved copy offline.
    Card images: saved the first time they are shown, then loaded from the saved copy.
    Change VERSION when the list of files below changes. */
-const VERSION = "conan-v34";
+const VERSION = "conan-v35";
 const CORE = [
   "./", "index.html", "board.html", "turn.html", "actions.html", "demo.html", "practice.html",
   "deck.html", "quiz.html", "words.html", "about.html", "detective.html", "multiverse.html", "cluedo.html", "strategy.html", "course.html",
@@ -49,5 +49,5 @@ self.addEventListener("fetch", e => {
   e.respondWith(fetch(fresh).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match("index.html"))));
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
 });

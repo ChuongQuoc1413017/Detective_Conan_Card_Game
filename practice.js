@@ -4705,11 +4705,11 @@ async function startPuzzle(i){
     G.over={w:1,why:TT("The turn ended before the case was solved. Try again!","Lượt đã hết mà chưa phá được án. Thử lại nhé!")};
   }catch(e){if(e!==OVER)throw e}
   G.act=null;G.ask=null;
-  if(G.over&&G.over.w===0){try{var d=JSON.parse(localStorage.getItem("conanPuzzles")||"{}");d[i]=1;localStorage.setItem("conanPuzzles",JSON.stringify(d))}catch(e){}}
+  if(G.over&&G.over.w===0){try{var d=puzzlesDone();d[i]=1;localStorage.setItem("conanPuzzles",JSON.stringify(d))}catch(e){}}
   render();
   return G;
 }
-function puzzlesDone(){try{return JSON.parse(localStorage.getItem("conanPuzzles")||"{}")}catch(e){return {}}}
+function puzzlesDone(){var d=null;try{d=JSON.parse(localStorage.getItem("conanPuzzles"))}catch(e){}return d&&typeof d==="object"?d:{}}
 
 /* ---------- deck test: own deck against each starter deck, bot vs bot ---------- */
 var TEST=null;
@@ -4886,7 +4886,7 @@ function replayHTML(){
 
 /* ---------- your record and badges (saved in this browser) ---------- */
 var REC_KEY="conanRecord";
-function recGet(){var r=null;try{r=JSON.parse(localStorage.getItem(REC_KEY)||"null")}catch(e){}r=r||{};r.w=r.w||{};r.l=r.l||{};r.deck=r.deck||{};r.badges=r.badges||{};r.daily=r.daily||{streak:0,best:0,last:"",count:0};return r}
+function recGet(){var r=null;try{r=JSON.parse(localStorage.getItem(REC_KEY)||"null")}catch(e){}if(!r||typeof r!=="object")r={};r.w=r.w||{};r.l=r.l||{};r.deck=r.deck||{};r.badges=r.badges||{};r.daily=r.daily||{streak:0,best:0,last:"",count:0};return r}
 function recSave(r){try{localStorage.setItem(REC_KEY,JSON.stringify(r))}catch(e){}}
 var BADGES=[
   ["first","🏁",["First case closed","Vụ án đầu tiên"],["Win a game against any bot.","Thắng một ván trước bot bất kỳ."],function(r){return tot(r.w)>=1}],

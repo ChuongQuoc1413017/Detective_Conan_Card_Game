@@ -19,6 +19,7 @@ function lang(){return vi()?"vi":"en"}
 function clock(s){return Math.floor(s/60)+":"+String(Math.round(s)%60).padStart(2,"0")}
 var KEY="conanCourse",S={};
 try{S=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){}
+if(typeof S!=="object")S={};
 S.done=S.done||{};S.at=S.at||{};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 var from=/^#lesson-(\d)$/.exec(location.hash),cur=from&&L[from[1]-1]?from[1]-1:0;
@@ -52,7 +53,7 @@ function transcript(){
       var l=b.trim().split("\n"),m=/^(\d+):(\d+):([\d.]+)/.exec(l[0]||"");if(!m||l.length<2)return;
       var s=m[1]*3600+m[2]*60+ +m[3],a=document.createElement("button");
       a.type="button";a.className="co-line";a.innerHTML="<b>"+clock(Math.floor(s))+"</b><span></span>";a.querySelector("span").textContent=l.slice(1).join(" ");
-      a.addEventListener("click",function(){v.currentTime=s+.02;v.play();v.scrollIntoView({block:"nearest"})});inside.appendChild(a);
+      a.addEventListener("click",function(){v.currentTime=s+.02;var p=v.play();if(p&&p.catch)p.catch(function(){});v.scrollIntoView({block:"nearest"})});inside.appendChild(a);
     });
   }).catch(function(){script.hidden=true});
 }
