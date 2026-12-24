@@ -51,10 +51,11 @@
   </div>
   <div class="panel pm-opp">
     <h2 data-vi="Đối thủ">Opponent</h2>
-    <div class="pm-seg" id="brSeg" role="group" aria-label="Opponent"><button type="button" data-v="boss" data-vi="Siêu trùm">Super boss</button><button type="button" data-v="gang" data-vi="Băng tội phạm">Criminal team</button></div>
+    <div class="pm-seg" id="brSeg" role="group" aria-label="Opponent"><button type="button" data-v="story" data-vi="Cốt truyện">Story</button><button type="button" data-v="boss" data-vi="Siêu trùm">Super boss</button><button type="button" data-v="gang" data-vi="Băng tội phạm">Criminal team</button></div>
+    <div class="br-chap" id="brChap"></div>
     <label class="pm-field" id="brBossWrap"><span id="brBossL">Super boss</span><select id="brBoss"></select></label>
     <p class="why" id="brWho"></p>
-    <label class="pm-field"><span data-vi="Độ khó">Difficulty</span><select id="brLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option><option value="hard" data-vi="Khó">Hard</option><option value="ultimate" data-vi="Tối thượng · 5 đấu 5">Ultimate · 5 vs 5</option></select></label>
+    <label class="pm-field"><span data-vi="Độ khó">Difficulty</span><select id="brLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option><option value="hard" data-vi="Khó">Hard</option><option value="ultimate" id="brUlt" data-vi="Tối thượng · 5 đấu 5">Ultimate · 5 vs 5</option></select></label>
     <div class="pm-go"><button type="button" class="btn pm-play" id="brPlay">Start the battle</button><button type="button" class="btn ghost" id="brResume" hidden data-vi="Chơi tiếp trận đang dở">Continue your battle</button></div>
   </div>
 </div>
@@ -67,12 +68,14 @@
     <section class="br-panel" id="brPanel" aria-label="Your moves">
       <div class="br-top"><button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><div class="br-turn" id="brTurn"></div></div>
       <div class="br-card" id="brCard"></div>
+      <div class="br-narr" id="brNarr" role="status"></div>
       <p class="br-status" id="brStatus" aria-live="polite"></p>
       <div class="pbtns" id="brBtns"></div>
     </section>
   </div>
   <div class="br-flash" id="brFlash" role="status" hidden></div>
-  <div class="br-over" id="brOver" hidden><div class="br-overbox"><h3></h3><p></p><div class="pbtns"><button type="button" class="btn" id="brAgain" data-vi="Chơi lại">Play again</button><button type="button" class="btn ghost" id="brLook" data-vi="Xem bàn chơi">Look at the table</button></div></div></div>
+  <div class="br-story" id="brStory" hidden></div>
+  <div class="br-over" id="brOver" hidden><div class="br-overbox"><h3></h3><p></p><p class="br-tale" id="brTale" hidden></p><div class="pbtns"><button type="button" class="btn" id="brNext" hidden data-vi="Chương tiếp theo ▶">Next chapter ▶</button><button type="button" class="btn" id="brAgain" data-vi="Chơi lại">Play again</button><button type="button" class="btn ghost" id="brLook" data-vi="Xem bàn chơi">Look at the table</button></div></div></div>
 </div>
 
 <h2 class="br-h" data-vi="Cách chơi">How to play</h2>
@@ -83,6 +86,7 @@
   <div class="panel"><h3 data-vi="4. Suy luận chung">4. Deduction</h3><p data-vi="Trả 5 chứng cứ: phá vỡ <b>chứng cứ ngoại phạm</b> 🛡️ của một kẻ xấu trong vòng này và gây 5 sát thương. Chứng cứ ngoại phạm làm mọi đòn khác yếu đi.">Pay 5 evidence to break a villain's <b>alibi</b> 🛡️ for this round and hit it for 5. An alibi makes every other hit weaker.</p></div>
   <div class="panel"><h3 data-vi="5. Kẻ xấu cũng có vụ án">5. Villains have cases too</h3><p data-vi="Mỗi kẻ xấu có một <b>Tội ác</b> để hoàn thành. Hãy chạm vào lá bài của chúng để xem, và ngăn chúng lại nếu có thể.">Every villain has a <b>Crime</b> to complete. Tap their card to read it, and stop it if you can.</p></div>
   <div class="panel"><h3 data-vi="6. Vòng vây 🕸️">6. The net 🕸️</h3><p data-vi="Từ vòng 8, mọi người đều mất máu, mỗi vòng một nhiều hơn (trùm mất gấp đôi). Phe cuối cùng còn đứng là phe thắng.">From round 8 everyone loses health, more each round (bosses lose double). The last side standing wins.</p></div>
+  <div class="panel"><h3 data-vi="Cốt truyện: Đêm vòng vây khép lại">Story: The Night of the Closing Net</h3><p data-vi="Năm chương về vụ đánh cắp <b>Cuốn sách Ngón nghề</b>. Thắng một chương để mở chương tiếp theo. Trong trận, người dẫn chuyện 🎙️ kể lại những gì xảy ra; bạn có thể tắt giọng nói bằng nút 🔊.">Five chapters about the stolen <b>Book of Methods</b>. Win a chapter to open the next one. During a battle the narrator 🎙️ tells what happens; the 🔊 button turns the voice off.</p></div>
   <div class="panel"><h3 data-vi="7. Tối thượng: 5 đấu 5">7. Ultimate: 5 vs 5</h3><p data-vi="Ở độ khó cao nhất, bạn dẫn dắt <b>năm thám tử</b> chống lại <b>năm kẻ xấu</b>: một siêu trùm hành động hai lần mỗi vòng, một trùm khác làm cánh tay phải, cùng Vodka, Chianti và Korn. Hãy hạ Vodka trước: hắn che chắn cho tất cả.">On the top level you lead <b>five detectives</b> against <b>five villains</b>: a super boss who acts twice a round, a second boss as the right hand, and Vodka, Chianti and Korn. Take down Vodka early: he covers everyone else.</p></div>
 </div>
 <details class="more"><summary data-vi="Sáu hiện trường">The six scenes</summary><div class="panel" id="brSceneList"></div></details>
@@ -103,6 +107,7 @@
 <script src="assets/fx.js"></script>
 <script src="assets/music.js"></script>
 <script src="assets/arena-kit.js"></script>
+<script src="assets/royale-story.js"></script>
 <script src="assets/royale.js"></script>
 </body>
 </html>

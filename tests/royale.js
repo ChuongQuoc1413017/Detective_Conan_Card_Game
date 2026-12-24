@@ -10,6 +10,13 @@ for (const S of Object.values(E.SCENES)) for (const p of ["n", "d", "v"]) assert
 for (const [k, c] of Object.entries(E.DET).concat(Object.entries(E.FOE))) for (const p of ["n", "m", "d", "s", "w"]) assert(c[p].length === 2 && c[p][0] && c[p][1], k + "." + p);
 for (const k of K) { const c = E.DET[k]; assert(c.in || c.when, k + " needs a circumstance"); (c.in || []).forEach(s => assert(E.SCENES[s], s)); }
 
+/* the story and the narrator: every line in both languages, and one for every detective, scene and villain */
+require("../assets/royale-story.js"); const { STORY, SAY } = globalThis.BR_STORY, two = p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.length > 5);
+assert.strictEqual(STORY.ch.length, 5);
+STORY.ch.forEach((c, i) => { for (const p of [c.n, c.blurb, c.mid, c.win, c.lose, ...c.pages]) assert(two(p), "chapter " + (i + 1)); assert(c.pages.length === 3); assert(c.five || c.foes.every(f => E.FOE[f])); });
+const lines = o => Array.isArray(o) ? o : Object.values(o).flatMap(lines); for (const p of lines(SAY)) { assert(two(p), JSON.stringify(p)); assert.strictEqual((p[0].match(/\{\w\}/g) || []).sort().join(), (p[1].match(/\{\w\}/g) || []).sort().join(), "the same names in both languages: " + p[0]); assert(p[0].length < 115 && p[1].length < 115, "too long to read in a battle: " + p[0]); }
+for (const k of K) assert(SAY.method[k], k); for (const k of E.SKEYS) assert(SAY.scene[k], k); for (const k of E.BOSSES.concat("gang", "five")) assert(SAY.start[k], k);
+
 /* methods work only in their circumstance, once a round, and do not use up the action */
 let st = fresh(["conan", "heiji", "ran"], ["gin"], "storm");
 assert.strictEqual(E.can(st, 0, "method", 0), "circ"); assert.strictEqual(E.act(st, 0, "method", 0), "circ");

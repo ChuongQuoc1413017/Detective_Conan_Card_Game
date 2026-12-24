@@ -108,8 +108,9 @@ var E = (function () {
      level: how much health the villains have */
   var RULES = { start: 2, deduce: 5, deduceDmg: 5, shift: 2, guard: 3, net: 8, drag: 25, level: { easy: 0.75, normal: 1, hard: 1.25, ultimate: 0.93 },
     /* ultimate: five against five. A super boss leads and acts twice; a second boss is the right hand, with less health and one move.
-       aide: the right hand's share of health · lead: the leader's · sweep: how much weaker a hit on all five is */
-    five: { lead: 0.75, aide: 0.4, sweep: 1 } };
+       aide: the right hand's share of health · lead: the leader's · sweep: how much weaker a hit on all five is ·
+       story: health in the last chapter of the story, where Easy, Normal and Hard also apply */
+    five: { lead: 0.75, aide: 0.4, sweep: 1, story: 0.7 } };
 
   /* ---- helpers ---- */
   function rnd(st, n) { st.seed = (st.seed * 48271) % 2147483647; return st.seed % n; }
@@ -194,7 +195,7 @@ var E = (function () {
   /* the five villains of an ultimate battle: the leader first, then the right hand and the three criminals */
   function five(lead, aide) { return [{ k: lead, lead: 1 }, { k: aide, aide: 1 }].concat(GANG); }
   function newGame(team, foesK, level, seed) {
-    var L = RULES.level[level] || RULES.level.normal;
+    var L = (RULES.level[level] || RULES.level.normal) * (team.length > 3 && level !== "ultimate" ? RULES.five.story : 1);
     var st = { seed: seed || 1 + Math.floor(Math.random() * 2147483000), level: level, round: 1, ev: RULES.start, bag: [], opts: [], forced: "", by: "", seen: {}, T: [], F: [], log: [], fx: [], over: null, lost: 0, smoke: 0, counter: -1, missed: 0, shifted: 0, kinds: {}, q: null, five: team.length > 3 ? 1 : 0 };
     team.forEach(function (k) { var d = DET[k]; st.T.push({ k: k, hp: d.hp, max: d.hp, at: d.at, wit: d.wit, left: 1, used: 0, stun: 0, guard: 0, solved: 0, hurt: -1, hits: 0, fought: 0, looked: 0, shielded: 0, healed: 0, dealt: 0, uses: 0, trio: 0 }); });
     foesK.forEach(function (x) { var k = x.k || x, f = FOE[k], V = RULES.five, hp = Math.round(f.hp * L * (x.aide ? V.aide : x.lead ? V.lead : 1)); st.F.push({ k: k, boss: f.boss && !x.aide ? 1 : 0, hp: hp, max: hp, at: f.at, al: f.al, open: 0, stun: 0, turned: 0, charged: 0, solved: 0, stole: 0, stuns: 0, calm: -1, plan: [] }); });
@@ -340,7 +341,11 @@ var ERR = {
 };
 function errText(e) { return T(ERR[e] || [e, e]); }
 var COL = { blue: "#1f5fbf", green: "#1f8a3b", white: "#8f98ac", red: "#c62828", yellow: "#c99700", black: "#3a3a46" };
-var G = null, busy = false, ui = { sel: "d0", ask: null }, foeTurn = false, hurry = false, TEAM = ["conan", "heiji", "ran"], LAST = "conan", MODE = "boss";
+var G = null, busy = false, ui = { sel: "d0", ask: null }, foeTurn = false, hurry = false, TEAM = ["conan", "heiji", "ran"], LAST = "conan", MODE = "story";
+var STORY = window.BR_STORY.STORY, SAY = window.BR_STORY.SAY, CH = 0, DONE = 0;
+/* how many chapters are finished, kept in this browser; the next one opens after a win */
+try { DONE = Math.max(0, Math.min(5, +JSON.parse(localStorage.getItem("conanRoyale") || "{}").done || 0)); } catch (e) {} CH = Math.min(DONE, 4);
+function told() { return MODE === "story" ? STORY.ch[CH] : null; }
 function pic(im, cls) { return '<img class="' + (cls || "") + '" src="Card_List/small/' + im + '.webp" alt="" decoding="async" draggable="false" onerror="this.onerror=function(){this.remove()};this.src=this.src.replace(\'/small/\',\'/\')">'; }
 function first(n) { return n === "Kid the Phantom Thief" || n === "Siêu đạo chích Kid" ? "Kid" : n.split(" ")[0]; }
 
@@ -379,22 +384,25 @@ function caseCard(kind, k, live) {
 }
 
 /* ---------- the start menu, laid out like the Play page's ---------- */
-function need() { return $("brLevel").value === "ultimate" ? 5 : 3; }
+function need() { return MODE === "story" ? (told().five ? 5 : 3) : $("brLevel").value === "ultimate" ? 5 : 3; }
 function menu() {
-  var N = need(), ult = N === 5; if (TEAM.length > N) TEAM.length = N;
+  var st = told(), N = need(), ult = N === 5; $("brUlt").hidden = $("brUlt").disabled = !!st; if (st && $("brLevel").value === "ultimate") $("brLevel").value = "normal";
+  if (TEAM.length > N) TEAM.length = N;
   $("brPickH").textContent = ult ? L("Choose five detectives", "Chọn năm thám tử") : L("Choose three detectives", "Chọn ba thám tử");
-  $("brSeg").hidden = ult; $("brBossL").textContent = ult ? L("Their leader", "Kẻ cầm đầu") : L("Super boss", "Siêu trùm");
+  $("brChap").hidden = !st;
+  put($("brChap"), st ? STORY.ch.map(function (c, i) { var lock = i > DONE; return '<button type="button" class="br-ch" data-ch="' + i + '" aria-pressed="' + (i === CH) + '"' + (lock ? " disabled" : "") + "><i>" + (i < DONE ? "✓" : lock ? "🔒" : i + 1) + "</i><span><b>" + esc(T(c.n)) + "</b><small>" + (lock ? L("Finish the chapter before it", "Hãy hoàn thành chương trước") : esc(T(c.blurb))) + "</small></span></button>"; }).join("") : "");
+  $("brBossL").textContent = ult ? L("Their leader", "Kẻ cầm đầu") : L("Super boss", "Siêu trùm");
   put($("brPicks"), Object.keys(E.DET).map(function (k) {
     var D = E.DET[k], at = TEAM.indexOf(k);
     return '<button type="button" class="pm-tile dk-' + D.col + '" data-pick="' + k + '" aria-pressed="' + (at > -1) + '"><span class="pm-art">' + pic(D.im) + (at > -1 ? '<i class="br-no">' + (at + 1) + "</i>" : "") + "</span><b>" + esc(T(D.n)) + "</b></button>";
   }).join(""));
   put($("brAbout"), caseCard("d", LAST));
   document.querySelectorAll("#brSeg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === MODE)); });
-  $("brBossWrap").hidden = MODE !== "boss" && !ult;
+  $("brBossWrap").hidden = !!st || (MODE !== "boss" && !ult); $("brWho").hidden = !!st;
   var s = $("brBoss"), v = s.value || "random";
   s.innerHTML = '<option value="random">' + L("Random", "Ngẫu nhiên") + "</option>" + E.BOSSES.map(function (k) { return '<option value="' + k + '">' + esc(T(E.FOE[k].n)) + " · " + esc(T(E.FOE[k].m)) + "</option>"; }).join(""); s.value = v;
   $("brWho").textContent = ult ? L("Five against five: a super boss, a second boss as the right hand, Vodka, Chianti and Korn.", "Năm đấu năm: một siêu trùm, một trùm khác làm cánh tay phải, Vodka, Chianti và Korn.") : MODE === "boss" ? (v === "random" ? L("Rum, Gin or Vermouth: a boss has a lot of health and acts twice a round.", "Rum, Gin hoặc Vermouth: trùm có rất nhiều máu và hành động hai lần mỗi vòng.") : T(E.FOE[v].d) + " " + L("Acts twice a round.", "Hành động hai lần mỗi vòng.")) : L("Vodka, Chianti and Korn: three criminals who cover for each other.", "Vodka, Chianti và Korn: ba tên tội phạm che chắn cho nhau.");
-  $("brPlay").textContent = TEAM.length < N ? L("Pick " + (N - TEAM.length) + " more", "Chọn thêm " + (N - TEAM.length)) : L("Start the battle", "Vào trận"); $("brPlay").disabled = TEAM.length < N;
+  $("brPlay").textContent = TEAM.length < N ? L("Pick " + (N - TEAM.length) + " more", "Chọn thêm " + (N - TEAM.length)) : st ? L("Play chapter ", "Chơi chương ") + (CH + 1) : L("Start the battle", "Vào trận"); $("brPlay").disabled = TEAM.length < N;
 }
 $("brPicks").addEventListener("click", function (e) {
   var b = e.target.closest("[data-pick]"); if (!b) return;
@@ -404,16 +412,17 @@ $("brPicks").addEventListener("click", function (e) {
 });
 $("brRandom").addEventListener("click", function () { var a = Object.keys(E.DET); TEAM = []; while (TEAM.length < need()) TEAM.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]); LAST = TEAM[0]; menu(); });
 $("brSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { MODE = b.dataset.v; menu(); } });
+$("brChap").addEventListener("click", function (e) { var b = e.target.closest("[data-ch]"); if (b && !b.disabled) { CH = +b.dataset.ch; menu(); } });
 $("brBoss").addEventListener("change", menu); $("brLevel").addEventListener("change", menu);
 
 /* ---------- game flow ---------- */
 /* the battle waits while you are away from the table */
 var AWAY = [];
 function sleep(ms) { return new Promise(function (r) { setTimeout(function () { if (K.on()) r(); else AWAY.push(r); }, ms); }); }
-function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, onLeave: function () { $("brStage").classList.add("idle"); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, changed: function () { hush(); render(); }, onLeave: function () { hush(); $("brStage").classList.add("idle"); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 function pages() {
-  return [{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
-    { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }];
+  return (G && G.ch !== undefined ? [{ l: L("The story so far", "Câu chuyện đến giờ"), h: function () { var c = STORY.ch[G.ch]; return "<p><b>" + esc(T(c.n)) + "</b></p>" + c.pages.map(function (p) { return "<p>" + esc(T(p)) + "</p>"; }).join(""); } }] : []).concat([{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
+    { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }]);
 }
 /* what a scene does to each team: yours in blue, theirs in orange */
 function sides(S) { return '<span class="br-side me"><i>🕵️</i>' + T(S.d) + '</span><span class="br-side op"><i>🎩</i>' + T(S.v) + "</span>"; }
@@ -421,17 +430,81 @@ function scenesHtml() { return '<ul class="br-scenes">' + E.SKEYS.map(function (
 function newGame() {
   openTable(); K.forget();
   var v = $("brBoss").value, b = v === "random" ? E.BOSSES[Math.floor(Math.random() * 3)] : v, o = E.BOSSES.filter(function (k) { return k !== b; });
-  var f = need() === 5 ? E.five(b, o[Math.floor(Math.random() * 2)]) : MODE === "gang" ? E.GANG : [b];
-  G = E.newGame(TEAM, f, $("brLevel").value); G.fx.length = 0; busy = foeTurn = hurry = false; ui = { sel: "d0", ask: null }; $("brOver").hidden = true; render();
-  FX.banner(L("Round 1", "Vòng 1"), E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n), "me");
+  var ch = told(), f = need() === 5 ? E.five(ch ? "gin" : b, ch ? "vermouth" : o[Math.floor(Math.random() * 2)]) : ch ? ch.foes : MODE === "gang" ? E.GANG : [b];
+  G = E.newGame(TEAM, f, $("brLevel").value); G.fx.length = 0; G.low = {}; if (ch) G.ch = CH; busy = foeTurn = hurry = false; ui = { sel: "d0", ask: null }; $("brOver").hidden = true; line = null; render();
+  if (ch) pageUp(0); else opening();
+}
+function opening() {
+  var s = E.SCENES[G.scene]; FX.banner(L("Round 1", "Vòng 1"), s.e + " " + T(s.n), "me");
+  say(SAY.start[G.T.length > 3 ? "five" : G.F.length > 1 ? "gang" : G.F[0].k], 2); render();
 }
 /* with ten cards on the table the villains move quicker, and "Speed up" plays the rest of their moves without waiting */
 function many() { return G && G.T.length > 3; }
 function pause(ms) { return sleep(hurry ? 40 : FX.on() ? FX.dur(ms) : Math.min(ms, 200)); }
 function el(x) { return $("brTable").querySelector('[data-u="' + x + '"]'); }
+/* ---------- the story: the pages before a chapter's battle ---------- */
+var PG = -1;
+function pageUp(n) {
+  var c = STORY.ch[CH], b = $("brStory"); PG = n;
+  if (n >= c.pages.length) { closeStory(); return; }
+  var art = c.five ? ["vermouth", "gin", "rum"] : c.foes;
+  put(b, '<div class="br-page" role="dialog" aria-modal="true" aria-label="' + esc(T(c.n)) + '"><div class="br-pics">' + art.map(function (k) { return pic(E.FOE[k].im); }).join("") + '</div><div class="br-words"><small>' + esc(T(STORY.title)) + " · " + L("Chapter ", "Chương ") + (CH + 1) + "</small><h3>" + esc(T(c.n)) + "</h3><p>" + esc(T(c.pages[n])) + '</p><div class="br-dots" aria-hidden="true">' + c.pages.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns"><button type="button" class="btn ghost" data-a="skipstory">' + L("Skip", "Bỏ qua") + '</button><button type="button" class="btn gold" data-a="nextpage">' + (n === c.pages.length - 1 ? L("To the battle", "Vào trận") : L("Next", "Tiếp")) + "</button></div></div></div>");
+  b.hidden = false; speak(T(c.pages[n]), true); var x = b.querySelector('[data-a="nextpage"]'); if (x) x.focus({ preventScroll: true });
+}
+function closeStory() { PG = -1; $("brStory").hidden = true; put($("brStory"), ""); /* lets go of its pictures */ hush(); if (G) opening(); }
+
+/* ---------- the narrator: one line at a time beside the Case card, spoken if this device has a voice for the language ---------- */
+var line = null, turnOf = {}, VOICES = [], canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+var PICKED = {}, SAID = null;
+function voices() { PICKED = {}; try { VOICES = speechSynthesis.getVoices() || []; } catch (e) { VOICES = []; } }
+if (canSpeak) { voices(); if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", function () { voices(); if (G && K.on()) panel(); }); }
+/* the most natural voice for the language; joke voices (macOS has many) never, and none at all means text only */
+var JOKE = /albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|fred|good news|jester|junior|kathy|organ|superstar|ralph|trinoids|whisper|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i;
+/* looked up once per language; some phones hand over their list late and without saying so, so an empty list is asked for again */
+function voice() {
+  if (!VOICES.length && canSpeak) voices();
+  if (PICKED[LANG]) return PICKED[LANG];
+  var best = null, top = 0;
+  VOICES.forEach(function (x) {
+    if (!x.lang || x.lang.toLowerCase().replace("_", "-").indexOf(LANG) !== 0 || JOKE.test(x.name)) return;
+    var v = 1 + (/natural|neural|premium|enhanced/i.test(x.name) ? 8 : 0) + (/google|siri|samantha|daniel|linh|hoaimy|namminh/i.test(x.name) ? 4 : 0) + (/en[-_](us|gb)|vi/i.test(x.lang) ? 2 : 0) + (x.localService ? 1 : 0);
+    if (v > top) { top = v; best = x; }
+  });
+  return PICKED[LANG] = best;
+}
+function speaks() { return canSpeak && FX.settings.voice && FX.settings.sound; }
+function hush() { if (canSpeak) try { speechSynthesis.cancel(); } catch (e) {} }
+function speak(text, now) {
+  if (!speaks() || !K.on() || document.hidden) return; var v = voice(); if (!v) return;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) { if (!now) return; speechSynthesis.cancel(); } var u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.03; u.volume = 0.95; SAID = u; /* kept, or some browsers drop it before it is spoken */ speechSynthesis.speak(u); } catch (e) {}
+}
+document.addEventListener("visibilitychange", function () { if (document.hidden) hush(); });
+/* pr: how important it is. A line stays long enough to be read; only a more important one may take its place sooner */
+function say(pair, pr, who) {
+  if (!pair || !G) return; var t = Date.now(); if (line && t < line.until && pr <= line.pr) return;
+  var n = turnOf[pair[0][0]] = (turnOf[pair[0][0]] || 0) + 1, p = pair[(n - 1) % pair.length], f = function (i) { return p[i].replace(/\{[df]\}/g, who ? who.n[i] : ""); };
+  line = { t: [f(0), f(1)], pr: pr, until: t + (hurry ? 500 : speaks() && voice() ? 700 + f(LANG === "vi" ? 1 : 0).length * 65 : 1500 + p[0].length * 28) };
+  put($("brNarr"), narrHtml()); speak(T(line.t), true);
+}
+function narrHtml() { return '<i aria-hidden="true">🎙️</i><p>' + (line ? esc(T(line.t)) : "") + "</p>" + (canSpeak && voice() ? '<button type="button" data-a="voice" aria-pressed="' + !!speaks() + '" aria-label="' + L("Narrator's voice", "Giọng kể") + '" title="' + L("Narrator's voice", "Giọng kể") + '">' + (speaks() ? "🔊" : "🔇") + "</button>" : ""); }
+/* picks the most important thing that just happened */
+function tell(list) {
+  var best = null, S = SAY; function b(p, pr, who) { if (p && (!best || pr > best.pr)) best = { p: p, pr: pr, who: who }; }
+  list.forEach(function (x) {
+    var d = x.i !== undefined && G.T[x.i] ? E.DET[G.T[x.i].k] : null, f = x.f !== undefined && G.F[x.f] ? E.FOE[G.F[x.f].k] : null;
+    if (x.t === "method") b(S.method[G.T[x.i].k], 3); else if (x.t === "deduce") b(S.deduce, 3, f); else if (x.t === "solved") b(S.solved, 5, d); else if (x.t === "crime") b(S.crime, 5, f);
+    else if (x.t === "ko") b(x.i !== undefined ? S.out : S.caught, 6, d || f); else if (x.t === "drag") b(S.drag, 4, f); else if (x.t === "net") b(S.net, 4); else if (x.t === "scene") b(S.scene[G.scene], 1);
+  });
+  G.F.forEach(function (f, j) { if (f.boss && f.hp > 0 && f.hp * 3 <= f.max && !G.low["f" + j]) { G.low["f" + j] = 1; b(S.foelow, 4, E.FOE[f.k]); } });
+  G.T.forEach(function (d, i) { if (d.hp > 0 && d.hp <= 3 && !G.low["d" + i]) { G.low["d" + i] = 1; b(S.low, 2, E.DET[d.k]); } });
+  if (G.ch !== undefined && G.round === 3 && !G.mid && list.some(function (x) { return x.t === "scene"; })) { G.mid = 1; b([STORY.ch[G.ch].mid], 5); }
+  if (best && !G.over) say(best.p, best.pr, best.who);
+}
+
 /* what just happened, shown on the table that is still on screen; then the redraw, then the numbers */
 async function show(me) {
-  var list = G.fx.splice(0), i, x;
+  var list = G.fx.splice(0), i, x, early = function (x) { return x.t === "method" || x.t === "deduce"; };
+  if (list.some(early)) tell(list.filter(early));
   for (i = 0; i < list.length; i++) {
     x = list[i]; if (!K.on() || !FX.on() || hurry) break;
     if (x.t === "method") { var D = E.DET[G.T[x.i].k]; await FX.cutin({ side: "me", color: COL[D.col], img: pic(D.im), name: T(D.m), gain: "", label: T(D.n).toUpperCase() }); }
@@ -439,7 +512,7 @@ async function show(me) {
     else if (x.t === "deduce") { FX.sound("clash"); await FX.cutin({ side: "me", color: "#c99700", img: pic(E.DET[G.T[E.alive(G)[0]].k].im), name: L("There is only one truth!", "Sự thật luôn chỉ có một!"), gain: "", label: L("DEDUCTION", "SUY LUẬN CHUNG") }); }
     if (G !== me) return false;
   }
-  render();
+  render(); tell(list.filter(function (x) { return !early(x); }));
   list.forEach(function (x, n) {
     var t = null, o = null, cls = "bad";
     if (x.t === "hitf") { o = el("f" + x.f); t = x.n ? "−" + x.n : L("no effect", "vô hiệu"); cls = x.n ? "good" : "bad"; } else if (x.t === "hitd") { o = el("d" + x.i); t = x.n ? "−" + x.n : L("blocked", "đỡ được"); cls = x.n ? "bad" : "good"; }
@@ -487,6 +560,12 @@ function finish() {
   var w = G.over.win, b = $("brOver"), names = G.F.map(function (f) { return T(E.FOE[f.k].n); }).join(", "), cs = G.T.filter(function (d) { return d.solved; }).length;
   b.querySelector("h3").textContent = w ? L("🏆 Case closed!", "🏆 Khép lại vụ án!") : L("The villains got away", "Kẻ xấu đã trốn thoát");
   b.querySelector("p").textContent = (w ? L("You caught ", "Bạn đã bắt được ") + names + L(" in round ", " ở vòng ") + G.round + "." : L("All your detectives are out in round ", "Cả đội thám tử bị loại ở vòng ") + G.round + ".") + " " + L("Cases solved: ", "Số Vụ án phá được: ") + cs + " / " + G.T.length + ".";
+  var c = G.ch !== undefined ? STORY.ch[G.ch] : null, last = G.ch === 4;
+  if (c && w && DONE < G.ch + 1) { DONE = G.ch + 1; try { localStorage.setItem("conanRoyale", JSON.stringify({ done: DONE })); } catch (e) {} menu(); }
+  $("brTale").hidden = !c; $("brTale").textContent = c ? T(w ? c.win : c.lose) : "";
+  if (c && w) b.querySelector("h3").textContent = last ? L("🏆 The Book is safe!", "🏆 Cuốn sách đã an toàn!") : L("🏆 Chapter ", "🏆 Hoàn thành chương ") + (G.ch + 1) + L(" complete!", "!");
+  $("brNext").hidden = !(c && w && !last); $("brAgain").className = "btn" + (c && w && !last ? " ghost" : "");
+  line = null; if (c) { put($("brNarr"), narrHtml()); speak(T(w ? c.win : c.lose), true); } else say(w ? SAY.win : SAY.lose, 9);
   if (K.on()) FX.celebrate({ win: w, title: w ? L("Case closed!", "Phá án!") : L("They escaped…", "Chúng thoát rồi…"), sub: esc(names) });
   setTimeout(function () { b.hidden = false; }, FX.on() && K.on() ? FX.dur(w ? 2600 : 1900) : 0);
 }
@@ -539,7 +618,7 @@ function panel() {
   else if (st.over) h = st.over.win ? L("Case closed!", "Khép lại vụ án!") : L("The villains got away.", "Kẻ xấu đã trốn thoát.");
   else if (busy) { var l = st.log[st.log.length - 1]; h = LANG === "vi" ? l.vi : l.en; }
   else h = E.alive(st).some(can) ? L("Each detective acts once a round. A lit method is free on top.", "Mỗi thám tử hành động một lần mỗi vòng. Ngón nghề đang sáng được dùng thêm miễn phí.") : L("Everyone has acted: end the round.", "Mọi người đã hành động: kết thúc vòng.");
-  $("brStatus").textContent = h;
+  $("brStatus").textContent = h; put($("brNarr"), narrHtml());
   if (st.over) b = btn(L("Play again", "Chơi lại"), "again", "", "gold wide");
   else if (foeTurn) b = btn("⏩ " + L("Speed up", "Tua nhanh"), "hurry", hurry ? "wait" : "", "ghost wide");
   else if (ui.ask && ui.ask.a === "shift") b = st.opts.map(function (k, t) { var O = E.SCENES[k]; return '<button type="button" class="btn ghost wide br-go" data-a="go:' + t + '"><i>' + O.e + "</i><span><b>" + T(O.n) + "</b>" + sides(O) + "</span></button>"; }).join("") + btn(L("Cancel", "Hủy"), "cancel", "", "ghost wide");
@@ -567,6 +646,8 @@ $("brStage").addEventListener("click", function (e) {
   var b = e.target.closest("[data-a]"); if (!b || !G || b.closest(".ar-sheet")) return;
   if (b.getAttribute("aria-disabled") === "true") { if (b.title) flash(b.title); return; }
   var p = b.dataset.a.split(":"), a = p[0], at = +ui.sel.slice(1);
+  if (a === "nextpage") { pageUp(PG + 1); return; } if (a === "skipstory") { closeStory(); return; }
+  if (a === "voice") { FX.settings.voice = !speaks(); if (FX.settings.voice) FX.settings.sound = true; FX.save(); hush(); put($("brNarr"), narrHtml()); if (line) speak(T(line.t), true); return; }
   if (a === "sel") { ui.sel = p[1]; ui.ask = null; render(); }
   else if (a === "t") { var q = ui.ask; if (q) doAct(q.i, q.a, +p[1]); }
   else if (a === "scenes") K.sheet('<b class="ar-h">' + L("Scenes", "Hiện trường") + "</b>" + scenesHtml(), "wide");
@@ -585,7 +666,7 @@ $("brStage").addEventListener("click", function (e) {
     if (who) { ui.sel = "d" + v.i; render(); } flash("💡 " + who + what + on);
   }
 });
-document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.ask) { ui.ask = null; render(); } });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && PG > -1) closeStory(); else if (e.key === "Escape" && ui.ask) { ui.ask = null; render(); } });
 /* drag a detective onto a villain to Confront it, or onto a teammate to Protect them */
 K.drag($("brTable"), function (n) {
   if (!G || busy || G.over) return null; var i = +n.dataset.u.slice(1), t = [];
@@ -595,10 +676,14 @@ K.drag($("brTable"), function (n) {
 });
 $("brPlay").addEventListener("click", newGame);
 $("brAgain").addEventListener("click", newGame);
-$("brLook").addEventListener("click", function () { $("brOver").hidden = true; });
-$("brResume").addEventListener("click", function () { openTable(); render(); });
-document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; menu(); $("brSceneList").innerHTML = scenesHtml(); if (G) render(); });
+$("brNext").addEventListener("click", function () {
+  /* the last chapter needs two more detectives: back to the menu to choose them */
+  CH = Math.min(4, G.ch + 1); hush(); if (need() > TEAM.length) { G = null; K.leave(); menu(); $("brResume").hidden = true; $("brSetup").scrollIntoView({ block: "start" }); } else newGame();
+});
+$("brLook").addEventListener("click", function () { $("brOver").hidden = true; hush(); });
+$("brResume").addEventListener("click", function () { openTable(); render(); if (PG > -1) pageUp(PG); });
+document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; hush(); menu(); if (PG > -1 && K.on()) pageUp(PG); $("brSceneList").innerHTML = scenesHtml(); if (G) render(); });
 menu(); $("brSceneList").innerHTML = scenesHtml();
 /* for checking from the browser console: BR.game() is the live battle */
-window.BR = { E: E, game: function () { return G; }, busy: function () { return busy; } };
+window.BR = { E: E, voice: voice, game: function () { return G; }, busy: function () { return busy; } };
 })();

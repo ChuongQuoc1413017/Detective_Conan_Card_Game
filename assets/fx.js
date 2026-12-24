@@ -7,7 +7,7 @@
 "use strict";
 var KEY="conanFx";
 var reduce=false;try{reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
-var S={anim:true,speed:1,sound:true,music:null}; /* music: see assets/music.js */
+var S={anim:true,speed:1,sound:true,music:null,voice:true}; /* music: see assets/music.js */
 try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");
   /* before version 2 the defaults were off and got saved along with any other change, so an old "off" that was only the default is dropped */
   if(saved&&!saved.v){delete saved.sound;if(reduce)delete saved.anim}

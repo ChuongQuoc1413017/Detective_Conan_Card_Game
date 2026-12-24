@@ -52,6 +52,7 @@ function menu(){
   var s=sheet('<b class="ar-h">'+L("Menu","Trình đơn")+'</b><div class="setbox">'+row(L("Animations","Hoạt ảnh"),b("anim",true,L("On","Bật"))+b("anim",false,L("Off","Tắt")))+
     row(L("Speed","Tốc độ"),b("speed",1.6,L("Slow","Chậm"))+b("speed",1,L("Normal","Vừa"))+b("speed",.55,L("Fast","Nhanh")))+row(L("Sound","Âm thanh"),b("sound",true,L("On","Bật"))+b("sound",false,L("Off","Tắt")))+
     (window.ConanMusic?row(L("Music","Nhạc nền"),mb(true,L("On","Bật"))+mb(false,L("Off","Tắt"))):"")+
+    (cur.o.voice?row(L("Narrator's voice","Giọng kể"),b("voice",true,L("On","Bật"))+b("voice",false,L("Off","Tắt"))):"")+
     '</div><div class="pbtns">'+pages.map(function(p,i){return '<button type="button" class="btn ghost" data-k="page" data-v="'+i+'">'+p.l+"</button>"}).join("")+
     '<button type="button" class="btn ghost" data-k="lang">'+(html.lang==="vi"?"English":"Tiếng Việt")+'</button><button type="button" class="btn" data-k="leave">'+L("Leave the table","Rời bàn chơi")+"</button></div>");
   s.__pages=pages;
@@ -67,7 +68,7 @@ document.addEventListener("click",function(e){
   else if(k==="leave")leave();
   else if(k==="page"){var p=s.__pages[+v];sheet('<b class="ar-h">'+p.l+"</b>"+p.h(),"wide")}
   else if(k==="lang"){var g=document.querySelector('[data-langsw] [data-l="'+(html.lang==="vi"?"en":"vi")+'"]');if(g)g.click();menu()}
-  else if(k==="set"){var q=v.split(":");FX.settings[q[0]]=q[1]==="true"?true:q[1]==="false"?false:+q[1];FX.save();look();tune();if(q[0]==="sound"&&q[1]==="true")FX.sound("badge");menu()}
+  else if(k==="set"){var q=v.split(":");FX.settings[q[0]]=q[1]==="true"?true:q[1]==="false"?false:+q[1];FX.save();look();tune();if(cur.o.changed)cur.o.changed();if(q[0]==="sound"&&q[1]==="true")FX.sound("badge");menu()}
 });
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur){if(DRAG)dragEnd();else closeSheet()}});
 
