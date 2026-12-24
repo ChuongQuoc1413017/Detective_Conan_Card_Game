@@ -696,7 +696,7 @@ var $ = function (id) { return document.getElementById(id); };
 
 var DECK_VI = { conan: "Conan", org: "Tổ chức Áo Đen", heiji: "Heiji Hattori", kid: "Siêu đạo chích Kid", akai: "Akai", amuro: "Amuro" };
 var CARD_COL = { blue: "#3f7fe8", black: "#4a4458", green: "#2f9d5b", white: "#b9bccb", red: "#d6453d", yellow: "#d9a516" };
-var SEAT_COL = ["#f2c14e", "#3ecf8e", "#5aa9ff", "#ff6fb1"];
+var SEAT_COL = ["#58c4ff", "#3ecf8e", "#ff8a66", "#c9a4ff"]; /* you are blue and the rival across from you orange, as on the Play table */
 var SEAT = [["South", "Nam"], ["West", "Tây"], ["North", "Bắc"], ["East", "Đông"]];
 var ERR = {
   nocard: ["That card is not there.", "Không có lá đó."], usedhand: ["You already played a card from hand this turn.", "Bạn đã đánh một lá từ tay trong lượt này."],
@@ -937,7 +937,7 @@ function seatHead(pi) {
   var P = G.s.P[pi], on = G.s.turn === pi && !G.s.over, c = ui.attackFrom, hit = pi !== HUMAN && c !== null && !P.out && !dry("attack", { c: c, o: pi, t: "case" });
   return '<div class="cl-shead">' + face(P.key, "big", SEAT_COL[pi], pLabel(pi)) + "<div><b>" + esc(pi === HUMAN ? pLabel(pi) : seatName(pi)) + '</b><span class="cl-dk"> · ' + esc(deckName(P.key)) + "</span>" +
     (on && pi !== HUMAN ? ' <span class="cl-now">…</span>' : "") + "</div></div>" +
-    '<div class="cl-evi' + (hit ? " pickable" : "") + '"' + (hit ? ' data-a="atk:' + pi + ':case" role="button" tabindex="0"' : "") + '><b class="big" data-n="' + pi + '" data-c="' + P.ev.length + '">' + P.ev.length + " / " + P.lv + "</b>" + K.pips(P.ev.length, P.lv) + "</div>" +
+    '<div class="cl-evi' + (hit ? " pickable" : "") + '"' + (hit ? ' data-a="atk:' + pi + ':case" role="button" tabindex="0"' : "") + '><b class="big" data-n="' + pi + '" data-c="' + P.ev.length + '">' + P.ev.length + " / " + P.lv + "</b>" + K.crow(P.ev.length, P.lv) + "</div>" +
     '<div class="cl-stats" data-zone="deck' + pi + '">' + statLine(pi) + "</div>";
 }
 function renderRival(pi) {
@@ -1053,6 +1053,7 @@ function renderLog() {
 }
 function render() {
   if (!G) return;
+  K.mood(G, G.s.P.map(function (P, pi) { return { sol: P.ph === "solution", near: !G.s.over && P.lv - P.ev.length <= 1, mine: pi === HUMAN }; }));
   K.redraw($("clTable"), "table", function () { [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); });
   renderActs(); renderNotes(); renderLog(); renderSheet();
   $("clStatus").textContent = statusText();
@@ -1154,19 +1155,19 @@ function startPlay() { G = null; newGame(); }
 $("clResume").addEventListener("click", function () { openTable(); render(); });
 $("clLook").addEventListener("click", function () { $("clOver").hidden = true; });
 $("clPlay").addEventListener("click", startPlay);
-/* the start screen: tap a face to pick your detective; the game begins only when you press Play */
+/* the start menu, laid out like the Play page's; the game begins only when you press Play */
 var DECK_COLOR = { conan: ["Blue deck", "Bộ bài xanh dương"], org: ["Black deck", "Bộ bài đen"], heiji: ["Green deck", "Bộ bài xanh lá"],
   kid: ["White deck", "Bộ bài trắng"], akai: ["Red deck", "Bộ bài đỏ"], amuro: ["Yellow deck", "Bộ bài vàng"] };
 function renderPicks() {
-  var cur = $("clDeck").value;
-  $("clPicks").innerHTML = Object.keys(DECKS).map(function (k) {
-    return '<button type="button" class="cl-pick1' + (k === cur ? " on" : "") + '" role="radio" aria-checked="' + (k === cur) + '" data-pick="' + k + '">' + face(k, "pick", k === cur ? "#3ee089" : "#c9b48e") +
-      "<b>" + esc(E.SUS[k].n[li()]) + "</b><small>" + esc(L(DECK_COLOR[k][0], DECK_COLOR[k][1])) + "</small></button>";
-  }).join("");
+  var k = $("clDeck").value, nm = E.SUS[k].n[li()];
+  $("clPicks").innerHTML = K.tiles(Object.keys(DECKS).map(function (q) { return { k: q, name: E.SUS[q].n[li()], color: DECKS[q].color }; }), k);
+  $("clAbout").className = "pm-about dk-" + DECKS[k].color;
+  $("clAbout").innerHTML = "<p><b>" + esc(nm) + "</b> · " + esc(L(DECK_COLOR[k][0], DECK_COLOR[k][1])) + "</p><p>" + L("You play this character's deck, and they are also one of the suspects. The three bots take three of the others.", "Bạn chơi bộ bài của nhân vật này, và họ cũng là một nghi phạm. Ba bot lấy ba nhân vật khác.") + "</p>";
+  $("clPlay").textContent = L("Play ", "Chơi ") + nm;
 }
 $("clPicks").addEventListener("click", function (e) {
   var b = e.target.closest("[data-pick]"); if (!b) return;
-  $("clDeck").value = b.getAttribute("data-pick"); renderPicks();
+  $("clDeck").value = b.getAttribute("data-pick"); renderPicks(); $("clPicks").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
 });
 $("clDeck").addEventListener("change", renderPicks);
 $("clAgain").addEventListener("click", function () { G = null; newGame(); });

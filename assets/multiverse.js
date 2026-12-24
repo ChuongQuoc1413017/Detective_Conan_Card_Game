@@ -469,7 +469,7 @@ var $ = function (id) { return document.getElementById(id); };
 
 var DECK_VI = { conan: "Conan", org: "Tổ chức Áo Đen", heiji: "Heiji Hattori", kid: "Siêu đạo chích Kid", akai: "Akai", amuro: "Amuro" };
 var CARD_COL = { blue: "#3f7fe8", black: "#4a4458", green: "#2f9d5b", white: "#c9ccd9", red: "#d6453d", yellow: "#d9a516" };
-var SIDE_COL = ["#f2c14e", "#e0569b"];
+var SIDE_COL = ["#58c4ff", "#ff8a66"]; /* yours and the opponent's, as on the Play table */
 var ERR = {
   nocard: ["That card is not there.", "Không có lá đó."], usedhand: ["You already played from hand this turn.", "Bạn đã đánh bài từ tay trong lượt này."],
   level: ["Its level is higher than your FILE count.", "Cấp của lá cao hơn số lá FILE."], full: ["Scene is full: pick a character to switch out.", "Hiện trường đã đầy: chọn một nhân vật để đổi."],
@@ -695,7 +695,7 @@ function strip(P, pi, side, pick) {
   var pt = P.pt === "active" ? L("partner ready", "cộng sự sẵn sàng") : P.pt === "file" ? L("partner in FILE", "cộng sự ở FILE") : L("partner asleep", "cộng sự ngủ");
   return '<div class="tstrip' + (pick ? " pickable" : "") + '"' + (pick ? ' data-a="atk:case" role="button" tabindex="0"' : "") + '><span class="tpt pos-' + P.pt + '" title="' + esc(DECKS[P.key].partner.n + " · " + pt) + '">' + K.pic(K.PARTNER[P.key]) + "</span>" +
     '<span class="tname"><b>' + esc(pName(pi)) + "</b><small>" + esc(deckName(P.key)) + " · " + pt + "</small></span>" +
-    '<span class="tev"><b class="big" data-n="' + pi + '" data-c="' + P.ev.length + '">' + P.ev.length + " / " + P.lv + "</b>" + K.pips(P.ev.length, P.lv) + "</span>" +
+    '<span class="tev"><b class="big" data-n="' + pi + '" data-c="' + P.ev.length + '">' + P.ev.length + " / " + P.lv + "</b>" + K.crow(P.ev.length, P.lv) + "</span>" +
     '<span class="tnum" title="FILE"><b>' + E.fileCount(P) + "</b>FILE</span>" + '<span class="tnum" data-zone="deck' + pi + '"><b>' + P.deck.length + "</b>" + L("Deck", "Bộ bài") + "</span>" +
     (side === "op" ? '<span class="tnum" data-zone="hand' + pi + '"><b>' + P.hand.length + "</b>" + L("Hand", "Tay") + "</span>" : "") +
     '<span class="tph' + (P.ph === "solution" ? " hotx" : "") + '">' + (P.ph === "solution" ? L("Solution phase", "Giai đoạn giải đáp") : L("Case phase", "Giai đoạn vụ án")) + "</span></div>";
@@ -740,7 +740,7 @@ function actsHtml(T) {
   if (T.mine && ui.attackFrom !== null) return ask(esc(me.scene[ui.attackFrom].n) + L(": attack what?", ": tấn công gì?"),
     cancel + btn(L("Their case: take 1 evidence", "Vụ án của họ: lấy 1 chứng cứ"), "atk:case", dryErr("attack", { c: ui.attackFrom, t: "case" })) +
     op.scene.map(function (c, j) { return c.st === "active" ? "" : btn(esc(c.n) + " (AP " + c.ap + ")", "atk:" + j, dryErr("attack", { c: ui.attackFrom, t: j })); }).join(""));
-  if (T.mine && ui.travelFrom !== null) return ask(L("Pick a table on the map", "Chọn một bàn trên bản đồ"), "</div><p>" + L("🟢 another present table: it joins you there. 🔵 a past table: a new timeline starts from that turn. Leaving ends your turn on this table.", "🟢 bàn hiện tại khác: nhân vật tham gia ở đó. 🔵 bàn quá khứ: dòng thời gian mới bắt đầu từ lượt đó. Rời đi sẽ kết thúc lượt ở bàn này.") + '</p><div class="pbtns">' + cancel);
+  if (T.mine && ui.travelFrom !== null) return ask(L("Pick a table on the map", "Chọn một bàn trên bản đồ"), "</div><p>" + L("🟢 another present table: it joins you there. 🟣 a past table: a new timeline starts from that turn. Leaving ends your turn on this table.", "🟢 bàn hiện tại khác: nhân vật tham gia ở đó. 🟣 bàn quá khứ: dòng thời gian mới bắt đầu từ lượt đó. Rời đi sẽ kết thúc lượt ở bàn này.") + '</p><div class="pbtns">' + cancel);
   if (T.mine && ui.switchFor !== null) return ask(L("Your Scene is full: who leaves?", "Hiện trường đã đầy: ai rời đi?"), me.scene.map(function (c, i) { return btn(esc(c.n) + " (AP " + c.ap + ")", "sw:" + i, ""); }).join("") + cancel);
   var z = ui.sel && ui.sel.charAt(0), i = ui.sel && +ui.sel.slice(1), c = z === "s" ? me.scene[i] : z === "h" ? me.hand[i] : z === "o" ? op.scene[i] : null;
   if (c) {
@@ -802,7 +802,13 @@ K.drag($("mvPlay"), function (el) {
 /* ---------- HUD ---------- */
 var flashT = null;
 function flash(msg, good) { var f = $("mvFlash"); f.textContent = msg; f.className = "mv-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3000); }
-function render() { $("mvPlay").classList.toggle("trip", ui.travelFrom !== null); hud(); renderPanel(); renderLog(); dirty = true; }
+/* a case in its solution phase on any newest table darkens the wall */
+function mood() {
+  var out = [];
+  for (var l = G.s.minL; l <= G.s.maxL; l++) { var r = E.rec(G.s, l, E.endPly(G.s.tl[l])); r.s.P.forEach(function (P, pi) { out.push({ sol: P.ph === "solution", near: !G.s.over && P.lv - P.ev.length <= 1, mine: G.mode === "duo" || pi === G.human }); }); }
+  K.mood(G, out);
+}
+function render() { $("mvPlay").classList.toggle("trip", ui.travelFrom !== null); if (G) mood(); hud(); renderPanel(); renderLog(); dirty = true; }
 function hud() {
   if (!G) return;
   var pi = owner(), chip = $("mvTurn");
@@ -811,7 +817,7 @@ function hud() {
   var st = $("mvStatus"), msg, cls = "", req = G.s.over ? [] : E.required(G.s, pi);
   if (G.s.over) msg = L("Game over. Look around the map, or play again.", "Hết ván. Xem lại bản đồ, hoặc chơi ván mới.");
   else if (G.busy || !isHumanTurn()) msg = L("🤖 The bot is playing its tables…", "🤖 Bot đang chơi các bàn của nó…");
-  else if (ui.travelFrom !== null) msg = L("🌌 Tap where to travel: 🟢 another present table · 🔵 a past table (splits a new timeline).", "🌌 Chạm nơi muốn du hành: 🟢 bàn hiện tại khác · 🔵 bàn quá khứ (tách dòng thời gian mới).");
+  else if (ui.travelFrom !== null) msg = L("🌌 Tap where to travel: 🟢 another present table · 🟣 a past table (splits a new timeline).", "🌌 Chạm nơi muốn du hành: 🟢 bàn hiện tại khác · 🟣 bàn quá khứ (tách dòng thời gian mới).");
   else if (canSubmit()) { msg = L("✔ The present has moved on. Press Submit, or keep playing other glowing tables.", "✔ Hiện tại đã qua. Bấm Nộp lượt, hoặc chơi tiếp các bàn sáng khác."); cls = "good"; }
   else msg = L("Play your turn on every glowing table at the present line, and end the turn there (" + req.length + " left).", "Chơi lượt của bạn trên mọi bàn sáng ở vạch hiện tại và kết thúc lượt ở đó (còn " + req.length + ").");
   st.textContent = msg; st.className = "mv-status " + cls;
@@ -875,7 +881,21 @@ function pickBoard(sx, sy) {
 }
 
 /* ---------- drawing ---------- */
-var STARS = []; for (var si = 0; si < 170; si++) STARS.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.3 + 0.3, d: Math.random() * 0.6 + 0.2, a: Math.random() * 0.6 + 0.25 });
+/* the map hangs on the same blue brick wall as the tables; each table is a dark mat with police tape */
+var BRICK = null, TAPE = null;
+function pattern(w, h, paint) { var c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")); return ctx.createPattern(c, "repeat"); }
+function bricks() {
+  return pattern(88, 44, function (g) {
+    g.fillStyle = "rgba(255,255,255,.012)"; g.fillRect(24, 3, 62, 18); g.fillRect(0, 25, 65, 17);
+    g.strokeStyle = "rgba(3,12,36,.6)"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 1); g.lineTo(88, 1); g.moveTo(0, 23); g.lineTo(88, 23); g.moveTo(22, 0); g.lineTo(22, 22); g.moveTo(66, 22); g.lineTo(66, 44); g.stroke();
+  });
+}
+function tapes() {
+  return pattern(16, 16, function (g) {
+    g.fillStyle = "#14130c"; g.fillRect(0, 0, 16, 16); g.fillStyle = "#a3891d";
+    [-16, 0, 16].forEach(function (x) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x + 8, 16); g.lineTo(x + 24, 0); g.lineTo(x + 16, 0); g.fill(); });
+  });
+}
 var fxList = [];
 function fxAt(l, p, big) { var o = boardPos(l, p); fxList.push({ x: o.x + BW / 2, y: o.y + BH / 2, t0: performance.now(), big: big }); dirty = true; if (big && FX.rift && K.on()) FX.rift(L("New timeline!", "Dòng thời gian mới!"), L("The past has changed", "Quá khứ đã thay đổi")); }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -909,7 +929,7 @@ function drawCard(c, x, y, w, h, deckKey) {
     rr(x, y, w, h, 5); ctx.save(); ctx.clip();
     ctx.drawImage(pic, 0, ih * 0.1, iw, Math.min(sh, ih * 0.9), x, y, w, h - 13);
     ctx.fillStyle = "#101c33"; ctx.fillRect(x, y + h - 13, w, 13); ctx.restore();
-    ctx.lineWidth = c.tr ? 2.5 : 1.5; ctx.strokeStyle = c.tr ? "#4fb6ff" : "rgba(255,255,255,.55)"; rr(x, y, w, h, 5); ctx.stroke();
+    ctx.lineWidth = c.tr ? 2.5 : 1.5; ctx.strokeStyle = c.tr ? "#c08bff" : "rgba(255,255,255,.55)"; rr(x, y, w, h, 5); ctx.stroke();
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 9px 'Nunito',system-ui,sans-serif";
     ctx.fillText(c.ap / 1000 + "k · " + c.lp, x + w / 2, y + h - 6);
     if (asleep) { ctx.font = "13px sans-serif"; ctx.fillText("💤", x + w - 10, y + 10); }
@@ -921,7 +941,7 @@ function drawCard(c, x, y, w, h, deckKey) {
   ctx.globalAlpha *= sleep ? 0.55 : 1;
   rr(x, y, w, h, 5); ctx.fillStyle = "#fbf6ea"; ctx.fill();
   ctx.save(); rr(x, y, w, h, 5); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(x, y, w, 8); ctx.restore();
-  ctx.lineWidth = c.tr ? 2.5 : 1.2; ctx.strokeStyle = c.tr ? "#4fb6ff" : "rgba(0,0,0,.35)"; rr(x, y, w, h, 5); ctx.stroke();
+  ctx.lineWidth = c.tr ? 2.5 : 1.2; ctx.strokeStyle = c.tr ? "#c08bff" : "rgba(0,0,0,.35)"; rr(x, y, w, h, 5); ctx.stroke();
   ctx.fillStyle = "#1b1530"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = "700 9px 'Nunito',system-ui,sans-serif"; ctx.fillText(shortName(c.n), x + w / 2, y + 18);
   ctx.font = "800 14px 'Bricolage Grotesque',system-ui,sans-serif"; ctx.fillText(c.ap / 1000 + "k", x + w / 2, y + 34);
@@ -942,20 +962,19 @@ function drawSide(b, pi, top, x, y) {
   ctx.fillStyle = SIDE_COL[pi]; var label = pName(pi) + "  "; ctx.fillText(label, x + 12, statY);
   var lw = ctx.measureText(label).width;
   ctx.font = "700 11px 'Nunito',system-ui,sans-serif";
-  ctx.fillStyle = P.ev.length >= P.lv ? "#8dffb5" : "#efe9ff"; ctx.fillText("🔎" + P.ev.length + "/" + P.lv, x + 12 + lw, statY);
-  ctx.fillStyle = "#efe9ff"; ctx.fillText("📂" + E.fileCount(P) + "  ✋" + P.hand.length + "  🂠" + P.deck.length, x + 12 + lw + 50, statY);
+  ctx.fillStyle = P.ev.length >= P.lv ? "#8dffb5" : "#eef3ff"; ctx.fillText("🔎" + P.ev.length + "/" + P.lv, x + 12 + lw, statY);
+  ctx.fillStyle = "#eef3ff"; ctx.fillText("📂" + E.fileCount(P) + "  ✋" + P.hand.length + "  🂠" + P.deck.length, x + 12 + lw + 50, statY);
   ctx.textAlign = "right"; ctx.fillText((P.pt === "active" ? "🤝" : P.pt === "file" ? "📁" : "😴") + (P.ph === "solution" ? " 🔓" : " 🔒"), x + BW - 12, statY);
 }
 function draw(now) {
   dirty = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  var bg = ctx.createRadialGradient(VW * 0.45, VH * 0.35, 0, VW * 0.5, VH * 0.5, Math.max(VW, VH) * 0.85);
-  bg.addColorStop(0, "#2b1f52"); bg.addColorStop(0.55, "#160f33"); bg.addColorStop(1, "#07051a");
+  if (!BRICK) { BRICK = bricks(); TAPE = tapes(); }
+  var bg = ctx.createRadialGradient(VW * 0.5, VH * 0.5, 0, VW * 0.5, VH * 0.5, Math.max(VW, VH) * 0.75), dark = $("mvPlay").classList.contains("sol");
+  bg.addColorStop(0, dark ? "#0b1c46" : "#153c86"); bg.addColorStop(1, dark ? "#050c22" : "#0a1f4d");
   ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
-  STARS.forEach(function (s) {
-    var x = ((s.x * VW - cam.x * cam.z * 0.04 * s.d) % VW + VW) % VW, y = ((s.y * VH - cam.y * cam.z * 0.04 * s.d) % VH + VH) % VH;
-    ctx.globalAlpha = s.a; ctx.fillStyle = "#cfc6ff"; ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.283); ctx.fill();
-  });
+  var wx = ((-cam.x * cam.z * 0.12) % 88 + 88) % 88 - 88, wy = ((-cam.y * cam.z * 0.12) % 44 + 44) % 44 - 44;
+  ctx.save(); ctx.translate(wx, wy); ctx.fillStyle = BRICK; ctx.fillRect(0, 0, VW + 88, VH + 44); ctx.restore();
   ctx.globalAlpha = 1;
   if (!G) return;
   var st = G.s, z = cam.z, vw = viewer(), l, k;
@@ -977,7 +996,7 @@ function draw(now) {
   for (var p = 0; p <= maxP; p += 2) {
     var lx = p * CW + (CW + BW) / 2;
     if (lx < vx0 - CW || lx > vx1 + CW) continue;
-    ctx.fillStyle = (p === pr || p + 1 === pr) ? tcol : "rgba(220,210,255,.5)";
+    ctx.fillStyle = (p === pr || p + 1 === pr) ? tcol : "rgba(205,220,250,.6)";
     ctx.fillText(L("Turn ", "Lượt ") + (p / 2 + 1), lx, st.minL * RH - GY * 0.62);
   }
 
@@ -985,7 +1004,7 @@ function draw(now) {
   for (l = st.minL; l <= st.maxL; l++) {
     var t = st.tl[l], act = E.isActive(st, l), rowY = l * RH + BH / 2, own = l === 0 ? null : (l > 0 ? st.first : 1 - st.first);
     ctx.globalAlpha = act ? 1 : 0.4;
-    ctx.strokeStyle = own === null ? "rgba(200,190,255,.5)" : hexA(SIDE_COL[own], 0.6); ctx.lineWidth = 16;
+    ctx.strokeStyle = own === null ? "rgba(160,188,240,.45)" : hexA(SIDE_COL[own], 0.6); ctx.lineWidth = 16;
     ctx.beginPath(); ctx.moveTo(t.start * CW + BW / 2, rowY); ctx.lineTo(E.endPly(t) * CW + BW / 2, rowY); ctx.stroke();
     if (t.parent) {
       var a = boardPos(t.parent.l, t.parent.p);
@@ -993,7 +1012,7 @@ function draw(now) {
     }
     ctx.globalAlpha = act ? 1 : 0.45;
     ctx.textAlign = "right"; ctx.font = "800 34px 'Bricolage Grotesque',system-ui,sans-serif";
-    ctx.fillStyle = own === null ? "#e6defc" : SIDE_COL[own];
+    ctx.fillStyle = own === null ? "#e3ebff" : SIDE_COL[own];
     ctx.fillText(lName(l), t.start * CW - 24, rowY - (act ? 0 : 12));
     if (!act) { ctx.font = "700 15px 'Nunito',system-ui,sans-serif"; ctx.fillText(L("resting", "tạm nghỉ"), t.start * CW - 24, rowY + 18); }
     ctx.globalAlpha = 1;
@@ -1010,14 +1029,13 @@ function draw(now) {
       var bp = tt.start + k, r = tt.boards[k], o = boardPos(l, bp), key = l + ":" + bp, mover = E.who(st, bp);
       if (o.x > vx1 || o.x + BW < vx0 || o.y > vy1 || o.y + BH < vy0) continue;
       var isPlay = play[key], isFocus = focus && focus.l === l && focus.p === bp, tg = tgt[key], won = st.over && st.over.l === l && st.over.p === bp;
-      var glow = won ? "#ffd770" : tg ? (tg.branch ? "#4fb6ff" : "#3ee089") : isPlay ? tcol : null;
+      var glow = won ? "#ffd770" : tg ? (tg.branch ? "#c08bff" : "#3ee089") : isPlay ? tcol : null;
       ctx.globalAlpha = active ? 1 : 0.5;
       ctx.save();
       if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = req[key] || tg || won ? 36 : 18; }
-      var felt = ctx.createLinearGradient(o.x, o.y, o.x, o.y + BH);
-      felt.addColorStop(0, "#1a4339"); felt.addColorStop(1, "#0f2a25");
-      ctx.fillStyle = felt; rr(o.x - 8, o.y - 8, BW + 16, BH + 16, 14); ctx.fill();
+      ctx.fillStyle = "#0b1120"; rr(o.x - 8, o.y - 8, BW + 16, BH + 16, 14); ctx.fill();
       ctx.restore();
+      ctx.save(); rr(o.x - 8, o.y - 8, BW + 16, BH + 16, 14); ctx.clip(); ctx.fillStyle = TAPE; ctx.fillRect(o.x - 8, o.y - 8, 84, 8); ctx.fillRect(o.x + BW - 76, o.y + BH, 84, 8); ctx.restore();
       ctx.globalAlpha = active ? 1 : 0.5;
       ctx.lineWidth = glow || isFocus ? 5 : 3;
       ctx.strokeStyle = isFocus && !tg ? "#ffffff" : glow || hexA(SIDE_COL[mover], 0.5);
@@ -1033,7 +1051,7 @@ function draw(now) {
       }
       ctx.textBaseline = "middle"; ctx.textAlign = "center";
       if (req[key] && !st.over) { ctx.fillStyle = tcol; ctx.font = "800 16px 'Nunito',system-ui,sans-serif"; ctx.fillText(isPlay ? L("▲ PLAY HERE", "▲ CHƠI Ở ĐÂY") : L("THEIR MOVE", "LƯỢT HỌ"), o.x + BW / 2, o.y + BH + 24); }
-      if (tg) { ctx.fillStyle = tg.branch ? "#4fb6ff" : "#3ee089"; ctx.font = "800 16px 'Nunito',system-ui,sans-serif"; ctx.fillText(tg.branch ? L("🔵 NEW TIMELINE", "🔵 DÒNG THỜI GIAN MỚI") : L("🟢 JOIN HERE", "🟢 THAM GIA"), o.x + BW / 2, o.y - 22); }
+      if (tg) { ctx.fillStyle = tg.branch ? "#c08bff" : "#3ee089"; ctx.font = "800 16px 'Nunito',system-ui,sans-serif"; ctx.fillText(tg.branch ? L("🟣 NEW TIMELINE", "🟣 DÒNG THỜI GIAN MỚI") : L("🟢 JOIN HERE", "🟢 THAM GIA"), o.x + BW / 2, o.y - 22); }
       if (won) { ctx.font = "64px sans-serif"; ctx.fillText("🏆", o.x + BW / 2, o.y + BH / 2); }
       ctx.globalAlpha = 1;
     }
@@ -1042,7 +1060,7 @@ function draw(now) {
   function travelArrow(m, alpha) {
     if (m.k !== "travel") return;
     var a = boardPos(m.l, m.p), b = boardPos(m.l2, m.p2);
-    ctx.save(); ctx.globalAlpha = alpha; arrow({ x: a.x + BW / 2, y: a.y + BH * 0.72 }, { x: b.x + BW / 2, y: b.y + BH * 0.72 }, "#4fb6ff", 6); ctx.restore();
+    ctx.save(); ctx.globalAlpha = alpha; arrow({ x: a.x + BW / 2, y: a.y + BH * 0.72 }, { x: b.x + BW / 2, y: b.y + BH * 0.72 }, "#c08bff", 6); ctx.restore();
   }
   G.prevMoves.forEach(function (m) { travelArrow(m, 0.45); });
   G.moves.forEach(function (m) { travelArrow(m, 1); });
@@ -1051,7 +1069,7 @@ function draw(now) {
   fxList = fxList.filter(function (f) { return tnow - f.t0 < 1000; });
   fxList.forEach(function (f) {
     var q = (tnow - f.t0) / 1000;
-    ctx.save(); ctx.globalAlpha = 1 - q; ctx.strokeStyle = f.big ? "#4fb6ff" : "#ffd770"; ctx.lineWidth = 8 * (1 - q) + 1;
+    ctx.save(); ctx.globalAlpha = 1 - q; ctx.strokeStyle = f.big ? "#c08bff" : "#ffd770"; ctx.lineWidth = 8 * (1 - q) + 1;
     ctx.beginPath(); ctx.arc(f.x, f.y, 60 + q * (f.big ? 340 : 160), 0, 6.283); ctx.stroke(); ctx.restore();
   });
   if (fxList.length) dirty = true;
@@ -1098,7 +1116,7 @@ cv.addEventListener("pointermove", function (e) {
   var h = pickBoard(p.x, p.y), tip = $("mvTip");
   if (h) {
     var r = E.rec(G.s, h.l, h.p), end = E.endPly(G.s.tl[h.l]) === h.p, d = ui.travelT.filter(function (x) { return x.l === h.l && x.p === h.p; })[0], vw = viewer();
-    tip.textContent = d ? (d.branch ? L("🔵 Travel back to the start of this turn: a new timeline splits off.", "🔵 Quay về đầu lượt này: một dòng thời gian mới tách ra.") : L("🟢 Join this present table.", "🟢 Tham gia bàn hiện tại này."))
+    tip.textContent = d ? (d.branch ? L("🟣 Travel back to the start of this turn: a new timeline splits off.", "🟣 Quay về đầu lượt này: một dòng thời gian mới tách ra.") : L("🟢 Join this present table.", "🟢 Tham gia bàn hiện tại này."))
       : lName(h.l) + " · " + L("Turn ", "Lượt ") + turnOf(h.p) + " · " + pName(E.who(G.s, h.p)) + L(" to move", " đi") + (end ? "" : L(" · the past", " · quá khứ")) + " · 🔎 " + pName(vw) + " " + r.s.P[vw].ev.length + ", " + pName(1 - vw) + " " + r.s.P[1 - vw].ev.length;
     tip.style.left = Math.min(VW - 280, p.x + 14) + "px"; tip.style.top = (p.y + 16) + "px"; tip.hidden = false;
   } else tip.hidden = true;
@@ -1111,8 +1129,8 @@ cv.addEventListener("pointerup", function (e) {
     var h = pickBoard(p.x, p.y);
     if (h && ui.travelFrom !== null) {
       var d = ui.travelT.filter(function (x) { return x.l === h.l && x.p === h.p; })[0];
-      if (d) doTravel(d); else flash(L("It can't travel there. Pick a 🟢 or 🔵 table.", "Không du hành tới đó được. Chọn bàn 🟢 hoặc 🔵."));
-    } else if (h) { clearUi(); focus = h; render(); if (!K.on()) $("mvNew").focus(); }
+      if (d) doTravel(d); else flash(L("It can't travel there. Pick a 🟢 or 🟣 table.", "Không du hành tới đó được. Chọn bàn 🟢 hoặc 🟣."));
+    } else if (h) { clearUi(); focus = h; render(); }
   }
   drag = null; cv.classList.remove("grabbing");
 });
@@ -1139,12 +1157,29 @@ $("mvZoomOut").addEventListener("click", function () { camT = { x: cam.x, y: cam
 function play() { openTable(); newGame(); snapCam(); }
 $("mvNew").addEventListener("click", play);
 $("mvAgain").addEventListener("click", play);
-$("mvResume").addEventListener("click", function () { openTable(); render(); });
+$("mvResume").addEventListener("click", function () { openTable(); focusPlayable(false); snapCam(); render(); });
 $("mvLook").addEventListener("click", function () { $("mvOver").hidden = true; });
 $("mvFull").addEventListener("click", function () { var d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () {}); });
 document.addEventListener("fullscreenchange", function () { setTimeout(function () { resize(); focusPlayable(false); }, 60); });
-$("mvMode").addEventListener("change", function () { $("mvLevelWrap").hidden = $("mvMode").value !== "bot"; });
-document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillDeckSelects(); if (G) render(); });
+/* the start menu, laid out like the Play page's: tap a deck on the left, choose the opponent on the right */
+var DECK_ABOUT = { conan: ["Blue. Fast Swift and Assault attackers and many Cut-ins.", "Xanh dương. Nhiều nhân vật Nhanh nhẹn, Đột kích và Cut-in."], org: ["Black. Strong characters who hit hard.", "Đen. Các nhân vật mạnh, ra đòn nặng."],
+  heiji: ["Green. Heiji, Kazuha and the Osaka police.", "Xanh lá. Heiji, Kazuha và cảnh sát Osaka."], kid: ["White. Kid, Makoto and Hakuba.", "Trắng. Kid, Makoto và Hakuba."], akai: ["Red. Akai and the FBI.", "Đỏ. Akai và FBI."], amuro: ["Yellow. Amuro, Public Security and the Tokyo police.", "Vàng. Amuro, Công an và cảnh sát Tokyo."] };
+function menu() {
+  var k = $("mvDeck").value, duo = $("mvMode").value === "duo";
+  $("mvPicks").innerHTML = K.tiles(Object.keys(DECKS).map(function (q) { return { k: q, name: deckName(q), color: DECKS[q].color }; }), k);
+  $("mvAbout").className = "pm-about dk-" + DECKS[k].color;
+  $("mvAbout").innerHTML = "<p><b>" + esc(deckName(k)) + "</b> · " + L("Partner", "Cộng sự") + ": " + esc(DECKS[k].partner.n) + "</p><p>" + esc(L(DECK_ABOUT[k][0], DECK_ABOUT[k][1])) + "</p>";
+  document.querySelectorAll("#mvSeg button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.v === "duo") === duo)); });
+  $("mvLevelWrap").hidden = duo; $("mvPass").hidden = !duo;
+  $("mvNew").textContent = L("Play ", "Chơi ") + deckName(k);
+}
+$("mvPicks").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-pick]"); if (!b) return;
+  $("mvDeck").value = b.dataset.pick; menu(); $("mvPicks").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+});
+$("mvSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { $("mvMode").value = b.dataset.v; menu(); } });
+$("mvMode").addEventListener("change", menu);
+document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; fillDeckSelects(); menu(); if (G) render(); });
 
 function fillDeckSelects() {
   ["mvDeck", "mvOpp"].forEach(function (id) {
@@ -1153,7 +1188,7 @@ function fillDeckSelects() {
     s.innerHTML = h; if (v) s.value = v;
   });
 }
-fillDeckSelects(); $("mvDeck").value = "conan"; $("mvOpp").value = "random";
+fillDeckSelects(); $("mvDeck").value = "conan"; $("mvOpp").value = "random"; menu();
 if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener("resize", resize);
 resize();
 newGame(true);

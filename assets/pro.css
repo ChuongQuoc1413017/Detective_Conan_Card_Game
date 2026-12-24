@@ -261,13 +261,7 @@ footer.site .legal{margin-top:8px;padding-top:8px;font-size:.74rem;line-height:1
 .sc-chal,.sc-go{padding-top:12px}.sc-ex,.sc-chal,.sc-go{gap:6px}.sc-pick{padding:8px 12px}
 
 /* the two bonus modes ("main" first: their own style sheets come after this one) */
-main .mv-play.idle .mv-stage{height:min(42vh,330px);min-height:250px}
-main .mv-setup,main .cl-setup{margin:8px 0;gap:8px}main .mv-setup select,main .cl-setup select{padding:6px 9px}
 /* the faces below already choose your deck */
-main .cl-setup .field:first-child{display:none}
-main .cl-stage.idle{padding:0}main .cl-stage .cl-start{padding:12px 14px 14px}
-main .cl-start h2{font-size:1.25rem;margin:0 0 3px}main .cl-start p{margin-bottom:9px;font-size:.88rem;max-width:none}
-main .cl-picks{margin-bottom:10px;gap:8px}main .cl-pick1{padding:8px 6px}main .cl-play{padding:7px 34px;font-size:1.1rem}
 /* log, symbols and notebook: the ☰ menu and the panel show them during a game */
 main>.mv-cols,main>.cl-cols{display:none}
 main .mv-rules,main .cl-rules{gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
@@ -281,7 +275,7 @@ main .mv-rules h3,main .cl-rules h3{margin-bottom:3px;font-size:1rem}main>.mv-hi
 #practice{padding:4px 0 0}
 .pwide{margin-top:6px}
 .pmenu{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr))}
-.pmenu>*{grid-column:1/-1;margin:0}
+.pmenu>*{grid-column:1/-1;margin:0}.bonusnote+.pmenu{margin-top:10px}
 .pmenu h2{margin:0;font-size:1.15rem}.pmenu h3{margin:0;font-size:.96rem}.pmenu p{margin:0;max-width:none}
 .pm-pick{grid-column:span 4;display:flex;flex-direction:column;gap:10px;min-width:0}
 .pm-opp{grid-column:span 2;display:flex;flex-direction:column;gap:9px}
@@ -289,6 +283,7 @@ main .mv-rules h3,main .cl-rules h3{margin-bottom:3px;font-size:1rem}main>.mv-hi
 .pm-head .btn,.pm-head .chip{padding:5px 11px;font:600 .8rem var(--font-body);border-radius:99px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg);margin:0;text-decoration:none}
 .pm-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .pm-tiles:has(>:nth-child(8)){grid-template-columns:repeat(8,minmax(0,1fr))}
+.pm-tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}.pm-field[hidden],.pm-go [hidden]{display:none}
 .pm-tile{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;padding:4px;border:0;border-radius:10px;background:none;color:var(--fg);font:inherit;text-align:center;text-decoration:none;cursor:pointer;transition:background .15s}
 .pm-tile b{font:700 .78rem/1.15 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere}
 .pm-art{display:block;aspect-ratio:63/88;border-radius:7px;overflow:hidden;background:var(--dk,var(--surface2));box-shadow:0 3px 8px rgba(40,20,8,.28);transition:transform .18s cubic-bezier(.2,.8,.3,1),box-shadow .18s}
@@ -321,7 +316,7 @@ main .mv-rules h3,main .cl-rules h3{margin-bottom:3px;font-size:1rem}main>.mv-hi
   .pm-play{flex:1.5;box-shadow:0 6px 18px rgba(40,20,8,.4)}.pm-go .ghost{flex:1;padding:4px 6px;font-size:.78rem;line-height:1.15;box-shadow:0 6px 18px rgba(40,20,8,.25)}
 }
 @media (max-width:480px){
-  .panel{padding:11px 12px}.pmenu{gap:8px}.pm-tiles,.pm-tiles:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px}.pm-tile b{font-size:.63rem;overflow-wrap:normal}.pm-head .btn,.pm-head .chip{font-size:.72rem;padding:5px 8px}.pm-play{font-size:1rem;padding:11px 6px}.pm-about{min-height:0;font-size:.85rem}
+  .panel{padding:11px 12px}.pmenu{gap:8px}.pm-tiles,.pm-tiles:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px}.pm-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}.pm-tiles.six .pm-art{width:76%;margin:auto}.pm-tile b{font-size:.63rem;overflow-wrap:normal}.pm-head .btn,.pm-head .chip{font-size:.72rem;padding:5px 8px}.pm-play{font-size:1rem;padding:11px 6px}.pm-about{min-height:0;font-size:.85rem}
   .pagehead p{flex-basis:100%}
 }
 /* phones */
@@ -377,7 +372,7 @@ nav.top .brand img{border-radius:6px}
 /* home, below the banner */
 main h2{font-size:clamp(1.3rem,2.5vw,1.6rem);margin-top:30px}
 .lead+h2{margin-top:0}
-section>h2,.pmenu h2,.panel h2,.deckpanel h2,#dSay h2,.cl-start h2{margin-top:0}
+section>h2,.pmenu h2,.panel h2,.deckpanel h2,#dSay h2{margin-top:0}
 .goal>div,.tile,.tile-bonus{padding:16px}
 .goal .gn{border-radius:99px}
 .mo .tile{transition:transform .16s ease-out,border-color .16s,box-shadow .16s}

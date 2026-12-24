@@ -117,7 +117,7 @@ async function drive(G, limit) {
     await is("lost Contact", "op:foe", () => T.contact(0, plain(me, 9000), plain(op, 1000)));
     await is("evidence lost to an attack", "op:foe", () => { const i = op.deck.findIndex(c => !c.hira); op.ev.push(op.deck.splice(i, 1)[0]); return T.doActionInner(0, plain(me, 3000), { kind: "case" }); });
     await is("a Cut-in used while being attacked", "me:own", () => { const c = me.hand.find(x => x.t === "c" && !x.fx && !x.cut) || me.hand[0]; c.cutin = 1000; G.force = { kind: "cut", pl: 0, v: c.uid }; const d = plain(me, 9000), a = plain(op, 1000); return T.contact(1, a, d); });
-    await is("an Event after use", "me:own", () => { const i = me.deck.findIndex(c => c.t === "e" && c.ev === "search3enter"), e = me.deck.splice(i, 1)[0]; me.hand.push(e); op.scene = []; return T.playFromHand(me, e, false); });
+    await is("an Event after use", "me:own", () => { /* its copies may all have left the deck by now */ const ok = c => c.t === "e" && c.ev === "search3enter", from = [me.deck, me.hand, me.file, me.ev, me.rem].find(z => z.some(ok)), e = from.splice(from.findIndex(ok), 1)[0]; me.hand.push(e); op.scene = []; return T.playFromHand(me, e, false); });
     G.remq = []; me.rem = me.rem.filter(c => c !== me.rem[0]); T.refresh(op.rem.length ? op : me);
     check("reshuffling the Remove area is not a removal", got() === "", got());
     const copy = T.clone(); copy.p[0].rem.push(copy.p[0].deck.pop());

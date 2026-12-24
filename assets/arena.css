@@ -5,7 +5,7 @@ html.arena-on,html.arena-on body{overflow:hidden;height:100%}
 html.arena-on body>:not(main):not(#fxlayer):not(.lens),html.arena-on main>:not(#practice):not(.arena):not(.cl-modal),html.arena-on #practice>:not(.pwide){display:none!important}
 html.arena-on main,html.arena-on #practice,html.arena-on .pwide{transform:none!important;filter:none!important;animation:none!important;contain:none!important}
 
-.arena{--fg:#f3f1ea;--muted:#b3c3c4;--gold:#ffd274;--good:#7be3a8;--bad:#ff8f7d;--line:rgba(255,255,255,.16);--surface:#1b2b33;--surface2:rgba(255,255,255,.1);--bg:rgba(8,18,24,.55);--brown-line:rgba(255,255,255,.28);--accent:#ffd274;--accent-fg:#21140c;--mine:#58c4ff;--foe:#ff8a66;
+.arena{--sol:0s;--fg:#f3f1ea;--muted:#b3c3c4;--gold:#ffd274;--good:#7be3a8;--bad:#ff8f7d;--line:rgba(255,255,255,.16);--surface:#1b2b33;--surface2:rgba(255,255,255,.1);--bg:rgba(8,18,24,.55);--brown-line:rgba(255,255,255,.28);--accent:#ffd274;--accent-fg:#21140c;--mine:#58c4ff;--foe:#ff8a66;
   --gap:8px;--side:clamp(150px,16vw,206px);--act:clamp(210px,20vw,282px);--handh:clamp(92px,25dvh,236px);--piles:clamp(78px,14.5dvh,124px);--idc:clamp(38px,min(11.5dvh,6.6vw),92px);
   position:fixed;inset:0;z-index:40;overflow:hidden;color:var(--fg);color-scheme:dark;font-size:.86rem;user-select:none;-webkit-user-select:none;
   background:radial-gradient(ellipse 75% 46% at 50% 48%,#2c7565 0%,#1b5149 45%,#12323a 75%,#0b1d28 100%)}
@@ -378,10 +378,10 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 #practice .mat-op .pile{rotate:180deg}#practice .mat-op .pile:not(.empty){box-shadow:-2px -2px 0 #c9bba3,-4px -5px 8px rgba(0,0,0,.45)}#practice .mat-op .pile .big{rotate:180deg}
 /* so are their partner and case (rotate, because sleeping and turning use transform) */
 #practice .mat-op .w-id .imgbtn img{rotate:180deg}#practice .mat-op .w-id .imgbtn:hover img{translate:0 3px}
-/* their characters face them too; the name and AP/LP label stays readable, on their side of the card */
-#practice .mat-op .slot .art{rotate:180deg}#practice .mat-op .slot .noart{rotate:180deg;inset:40% 8% 8%}
-#practice .mat-op .slot .plate{bottom:auto;top:2.5%}#practice .mat-op .slot.sleep .plate{top:14%}
-#practice .mat-op .slot.ch:hover .art{translate:0 4px}
+/* their characters face them too; the name and AP/LP label stays readable, on their side of the card (not Cluedo's rivals at the sides) */
+.arena .mat-op:not(.cl-w,.cl-e) .slot .art{rotate:180deg}.arena .mat-op:not(.cl-w,.cl-e) .slot .noart{rotate:180deg;inset:40% 8% 8%}
+.arena .mat-op:not(.cl-w,.cl-e) .slot .plate{bottom:auto;top:2.5%}.arena .mat-op:not(.cl-w,.cl-e) .slot.sleep .plate{top:14%}
+.arena .mat-op:not(.cl-w,.cl-e) .slot.ch:hover .art{translate:0 4px}
 #practice .c-act{margin:calc(var(--idh) + var(--gap)) 0 var(--gap)}
 #practice .rc-me{order:1}#practice .rcv{order:2}#practice .rc-op{order:3}
 #practice .rc-me .rcb i{margin-left:auto}#practice .rc-op .rcb i{margin-left:0}
@@ -441,14 +441,14 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
   #practice .slot.active:not(.fresh) .plate .s2{display:none}
   #practice .saybub{right:calc(var(--act) + var(--col) + var(--gap)*3)}
 }
-/* the look of the official table: a blue brick wall, a dark mat and a strip of police tape in each Scene */
-#practice .arena{background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(34,94,190,.5),transparent 75%),linear-gradient(rgba(6,14,40,.5),rgba(6,14,40,.62)),#0c2f72 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='44'%3E%3Cpath d='M0 .5h88M0 22.500h88M22.500 0v22M66.500 22v22' stroke='%23061a45' stroke-width='2'/%3E%3Cpath d='M24 3h62v18H24zM0 25h65v17H0z' fill='%23ffffff' opacity='.035'/%3E%3C/svg%3E")}
-#practice .arena::before{background:linear-gradient(180deg,rgba(150,52,38,.2),transparent 30%,transparent 70%,rgba(20,86,190,.2))}
+/* the look of the official table, in all three games: a blue brick wall, a dark mat and a strip of police tape in each Scene */
+.arena{background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(34,94,190,.5),transparent 75%),linear-gradient(rgba(6,14,40,.5),rgba(6,14,40,.62)),#0c2f72 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='44'%3E%3Cpath d='M0 .5h88M0 22.500h88M22.500 0v22M66.500 22v22' stroke='%23061a45' stroke-width='2'/%3E%3Cpath d='M24 3h62v18H24zM0 25h65v17H0z' fill='%23ffffff' opacity='.035'/%3E%3C/svg%3E")}
+.arena::before{background:linear-gradient(180deg,rgba(150,52,38,.2),transparent 30%,transparent 70%,rgba(20,86,190,.2))}
 /* once a case is in its solution phase the wall is in the dark (--sol: how long ago that was, so redraws do not restart the fade) */
-#practice .arena.sol::before{background:linear-gradient(180deg,rgba(150,52,38,.16),transparent 30%,transparent 70%,rgba(20,86,190,.16)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='44'%3E%3Cpath d='M0 .5h88M0 22.500h88M22.500 0v22M66.500 22v22' stroke='%237f9fe0' stroke-opacity='.17' stroke-width='1.500'/%3E%3C/svg%3E") rgba(1,3,12,.5)}
-#practice .arena.sol.fxon::before{animation:arsol 1.8s ease-in var(--sol) both}
+.arena.sol::before{background:linear-gradient(180deg,rgba(150,52,38,.16),transparent 30%,transparent 70%,rgba(20,86,190,.16)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='44'%3E%3Cpath d='M0 .5h88M0 22.500h88M22.500 0v22M66.500 22v22' stroke='%237f9fe0' stroke-opacity='.17' stroke-width='1.500'/%3E%3C/svg%3E") rgba(1,3,12,.5)}
+.arena.sol.fxon::before{animation:arsol 1.8s ease-in var(--sol) both}
 @keyframes arsol{from{background-color:rgba(1,3,12,0)}}
-#practice .c-scene{background:linear-gradient(135deg,transparent calc(100% - 1px),transparent),repeating-linear-gradient(135deg,rgba(235,196,30,.55) 0 12px,rgba(0,0,0,.6) 12px 24px) 0 0/132px 9px no-repeat,repeating-linear-gradient(135deg,rgba(235,196,30,.55) 0 12px,rgba(0,0,0,.6) 12px 24px) 100% 100%/132px 9px no-repeat,rgba(9,10,13,.66)}
+.arena .c-scene{background:linear-gradient(135deg,transparent calc(100% - 1px),transparent),repeating-linear-gradient(135deg,rgba(235,196,30,.55) 0 12px,rgba(0,0,0,.6) 12px 24px) 0 0/132px 9px no-repeat,repeating-linear-gradient(135deg,rgba(235,196,30,.55) 0 12px,rgba(0,0,0,.6) 12px 24px) 100% 100%/132px 9px no-repeat,rgba(9,10,13,.66)}
 /* the deck is as thick as the cards left in it (--d) */
 #practice .c-deck .pile:not(.empty){box-shadow:0 calc(var(--d,0)*.26px) 0 #e9e2d2,0 calc(var(--d,0)*.26px + 1px) 0 1px rgba(0,0,0,.35),0 calc(var(--d,0)*.26px + 6px) 12px rgba(0,0,0,.5)}
 #practice .mat-op .c-deck .pile:not(.empty){box-shadow:0 calc(var(--d,0)*-.26px) 0 #e9e2d2,0 calc(var(--d,0)*-.26px - 1px) 0 1px rgba(0,0,0,.35),0 calc(var(--d,0)*-.26px - 6px) 12px rgba(0,0,0,.5)}
@@ -553,8 +553,8 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .lite .arena.fxon .c-case .imgbtn,.lite .arena.fxon .c-case .imgbtn::after{animation:none}
 .lite .arena.fxon .c-case .imgbtn::after{opacity:0}
 .lite .fx-spark,.lite .fx-orb{box-shadow:none}
-.lite #practice .pile,.lite #practice .bk{box-shadow:0 0 0 1px #f3ead9}
-.lite #practice .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.lite #practice .pile,.lite .arena .bk{box-shadow:0 0 0 1px #f3ead9}
+.lite .arena .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
 
 /* very narrow phones */
 @media (max-width:340px) and (orientation:portrait){#practice .c-file .crow{width:46px}}

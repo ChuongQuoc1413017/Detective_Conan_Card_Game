@@ -45,19 +45,22 @@
 <div class="pagehead"><h1 data-vi="Conan: Phiên bản Cluedo">Conan: Cluedo Edition</h1><p data-vi="Viên ngọc <b>Trăng Pha Lê</b> đã biến mất ở phố Beika! Bốn thám tử ngồi bốn phía bàn: <b>bạn (Nam)</b> và ba bot (<b>Tây, Bắc, Đông</b>). Chơi trò chơi bài Conan, đi quanh bản đồ, đưa giả thuyết, và tìm ra <b>Ai</b>, bằng <b>Mánh gì</b>, ở <b>Đâu</b>.">The <b>Crystal Moon</b> jewel has vanished in Beika Town! Four detectives sit around the table: <b>you (South)</b> and three bots (<b>West, North, East</b>). Play the Conan card game, walk the board, make suggestions, and work out <b>Who</b>, with <b>Which trick</b>, and <b>Where</b>.</p></div>
 <p class="note bonusnote" data-vi="<b>Một biến thể thêm cho 4 người</b>, lấy cảm hứng từ cách <i>Ravnica: Clue Edition</i> (Magic: The Gathering) trộn trò chơi bài với Cluedo. Học luật thường trước ở <a href=&quot;board.html&quot;>Làm quen bàn chơi</a> và <a href=&quot;practice.html&quot;>Chơi thử</a>. Dùng luật cốt lõi và sáu bộ khởi đầu; năng lực riêng của từng lá chưa được dùng."><b>A bonus four-player variant</b>, inspired by how <i>Ravnica: Clue Edition</i> (Magic: The Gathering) mixes a card game with Cluedo. Learn the normal rules first in <a href="board.html">Meet the table</a> and <a href="practice.html">Play</a>. It uses the core rules and the six starter decks; each card's own special ability is not used here.</p>
 
-<div class="cl-setup">
-  <div class="field"><label for="clDeck" data-vi="Bộ bài của bạn (bạn cũng là nghi phạm này)">Your deck (you are also this suspect)</label><select id="clDeck"></select></div>
-  <div class="field"><label for="clLevel" data-vi="Bot">Bots</label><select id="clLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option></select></div>
-  <div class="field"><label for="clFirst" data-vi="Ai đi trước">Who goes first</label><select id="clFirst"><option value="random" data-vi="Ngẫu nhiên">Random</option><option value="me" data-vi="Bạn">You</option></select></div>
+<div class="pmenu" id="clSetup">
+  <div class="panel pm-pick">
+    <div class="pm-head"><h2 data-vi="Chọn thám tử của bạn">Choose your detective</h2></div>
+    <div class="pm-tiles six" id="clPicks" role="group" aria-label="Your detective"></div>
+    <div class="pm-about" id="clAbout"></div>
+    <select id="clDeck" hidden aria-hidden="true"></select>
+  </div>
+  <div class="panel pm-opp">
+    <h2 data-vi="Ba đối thủ">Three rivals</h2>
+    <label class="pm-field"><span data-vi="Độ khó">Bot level</span><select id="clLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option></select></label>
+    <label class="pm-field"><span data-vi="Ai đi trước">Who goes first</span><select id="clFirst"><option value="random" data-vi="Ngẫu nhiên">Random</option><option value="me" data-vi="Bạn">You</option></select></label>
+    <div class="pm-go"><button type="button" class="btn pm-play" id="clPlay">Play</button><button type="button" class="btn ghost" id="clResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button></div>
+  </div>
 </div>
 
 <div class="cl-stage idle" id="clStage">
-  <div class="cl-start" id="clStart">
-    <h2 data-vi="Chọn thám tử của bạn">Choose your detective</h2>
-    <p data-vi="Bạn chơi bộ bài của nhân vật này, và họ cũng là một nghi phạm. Ba bot lấy ba nhân vật khác. Sẵn sàng thì bấm <b>▶ Chơi</b>.">You play this character's deck, and they are also one of the suspects. The three bots take three of the others. Press <b>▶ Play</b> when you're ready.</p>
-    <div class="cl-picks" id="clPicks" role="radiogroup" aria-label="Your detective"></div>
-    <button type="button" class="cl-b go cl-play" id="clPlay"><span data-vi="▶ Chơi">▶ Play</span></button> <button type="button" class="cl-b ghost cl-play" id="clResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button>
-  </div>
   <div class="cl-flash" id="clFlash" role="status" hidden></div>
   <div class="cl-table" id="clTable">
     <section class="cl-seat mat-op cl-n" id="clN" aria-label="North"></section>
@@ -123,6 +126,7 @@
 <script src="assets/bot-brain.js"></script>
 <script src="assets/bot-weights.js"></script>
 <script src="assets/fx.js"></script>
+<script src="assets/music.js"></script>
 <script src="assets/arena-kit.js"></script>
 <script src="assets/multiverse-decks.js"></script>
 <script src="assets/cluedo.js"></script>

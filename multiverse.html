@@ -45,12 +45,23 @@
 <div class="pagehead"><h1 data-vi="Thám tử Đa vũ trụ">Detective of the Multiverse</h1><p data-vi="Trò chơi bài Conan, nhưng có du hành thời gian. Mỗi ô trong bản đồ là <b>cả một bàn chơi</b>. Gửi nhân vật <b>quay về lượt trước</b> để mở một <b>dòng thời gian mới</b>, hoặc sang bàn ở dòng thời gian khác. Phá án ở <b>bất kỳ</b> dòng thời gian nào là thắng!">The Conan card game, with time travel. Every square on the map is <b>a whole card table</b>. Send a character <b>back to an earlier turn</b> to start a <b>new timeline</b>, or across to a table in another timeline. Solve your case in <b>any</b> timeline to win!</p></div>
 <p class="note bonusnote" data-vi="<b>Một biến thể thêm.</b> Học luật thường trước ở <a href=&quot;board.html&quot;>Làm quen bàn chơi</a> và <a href=&quot;practice.html&quot;>Chơi thử</a>. Ở đây dùng luật cốt lõi và sáu bộ khởi đầu; năng lực riêng của từng lá chưa được dùng."><b>A bonus variant.</b> Learn the normal rules first in <a href="board.html">Meet the table</a> and <a href="practice.html">Play</a>. This uses the core rules and the six starter decks; each card's own special ability is not used here.</p>
 
-<div class="mv-setup" id="mvSetup">
-  <div class="field"><label for="mvMode" data-vi="Chế độ">Mode</label><select id="mvMode"><option value="bot" data-vi="Đấu với bot">Play the bot</option><option value="duo" data-vi="Hai người, một máy">Two players, one device</option></select></div>
-  <div class="field"><label for="mvDeck" data-vi="Bộ bài của bạn (Người chơi 1)">Your deck (Player 1)</label><select id="mvDeck"></select></div>
-  <div class="field"><label for="mvOpp" data-vi="Bộ bài đối thủ">Opponent's deck</label><select id="mvOpp"></select></div>
-  <div class="field"><label for="mvFirst" data-vi="Ai đi trước">Who goes first</label><select id="mvFirst"><option value="random" data-vi="Ngẫu nhiên">Random</option><option value="me" data-vi="Người chơi 1 / Bạn">Player 1 / You</option><option value="them" data-vi="Đối thủ">Opponent</option></select></div>
-  <div class="field" id="mvLevelWrap"><label for="mvLevel" data-vi="Bot">Bot</label><select id="mvLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option></select></div>
+<div class="pmenu" id="mvSetup">
+  <div class="panel pm-pick">
+    <div class="pm-head"><h2 data-vi="Chọn bộ bài">Choose your deck</h2></div>
+    <div class="pm-tiles six" id="mvPicks" role="group" aria-label="Decks"></div>
+    <div class="pm-about" id="mvAbout"></div>
+    <select id="mvDeck" hidden aria-hidden="true"></select>
+  </div>
+  <div class="panel pm-opp">
+    <h2 data-vi="Đối thủ">Opponent</h2>
+    <div class="pm-seg" id="mvSeg" role="group" aria-label="Opponent"><button type="button" data-v="bot" data-vi="Bot">A bot</button><button type="button" data-v="duo" data-vi="Bạn bè">A friend</button></div>
+    <select id="mvMode" hidden aria-hidden="true"><option value="bot">bot</option><option value="duo">duo</option></select>
+    <label class="pm-field" id="mvLevelWrap"><span data-vi="Độ khó">Bot level</span><select id="mvLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option></select></label>
+    <p class="why" id="mvPass" hidden data-vi="Thay phiên trên cùng thiết bị. Bạn là Người chơi 1.">Take turns on this device. You are Player 1.</p>
+    <label class="pm-field"><span data-vi="Bộ bài đối thủ">Opponent's deck</span><select id="mvOpp"></select></label>
+    <label class="pm-field"><span data-vi="Ai đi trước">Who goes first</span><select id="mvFirst"><option value="random" data-vi="Ngẫu nhiên">Random</option><option value="me" data-vi="Người chơi 1 / Bạn">Player 1 / You</option><option value="them" data-vi="Đối thủ">Opponent</option></select></label>
+    <div class="pm-go"><button type="button" class="btn pm-play" id="mvNew">Play</button><button type="button" class="btn ghost" id="mvResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button></div>
+  </div>
 </div>
 
 <div class="mv-play idle" id="mvPlay">
@@ -68,7 +79,6 @@
     </div>
   </div>
   <div class="mv-tip" id="mvTip" hidden></div>
-  <div class="mv-start"><button type="button" class="btn" id="mvNew" data-vi="▶ Chơi">▶ Play</button><button type="button" class="btn ghost" id="mvResume" hidden data-vi="Chơi tiếp ván đang dở">Continue your game</button></div>
 </div>
 <section id="mvTable" class="mvt" aria-label="Selected table"></section>
 <section class="mvp" aria-label="Your moves">
@@ -94,7 +104,7 @@
       <li data-vi="🤝 cộng sự sẵn sàng · 📁 cộng sự ở FILE (Hỗ trợ) · 😴 cộng sự ngủ">🤝 partner ready · 📁 partner in FILE (Assist) · 😴 partner asleep</li>
       <li data-vi="🔒 giai đoạn vụ án · 🔓 giai đoạn giải đáp (được Phá án)">🔒 case phase · 🔓 solution phase (Case Solved allowed)</li>
       <li data-vi="💤 nhân vật ngủ · ✨ vừa vào sân · ⚡ Nhanh nhẹn · 💥 Đột kích · ✂️ Cut-in · 🌌 người du hành thời gian">💤 asleep · ✨ just entered · ⚡ Swift · 💥 Assault · ✂️ Cut-in · 🌌 time traveller</li>
-      <li data-vi="Viền vàng: lượt người đi trước · viền hồng: lượt người đi sau">Gold frame: first player's table · pink frame: second player's table</li>
+      <li data-vi="Viền xanh: lượt của bạn (Người chơi 1) · viền cam: lượt đối thủ (Người chơi 2)">Blue frame: your turn (Player 1) · orange frame: the opponent's turn (Player 2)</li>
     </ul>
   </div>
 </div>
@@ -103,7 +113,7 @@
 <div class="mv-rules">
   <div class="panel"><h3 data-vi="1. Mỗi ô là một bàn chơi">1. Every square is a table</h3><p data-vi="Bản đồ cho thấy mọi bàn chơi theo <b>thời gian</b> (sang phải là tương lai) và theo <b>dòng thời gian</b> (mỗi hàng). Mỗi lượt có hai bàn: một cho người đi trước, một cho người đi sau. Chạm một bàn để mở nó bên dưới bản đồ.">The map shows every table by <b>time</b> (right is the future) and by <b>timeline</b> (each row). Each turn has two tables: one for the first player, one for the second. Tap a table to open it under the map.</p></div>
   <div class="panel"><h3 data-vi="2. Chơi một lượt trên một bàn">2. Play a turn on a table</h3><p data-vi="Trên bàn <b>đang sáng</b> của bạn, chơi giai đoạn Chính như thường: đánh bài từ tay (một lần mỗi lượt, cấp ≤ số lá FILE), Gợi ý kế tiếp, Suy luận, Hành động, Hỗ trợ và Phá án. Rồi bấm <b>Kết thúc lượt ở bàn này</b>: bàn tiếp theo hiện ra bên phải, giai đoạn Tự động của đối thủ đã xong.">On your <b>glowing</b> table, play your Main phase as usual: play from hand (once per turn, level ≤ FILE), Next Hint, Deduce, Actions, Assist and Case Solved. Then press <b>End turn on this table</b>: the next table appears to the right, with your opponent's Auto phase already done.</p></div>
-  <div class="panel"><h3 data-vi="3. Du hành thời gian">3. Time travel</h3><p data-vi="Một nhân vật đang hoạt động (đã ở sân từ lượt trước, hoặc có Nhanh nhẹn/Đột kích) có thể <b>Du hành</b> tới bàn khác nơi đến lượt bạn. 🟢 Tới bàn hiện tại ở dòng thời gian khác: nó tham gia ở đó. 🔵 Tới bàn <b>quá khứ</b>: một <b>dòng thời gian mới</b> bắt đầu từ đầu lượt đó, có thêm nhân vật này, và bạn chơi lại lượt đó. Rời đi sẽ kết thúc lượt của bạn ở bàn cũ.">An active character (in Scene since an earlier turn, or with Swift or Assault) can <b>Travel</b> to another table where it is your turn. 🟢 To a present table in another timeline: it joins in there. 🔵 To a <b>past</b> table: a <b>new timeline</b> starts from the beginning of that turn, with this character added, and you replay that turn. Leaving ends your turn on the table it left.</p></div>
+  <div class="panel"><h3 data-vi="3. Du hành thời gian">3. Time travel</h3><p data-vi="Một nhân vật đang hoạt động (đã ở sân từ lượt trước, hoặc có Nhanh nhẹn/Đột kích) có thể <b>Du hành</b> tới bàn khác nơi đến lượt bạn. 🟢 Tới bàn hiện tại ở dòng thời gian khác: nó tham gia ở đó. 🟣 Tới bàn <b>quá khứ</b>: một <b>dòng thời gian mới</b> bắt đầu từ đầu lượt đó, có thêm nhân vật này, và bạn chơi lại lượt đó. Rời đi sẽ kết thúc lượt của bạn ở bàn cũ.">An active character (in Scene since an earlier turn, or with Swift or Assault) can <b>Travel</b> to another table where it is your turn. 🟢 To a present table in another timeline: it joins in there. 🟣 To a <b>past</b> table: a <b>new timeline</b> starts from the beginning of that turn, with this character added, and you replay that turn. Leaving ends your turn on the table it left.</p></div>
   <div class="panel"><h3 data-vi="4. Vạch hiện tại">4. The present line</h3><p data-vi="Dải sáng dọc là <b>hiện tại</b>: bàn cuối sớm nhất trong các dòng thời gian đang hoạt động. Bạn phải kết thúc lượt trên <b>mọi bàn ở vạch hiện tại</b> (“CHƠI Ở ĐÂY”). Khi hiện tại chuyển sang đối thủ, bấm <b>Nộp lượt</b>. Bạn cũng có thể chơi thêm các bàn sáng khác trước khi nộp.">The glowing vertical band is the <b>present</b>: the earliest last table among the active timelines. You must end your turn on <b>every table at the present</b> (“PLAY HERE”). When the present passes to your opponent, press <b>Submit</b>. You may also play other glowing tables before you submit.</p></div>
   <div class="panel"><h3 data-vi="5. Dòng thời gian tạm nghỉ">5. Resting timelines</h3><p data-vi="Mỗi người chỉ có thể có nhiều hơn đối thủ <b>một</b> dòng thời gian hoạt động. Dòng thêm bị mờ (“tạm nghỉ”): vẫn chơi được, nhưng không giữ vạch hiện tại lại. Người đi trước tạo L+1, L+2… bên dưới; người đi sau tạo L−1, L−2… bên trên.">Each player may have only <b>one</b> more active timeline than the other. Extra ones are dimmed (“resting”): still playable, but they don't hold the present back. The first player makes L+1, L+2… below; the second player makes L−1, L−2… above.</p></div>
   <div class="panel"><h3 data-vi="6. Cách thắng">6. How to win</h3><p data-vi="Hỗ trợ khi có 7 lá ở FILE (tính cả cộng sự) để chuyển sang giai đoạn giải đáp. Khi đủ chứng cứ và cộng sự sẵn sàng, bấm <b>Phá án!</b> Phá án trên <b>bất kỳ bàn nào</b> trong đa vũ trụ là thắng cả ván. Bạn cũng thắng nếu bộ bài đối thủ hết khi Khu loại bỏ của họ trống.">Assist with 7 cards in FILE (partner included) to reach the solution phase. With enough evidence and your partner ready, press <b>Case Solved!</b> Solving on <b>any table</b> in the multiverse wins the whole game. You also win if your opponent's deck runs out while their Remove area is empty.</p></div>
@@ -134,6 +144,7 @@
 <script src="assets/bot-brain.js"></script>
 <script src="assets/bot-weights.js"></script>
 <script src="assets/fx.js"></script>
+<script src="assets/music.js"></script>
 <script src="assets/arena-kit.js"></script>
 <script src="assets/multiverse-decks.js"></script>
 <script src="assets/multiverse.js"></script>

@@ -16,7 +16,20 @@ function phone(){return window.matchMedia("(max-width:640px),(max-width:1100px) 
 /* ---------- the full-screen table and the windows over it ---------- */
 function look(){if(cur)cur.root.classList.toggle("fxon",FX.on())}
 function enter(root,o){cur={root:root,o:o||{}};root.classList.add("arena");html.classList.add("arena-on");look()}
-function leave(){if(!cur)return;var c=cur;closeSheet();cur=null;c.root.classList.remove("arena","fxon");html.classList.remove("arena-on");window.scrollTo(0,0);if(c.o.onLeave)c.o.onLeave()}
+function leave(){if(!cur)return;var c=cur;closeSheet();cur=null;c.root.classList.remove("arena","fxon");html.classList.remove("arena-on");window.scrollTo(0,0);tune();if(c.o.onLeave)c.o.onLeave()}
+/* The wall goes dark and the music turns once a case is in its solution phase, as on the Play page: "hero" if one of yours was first,
+   "danger" if a rival's was. game: any object that is new for every game; sides: [{sol, near, mine}] */
+var MOOD={game:null,first:"",near:false};
+function mood(game,sides){
+  if(MOOD.game!==game)MOOD={game:game,first:"",near:false};
+  var on=sides.filter(function(x){return x.sol});
+  if(!on.length)MOOD.first="";else if(!MOOD.first)MOOD.first=on.some(function(x){return x.mine})?"hero":"danger";
+  MOOD.near=on.some(function(x){return x.near});tune();
+}
+function tune(){
+  if(cur)cur.root.classList.toggle("sol",!!MOOD.first);
+  if(window.ConanMusic)ConanMusic.sync(!!cur,FX.settings,{style:MOOD.first||"calm",tense:MOOD.near});
+}
 function closeSheet(){if(cur){var s=cur.root.querySelector(".ar-sheet");if(s)s.remove()}}
 function sheet(inner,cls){
   closeSheet();if(!cur)return null;
@@ -29,9 +42,11 @@ function sheet(inner,cls){
 function menu(){
   var S=FX.settings,pages=cur.o.pages?cur.o.pages():[];
   function b(k,v,l){return '<button type="button" class="btn '+(S[k]===v?"":"ghost")+'" data-k="set" data-v="'+k+":"+v+'" aria-pressed="'+(S[k]===v)+'">'+l+"</button>"}
+  function mb(v,l){var on=ConanMusic.wanted(S)===v;return '<button type="button" class="btn '+(on?"":"ghost")+'" data-k="set" data-v="music:'+v+'" aria-pressed="'+on+'">'+l+"</button>"}
   function row(t,x){return '<div class="pbtns"><span class="mono">'+t+"</span>"+x+"</div>"}
   var s=sheet('<b class="ar-h">'+L("Menu","Trình đơn")+'</b><div class="setbox">'+row(L("Animations","Hoạt ảnh"),b("anim",true,L("On","Bật"))+b("anim",false,L("Off","Tắt")))+
     row(L("Speed","Tốc độ"),b("speed",1.6,L("Slow","Chậm"))+b("speed",1,L("Normal","Vừa"))+b("speed",.55,L("Fast","Nhanh")))+row(L("Sound","Âm thanh"),b("sound",true,L("On","Bật"))+b("sound",false,L("Off","Tắt")))+
+    (window.ConanMusic?row(L("Music","Nhạc nền"),mb(true,L("On","Bật"))+mb(false,L("Off","Tắt"))):"")+
     '</div><div class="pbtns">'+pages.map(function(p,i){return '<button type="button" class="btn ghost" data-k="page" data-v="'+i+'">'+p.l+"</button>"}).join("")+
     '<button type="button" class="btn ghost" data-k="lang">'+(html.lang==="vi"?"English":"Tiếng Việt")+'</button><button type="button" class="btn" data-k="leave">'+L("Leave the table","Rời bàn chơi")+"</button></div>");
   s.__pages=pages;
@@ -47,7 +62,7 @@ document.addEventListener("click",function(e){
   else if(k==="leave")leave();
   else if(k==="page"){var p=s.__pages[+v];sheet('<b class="ar-h">'+p.l+"</b>"+p.h(),"wide")}
   else if(k==="lang"){var g=document.querySelector('[data-langsw] [data-l="'+(html.lang==="vi"?"en":"vi")+'"]');if(g)g.click();menu()}
-  else if(k==="set"){var q=v.split(":");FX.settings[q[0]]=q[1]==="true"?true:q[1]==="false"?false:+q[1];FX.save();look();if(q[0]==="sound"&&q[1]==="true")FX.sound("badge");menu()}
+  else if(k==="set"){var q=v.split(":");FX.settings[q[0]]=q[1]==="true"?true:q[1]==="false"?false:+q[1];FX.save();look();tune();if(q[0]==="sound"&&q[1]==="true")FX.sound("badge");menu()}
 });
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur){if(DRAG)dragEnd();else closeSheet()}});
 
@@ -63,6 +78,10 @@ function handCard(o){
 }
 function scene(cards){return '<div class="cell c-scene'+(cards.length?" has":"")+'" aria-label="'+L("Scene","Hiện trường")+'"><div class="slotrow">'+cards.join("")+"</div></div>"}
 function hand(cards){return '<div class="cell c-hand"><div class="hand" style="--n:'+cards.length+'">'+cards.join("")+"</div></div>"}
+/* evidence as on the Play table: n cards lying on their side, each partly covering the one before, and faint places up to max */
+function crow(n,max){var h="",t=Math.max(n,max);for(var i=0;i<t;i++)h+='<i class="bk'+(i<n?"":" ghost")+'" style="--i:'+i+'"></i>';return '<span class="crow" style="--n:'+t+'" aria-hidden="true">'+h+"</span>"}
+/* the start menu's row of decks, as on the Play page. list: [{k:key, name, color}] */
+function tiles(list,on){return list.map(function(d){return '<button type="button" class="pm-tile dk-'+d.color+'" data-pick="'+d.k+'" aria-pressed="'+(d.k===on)+'"><span class="pm-art">'+pic(PARTNER[d.k])+"</span><b>"+esc(d.name)+"</b></button>"}).join("")}
 function pips(n,max){var h="";for(var i=0;i<max;i++)h+='<i class="'+(i<n?"on":"")+'"></i>';return '<span class="pips" aria-hidden="true">'+h+"</span>"}
 
 /* ---------- redraw and animate what changed ---------- */
@@ -142,5 +161,5 @@ document.addEventListener("pointerup",function(e){
 });
 document.addEventListener("pointercancel",dragEnd);
 
-window.ArenaKit={enter:enter,leave:leave,on:function(){return !!cur},phone:phone,sheet:sheet,closeSheet:closeSheet,card:card,handCard:handCard,scene:scene,hand:hand,pips:pips,pic:pic,PARTNER:PARTNER,redraw:redraw,forget:function(){KEY=null},drag:drag};
+window.ArenaKit={enter:enter,leave:leave,on:function(){return !!cur},phone:phone,sheet:sheet,closeSheet:closeSheet,card:card,handCard:handCard,scene:scene,hand:hand,pips:pips,crow:crow,tiles:tiles,mood:mood,pic:pic,PARTNER:PARTNER,redraw:redraw,forget:function(){KEY=null},drag:drag};
 })();

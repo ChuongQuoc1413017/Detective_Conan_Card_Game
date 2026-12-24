@@ -1,39 +1,33 @@
-/* Detective of the Multiverse: a dark star-field map of card tables, glass controls over it, and the open table below. */
+/* Detective of the Multiverse: a map of card tables on the brick wall, with the open table beside it (look: arena.css). */
 .mv-wide{max-width:1320px}
-.mv-setup{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:18px 0 14px}
-.mv-setup .field{flex:1 1 170px;max-width:240px}
-.mv-setup .field[hidden]{display:none}
-.mv-setup .btn{flex:0 0 auto}
-
-.mv-stage{position:relative;height:min(52vh,460px);min-height:320px;border-radius:22px;overflow:hidden;background:#0b0820;
-  box-shadow:0 0 0 4px var(--brown-line),0 10px 0 4px var(--line);font-family:'Nunito',var(--font-body);color:#eee8ff}
+.mv-stage{position:relative;overflow:hidden;background:#0a1f4d;font-family:'Nunito',var(--font-body);color:var(--fg)}
 .mv-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .mv-stage canvas.grabbing{cursor:grabbing}
 
 .mv-top{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
 .mv-top>*{pointer-events:auto}
-.mv-turn{--tc:#f2c14e;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-radius:14px;background:rgba(20,14,44,.78);
+.mv-turn{--tc:var(--mine);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-radius:14px;background:rgba(8,18,24,.72);
   border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:.95rem;box-shadow:0 0 0 2px color-mix(in srgb,var(--tc) 55%,transparent)}
 .mv-turn b{font-family:'Bricolage Grotesque',var(--font-display);font-size:1.08rem;color:var(--tc)}
-.mv-turn .mv-sub{color:#b9afd9;font-size:.82rem}
+.mv-turn .mv-sub{color:var(--muted);font-size:.82rem}
 .mv-dot{width:10px;height:10px;border-radius:50%;background:var(--tc);box-shadow:0 0 10px var(--tc);animation:mvPulse 1.6s ease-in-out infinite}
 @keyframes mvPulse{50%{opacity:.35}}
 .mv-tools{display:flex;gap:6px;flex-wrap:wrap}
-.mv-tools button,.mv-btn{font:700 .9rem 'Nunito',var(--font-body);color:#eee8ff;background:rgba(20,14,44,.78);border:1px solid rgba(255,255,255,.18);
+.mv-tools button,.mv-btn{font:700 .9rem 'Nunito',var(--font-body);color:var(--fg);background:rgba(8,18,24,.72);border:1px solid rgba(255,255,255,.18);
   border-radius:12px;padding:7px 12px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .12s,transform .08s}
-.mv-tools button:hover,.mv-btn:hover:not(:disabled){background:rgba(60,44,110,.9)}
+.mv-tools button:hover,.mv-btn:hover:not(:disabled){background:rgba(40,62,96,.95)}
 .mv-tools button:active,.mv-btn:active:not(:disabled){transform:translateY(1px)}
 .mv-tools button:focus-visible,.mv-btn:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}
 #mvZoomIn,#mvZoomOut{min-width:36px;font-size:1.1rem;padding:5px 10px}
 
-.mv-tip{position:absolute;z-index:3;max-width:260px;padding:6px 10px;border-radius:10px;background:rgba(10,6,28,.92);border:1px solid rgba(255,255,255,.2);font-size:.8rem;pointer-events:none;line-height:1.35}
+.mv-tip{position:absolute;z-index:3;max-width:260px;padding:6px 10px;border-radius:10px;background:rgba(8,18,24,.94);border:1px solid rgba(255,255,255,.2);font-size:.8rem;pointer-events:none;line-height:1.35}
 .mv-flash.ok{background:#10331f;border-color:#3ee089;color:#dcffe9}
 .mv-flash{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:4;padding:10px 16px;border-radius:14px;background:#3a0f1d;border:1px solid #ff3b4f;color:#ffe3e6;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:calc(100% - 24px);text-align:center}
-.mv-over{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(5,3,18,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.mv-over{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(5,12,18,.66)}
 .mv-over[hidden],.mv-tip[hidden],.mv-flash[hidden]{display:none}
-.mv-card-over{max-width:420px;margin:16px;padding:26px 24px;text-align:center;border-radius:22px;background:linear-gradient(180deg,#2a1d55,#170f36);border:1px solid #9d8cff;box-shadow:0 0 40px rgba(130,110,255,.45)}
+.mv-card-over{max-width:420px;margin:16px;padding:26px 24px;text-align:center;border-radius:22px;background:#1a2a33;box-shadow:0 24px 70px rgba(0,0,0,.6)}
 .mv-card-over h3{font-family:'Bricolage Grotesque',var(--font-display);font-size:1.7rem;margin-bottom:8px;color:#fff}
-.mv-card-over p{color:#d4cbf5;margin:0 auto 16px}
+.mv-card-over p{color:#d5dfdf;margin:0 auto 16px}
 .mv-hint{font-size:.88rem;color:var(--muted);margin:12px 0 0;max-width:none}
 
 .mv-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px;margin-top:22px}
@@ -53,11 +47,8 @@
 .mv-log li span{white-space:normal}
 .mv-legend{font-size:.9rem}
 
-/* before a game: the map as a picture, with the Play button on it */
-.mv-play.idle>:not(.mv-stage),.mv-play:not(.idle) .mv-start,.mv-play.idle .mv-top{display:none}
-.mv-play.idle canvas{pointer-events:none}
-.mv-start{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:12px;background:rgba(7,5,26,.5)}
-.mv-start .btn:first-child{font:800 1.35rem var(--font-display);padding:14px 40px}
+/* before a game only the start menu shows (pro.css, .pmenu) */
+.mv-play.idle{display:none}
 
 /* ---------- the full-screen game: the map on the left, the selected table on the right (look: arena.css) ---------- */
 .arena.mv-play{--act:clamp(290px,32vw,470px);--handh:clamp(84px,23dvh,216px);display:grid;gap:var(--gap);padding:var(--gap) max(var(--gap),env(safe-area-inset-right)) 0 max(var(--gap),env(safe-area-inset-left));
@@ -91,12 +82,12 @@
 .tpt img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block;transition:filter .3s}
 .arena .tpt.pos-sleep img{filter:brightness(.4)}.arena .tpt.pos-file img{opacity:.25}
 .tname{display:grid;line-height:1.15;min-width:0}.tname b{font:700 .9rem/1.15 var(--font-display);color:var(--side-c)}.tname small{font-size:.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tev{flex:1 1 90px;display:flex;align-items:center;gap:9px;min-width:0}.tev .big{white-space:nowrap;color:var(--side-c)}.tev .pips{flex:1;max-width:190px}
+.tev{flex:1 1 90px;display:flex;align-items:center;gap:9px;min-width:0}.tev .big{white-space:nowrap;color:var(--side-c)}.tev .crow{--ch:clamp(18px,3.9dvh,30px);flex:1;max-width:230px}
 .tnum{display:grid;justify-items:center;font-size:.64rem;line-height:1.1;color:var(--muted);white-space:nowrap}.tnum b{font:800 .95rem/1.1 var(--font-display);color:var(--fg)}
 .tph{font-size:.7rem;color:var(--muted);white-space:nowrap}.tph.hotx{padding:2px 8px;border-radius:99px;background:var(--gold);color:#21140c}
 .arena .tstrip.pickable{box-shadow:0 0 0 3px var(--gold),0 0 22px 3px rgba(255,210,116,.6)}
 .arena .mvt .race{display:flex;justify-content:center;align-items:center;gap:10px;padding:0}
-.mv-where{--tc:#f2c14e;font:800 .92rem var(--font-display);color:var(--tc)}
+.mv-where{--tc:var(--mine);font:800 .92rem var(--font-display);color:var(--tc)}
 .arena .mv-flash{position:absolute;top:12px;z-index:36;font-size:.88rem}
 .arena .mv-over{z-index:28}.mv-card-over .pbtns{justify-content:center}
 .arena .ar-box .mv-log{max-height:62dvh;font-size:.86rem}.arena .ar-box .mv-log .mv-lt{color:var(--fg)}
@@ -123,7 +114,6 @@
   .arena.trip .mv-stage{grid-row:1/3}
   .arena .tb-ask p{font-size:.78rem;margin:2px 0 5px}
 }
-@media (max-width:640px){.mv-setup .field{flex:1 1 100%;max-width:none}}
 /* an open question replaces the general advice */
 .act-scroll:has(.tb-ask) .mv-status{display:none}
 @media (max-width:640px),(max-width:1100px) and (orientation:portrait),(max-height:520px){.mvp:has(.tb-ask) #mvBtns{display:none}}
