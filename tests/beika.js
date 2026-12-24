@@ -1,0 +1,82 @@
+/* Beika After Dark engine checks: words, maps, tests, foes, the plan, the campaign, saving, and whole campaigns on every level.
+   node tests/beika.js [campaigns per team] */
+"use strict";
+const E = require("../assets/beika-engine.js"), assert = require("assert"), fs = require("fs"), path = require("path"), D = E.D;
+const N = +process.argv[2] || 120, K = Object.keys(D.DET), IM = path.join(__dirname, "..", "Card_List", "small");
+const two = (p, w) => assert(Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x), w);
+const pic = (x, w) => assert(x.im ? fs.existsSync(path.join(IM, x.im + ".webp")) : x.e, w + " needs a picture");
+
+/* words in both languages, pictures that exist, decks made of real cards */
+for (const [k, c] of Object.entries(D.CARDS)) { two(c.n, k); two(c.d, k); pic(c, k); assert(["ally", "gear", "event", "skill", "weak"].includes(c.t), k); if (c.t === "event" || c.t === "weak") assert(c.go, k); if (c.t === "ally") assert(c.hp && c.nv, k); }
+for (const [k, d] of Object.entries(D.DET)) { two(d.n, k); two(d.me, k); two(d.star.t, k); pic(d, k); const l = E.deckOf({ k, add: [] }); assert.strictEqual(l.length, 22, k); l.forEach(c => assert(D.CARDS[c], k + " " + c)); assert.strictEqual(D.CARDS[d.weak].t, "weak"); }
+for (const [k, f] of Object.entries(D.FOE)) { two(f.n, k); pic(f, k); }
+for (const [k, t] of Object.entries(D.TROUBLE)) { if (t.foe) assert(D.FOE[t.foe], k); else { two(t.n, k); two(t.d, k); assert(t.test ? t.fail : t.go, k); } }
+for (const x of Object.values(D.TRAIN)) { two(x.n); two(x.d); }
+assert.strictEqual(new Set(D.ENDS.map(e => e.id)).size, 8, "eight endings"); D.ENDS.forEach(e => { two(e.n, e.id); two(e.t, e.id); two(e.hint, e.id); assert(e.ic && ["best", "good", "mixed", "bad"].includes(e.mood), e.id); });
+for (const S of D.CASES) {
+  [S.n, S.sum, S.win, S.lose, ...S.pages].forEach(p => two(p, S.id)); const seen = new Set();
+  for (const [k, l] of Object.entries(S.L)) { two(l.n, k); assert(l.art ? fs.existsSync(path.join(__dirname, "..", "assets", "clues", l.art + ".svg")) : l.e, k); assert(l.x < 3 && l.y < 2 && !seen.has(l.x + "," + l.y), k + " has its own spot"); seen.add(l.x + "," + l.y); l.to.forEach(t => assert(S.L[t].to.includes(k), k + " and " + t + " are neighbors both ways")); }
+  S.acts.forEach((a, i) => { two(a.n); two(a.t); if (i < S.acts.length - 1) two(a.end); }); S.plan.forEach((p, i) => { two(p.n); assert(p.lose || p.end, S.id); assert.strictEqual(!!p.lose, i === S.plan.length - 1); });
+  Object.keys(S.enc).forEach(k => assert(D.TROUBLE[k], k));
+  /* the map holds enough clues for every goal */
+  assert(Object.values(S.L).reduce((s, l) => s + l.c, 0) >= S.acts.reduce((s, a) => s + (a.need || 0) + (a.or ? a.or.need : 0), 0), S.id);
+}
+
+const fresh = (team, cs, lvl) => { const C = E.campaign(team, lvl || "normal", 4869); C.cs = cs || 0; const st = E.start(C); st.swap = 0; st.fx = []; return st; };
+const force = (st, t) => { st.bag = [t]; };
+/* opening hand: five cards, no weakness, and one swap */
+let st = E.start(E.campaign(["conan"], "normal", 1)); assert.strictEqual(st.T[0].hand.length, 5); assert(st.T[0].hand.every(c => D.CARDS[c.c].t !== "weak"));
+const us = st.T[0].hand.slice(0, 2).map(c => c.u); E.swap(st, 0, us); assert.strictEqual(st.T[0].hand.length, 5); assert(st.T[0].hand.every(c => !us.includes(c.u) && D.CARDS[c.c].t !== "weak")); assert.strictEqual(st.T[0].deck.length, 17);
+/* searching: a test that costs an action; ❌ always fails; the odds shown are exact */
+st = fresh(["heiji"]); force(st, "0"); assert.strictEqual(E.move(st, 0, "look"), ""); assert.strictEqual(st.ask.t, "test"); assert.strictEqual(st.T[0].left, 3, "nothing is paid yet"); assert.strictEqual(E.move(st, 0, "draw"), "wait");
+E.answer(st, { back: 1 }); assert(!st.ask && st.T[0].left === 3, "you can think again"); E.move(st, 0, "look"); E.answer(st, {}); assert.strictEqual(st.T[0].clues, 1); assert.strictEqual(st.T[0].left, 2); assert.strictEqual(E.can(st, 0, "look"), "noclue");
+st = fresh(["conan"]); force(st, "x"); E.move(st, 0, "look"); assert.strictEqual(E.odds(st, st.ask, []), 0); E.answer(st, {}); assert.strictEqual(st.T[0].clues, 0);
+st = fresh(["heiji"]); st.bag = ["1", "0", "-1", "-2", "-3", "-4", "x", "x", "star", "-2"]; E.move(st, 0, "look"); assert.strictEqual(E.odds(st, st.ask, []), 60, "3 against 1");
+/* added cards count and are used up; cards that don't fit stay */
+st = fresh(["conan"]); st.T[0].hand = [{ u: "a", c: "truth" }, { u: "b", c: "ranhit" }]; st.L.mouri.clues = 3; force(st, "0"); E.move(st, 0, "look"); assert.strictEqual(E.total(st, st.ask, ["a", "b"]), 7);
+E.answer(st, { us: ["a", "b"] }); assert.strictEqual(st.T[0].clues, 3, "one, one more from the card, one more from Conan"); assert.deepStrictEqual(st.T[0].hand.map(c => c.c), ["ranhit"]);
+/* foes: they grab you, strike when you do something else, but not when you fight or slip away */
+st = fresh(["heiji"]); force(st, "0"); let f = E.H.spawn(st, "muscle", "mouri"); assert.strictEqual(f.on, 0); let hp = st.T[0].hp; E.move(st, 0, "draw"); assert.strictEqual(st.T[0].hp, hp - 1);
+hp = st.T[0].hp; E.move(st, 0, "fight", f.id); E.answer(st, {}); assert.strictEqual(st.T[0].hp, hp); assert.strictEqual(f.hp, 2); st.T[0].hand = []; force(st, "1"); E.move(st, 0, "evade", f.id); E.answer(st, {}); assert(f.tired && f.on === -1);
+/* allies take the harm first */
+st = fresh(["heiji"]); st.T[0].play = [{ u: "a", c: "kazuha", hp: 2, nv: 2 }]; hp = st.T[0].hp; E.H.hurt(st, 0, 3, 0); assert.strictEqual(st.T[0].hp, hp - 1); assert.strictEqual(st.T[0].play.length, 0);
+/* one ally, two pieces of gear */
+st = fresh(["akai"]); st.T[0].cash = 99; st.T[0].left = 9; st.T[0].hand = ["jodie", "camel", "rifle", "torch", "dossier"].map((c, i) => ({ u: "p" + i, c })); for (let i = 0; i < 5; i++) assert.strictEqual(E.move(st, 0, "play", "p" + i), ""); assert.deepStrictEqual(st.T[0].play.map(c => c.c), ["camel", "torch", "dossier"]);
+/* Kid slips away for free once; Rei trades a card for an action; Haibara heals */
+st = fresh(["kid"]); f = E.H.spawn(st, "lookout", "mouri"); force(st, "0"); E.move(st, 0, "evade", f.id); E.answer(st, {}); assert.strictEqual(st.T[0].left, 3); assert(f.tired);
+st = fresh(["furuya"]); E.move(st, 0, "quick", st.T[0].hand[0].u); assert.strictEqual(st.T[0].left, 4); assert.strictEqual(st.T[0].hand.length, 4); assert.strictEqual(E.can(st, 0, "quick", st.T[0].hand[0].u), "used");
+st = fresh(["haibara"]); assert.strictEqual(E.can(st, 0, "quick"), "well"); st.T[0].hp = 3; E.move(st, 0, "quick"); assert.strictEqual(st.T[0].hp, 4);
+/* the goal, accusing, and the decision at the end of the first case */
+st = fresh(["conan"]); st.T[0].clues = 3; assert.strictEqual(E.move(st, 0, "advance"), ""); assert.strictEqual(st.T[0].clues, 0); assert.strictEqual(st.act, 1); E.answer(st, {}); st.T[0].clues = 2; E.move(st, 0, "advance"); E.answer(st, {}); f = st.F.find(x => x.k === "culprit"); assert(f && f.at === "haido" && f.hp === 5);
+st.T[0].at = "haido"; assert.strictEqual(E.can(st, 0, "accuse", f.id), "need"); st.T[0].clues = 2; E.move(st, 0, "accuse", f.id); assert.strictEqual(st.ask.t, "pick"); E.answer(st, { n: 1 }); assert(st.over.won); assert.strictEqual(st.picked, "talk");
+/* the plan: a step, then the end; with two accomplices caught the ball is still won */
+st = fresh(["akai"]); st.doom = 5; E.H.doom(st, 1); E.move(st, 0, "cash"); assert.strictEqual(st.plan, 1); assert(st.ask && st.ask.plan); E.answer(st, {}); st.doom = 7; E.move(st, 0, "cash"); assert(st.over && !st.over.won);
+for (const n of [1, 2]) { st = fresh(["akai"], 1); st.act = 1; st.plan = 2; st.caught = ["korn", "chianti"].slice(0, n); assert.strictEqual(E.can(st, 0, "advance"), n > 1 ? "" : "mates"); st.doom = 5; E.move(st, 0, "cash"); assert.strictEqual(st.over.won, n > 1); }
+/* a closed place opens with the story; the campaign remembers wounds, choices and who got away */
+st = fresh(["akai"], 2); st.T[0].at = "maze"; assert.strictEqual(E.can(st, 0, "move", "wheel"), "shut"); st.T[0].clues = 3; E.move(st, 0, "advance"); E.answer(st, {}); assert.strictEqual(E.can(st, 0, "move", "wheel"), "");
+let C = E.campaign(["conan", "kid"], "normal", 5); st = E.start(C); E.H.hurt(st, 0, 99, 0); E.H.hurt(st, 1, 0, 99); assert(st.over && !st.over.won); E.finish(C, st); E.finish(C, st); assert.strictEqual(C.res.length, 1); assert.strictEqual(C.cs, 1); assert.deepStrictEqual(C.team.map(m => [m.hp, m.nv]), [[-1, 0], [0, -1]]);
+C.team[0].xp = 5; assert.strictEqual(E.buy(C, 0, "skate"), ""); assert.strictEqual(E.buy(C, 0, "skate"), "xp"); assert.strictEqual(E.buy(C, 0, "hp"), ""); st = E.start(C); assert.strictEqual(st.T[0].mhp, D.DET.conan.hp + 1); assert(st.T[0].deck.concat(st.T[0].hand).some(c => c.c === "skate"));
+st.caught = ["korn"]; st.T.forEach((d, i) => E.H.hurt(st, i, 99, 0)); E.finish(C, st); assert.deepStrictEqual(C.marks.free, ["chianti", "vermouth"]); st = E.start(C); assert.strictEqual(st.enc.length, Object.values(D.CASES[2].enc).reduce((a, b) => a + b) + 2);
+
+/* every ending, and the one that comes first when several fit */
+const endOf = (one, caught, three, why, act, mark) => E.ending({ marks: mark ? { [mark]: 1 } : {}, res: [{ won: one }, { won: caught > 1, caught: ["chianti", "korn", "vermouth"].slice(0, caught) }, { won: three, why, act }] }).id;
+assert.strictEqual(endOf(true, 3, true, "beat", 2, "police"), "truth"); assert.strictEqual(endOf(true, 3, true, "beat", 2, "talk"), "truth"); assert.strictEqual(endOf(false, 3, true, "beat", 2), "gin"); assert.strictEqual(endOf(true, 2, true, "beat", 2, "talk"), "gin");
+assert.strictEqual(endOf(true, 3, true, "proof", 2, "talk"), "witness"); assert.strictEqual(endOf(true, 3, true, "proof", 2, "police"), "proof"); assert.strictEqual(endOf(true, 3, false, "time", 2, "talk"), "gone"); assert.strictEqual(endOf(false, 0, false, "out", 2), "gone");
+assert.strictEqual(endOf(true, 2, false, "time", 1, "police"), "ring"); assert.strictEqual(endOf(true, 1, false, "out", 0, "police"), "fire"); assert.strictEqual(endOf(false, 1, false, "time", 1), "crows");
+/* the last case tells the engine how it was won */
+for (const w of ["beat", "proof"]) { const c = E.campaign(["akai"], "normal", 3); c.cs = 2; c.res = [{ won: true }, { won: true, caught: ["korn", "chianti"] }]; c.marks.talk = 1; const s = E.start(c); s.swap = 0; s.act = 2; const g = E.H.spawn(s, "gin", "gate"); if (w === "beat") { E.H.hit(s, 0, g, 99); } else { s.T[0].clues = 2; assert.strictEqual(E.move(s, 0, "advance"), ""); } assert(s.over.won); E.finish(c, s); assert.strictEqual(E.ending(c).id, w === "beat" ? "gin" : "witness"); }
+
+/* a saved game goes on exactly the same way */
+{ const a = E.start(E.campaign(["conan", "akai"], "normal", 77)); for (let i = 0; i < 25 && !a.over; i++) { if (a.ask) E.answer(a, E.reply(a)); else E.move(a, ...E.advice(a)); } const b = JSON.parse(JSON.stringify(a)); assert.deepStrictEqual(JSON.parse(JSON.stringify(E.autoplay(a))), JSON.parse(JSON.stringify(E.autoplay(b)))); }
+
+/* whole campaigns: they always end, never break a rule, and the levels get harder */
+const sane = st => { for (const d of st.T) assert(d.hp >= 0 && d.nv >= 0 && d.cash >= 0 && d.clues >= 0 && d.hp <= d.mhp && d.nv <= d.mnv && (d.out || d.hp * d.nv > 0), "numbers"); for (const d of st.T) { const all = d.hand.concat(d.deck, d.pile, d.play).map(c => c.u); assert.strictEqual(new Set(all).size, all.length, "no card is in two places"); } st.F.forEach(f => assert(f.hp > 0 && (f.on < 0 || (!st.T[f.on].out && st.T[f.on].at === f.at)), "a foe that holds you is with you")); };
+const teams = K.map(k => [k]); K.forEach((a, i) => K.slice(i + 1).forEach(b => teams.push([a, b]))); const rate = {}, ends = {};
+for (const lvl of ["easy", "normal", "hard"]) { const w = { 1: [0, 0, 0], 2: [0, 0, 0] }, c = { 1: 0, 2: 0 };
+  for (const t of teams) for (let s = 0; s < N; s++) { C = E.campaign(t, lvl, s * 977 + 13); c[t.length]++;
+    for (let n = 0; n < 3; n++) { st = E.start(C); const cards = st.T.map(d => d.hand.length + d.deck.length); let k = 0; while (!st.over) { assert(k++ < 3000, "a case always ends"); if (st.ask) E.answer(st, E.reply(st)); else assert.strictEqual(E.move(st, ...E.advice(st)), "", "the hint is a legal move"); if (s < 20) sane(st); }
+      st.T.forEach((d, i) => assert.strictEqual(d.hand.length + d.deck.length + d.pile.length + d.play.length, cards[i], "no card is lost")); w[t.length][n] += st.over.won; E.finish(C, st); C.team.forEach((m, i) => ["kuroda", "solved", "ball", "vest", "nv", "hp"].forEach(x => E.buy(C, i, x))); } ends[E.ending(C).id] = (ends[E.ending(C).id] || 0) + 1; }
+  rate[lvl] = [1, 2].map(n => w[n].map(x => Math.round(100 * x / c[n]))); console.log("  " + lvl + ": one detective " + rate[lvl][0].join("/") + "%, two " + rate[lvl][1].join("/") + "%"); }
+for (let n = 0; n < 3; n++) { for (const t of [0, 1]) assert(rate.easy[t][n] > rate.normal[t][n] && rate.normal[t][n] > rate.hard[t][n], "harder levels are harder"); assert(rate.normal[1][n] > rate.normal[0][n], "two are better than one"); assert(rate.normal[0][n] > 35 && rate.normal[1][n] < 98 && rate.hard[0][n] > 12, "fair"); }
+console.log("  endings: " + D.ENDS.map(e => e.id + " " + (ends[e.id] || 0)).join(", ")); if (N > 50) for (const e of D.ENDS) assert(ends[e.id], "the ending can be reached in play: " + e.id);
+console.log("Beika After Dark: all checks passed.");

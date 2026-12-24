@@ -167,5 +167,27 @@ document.addEventListener("pointerup",function(e){
 });
 document.addEventListener("pointercancel",dragEnd);
 
-window.ArenaKit={enter:enter,leave:leave,on:function(){return !!cur},phone:phone,sheet:sheet,closeSheet:closeSheet,card:card,handCard:handCard,scene:scene,hand:hand,pips:pips,crow:crow,tiles:tiles,mood:mood,pic:pic,PARTNER:PARTNER,redraw:redraw,forget:function(){KEY=null},drag:drag};
+/* Puts new HTML in a box but keeps every part that is still there: only changed attributes, words and parts are touched. The pictures
+   are never loaded or decoded again, the health bars can glide, and the keyboard stays on the same button. */
+function put(box, html) {
+  if (box.__html === html) return; box.__html = html;
+  var t = document.createElement("template"); t.innerHTML = html; same(box, t.content);
+}
+function same(old, now) {
+  var a = old.firstChild, b = now.firstChild, x, y;
+  while (b) {
+    y = b; b = b.nextSibling;
+    if (!a) { old.appendChild(y); continue; }
+    x = a; a = a.nextSibling;
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeName === "IMG" && x.getAttribute("src") !== y.getAttribute("src"))) { old.replaceChild(y, x); continue; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    var i, n = y.attributes, m = x.attributes;
+    for (i = m.length - 1; i >= 0; i--) if (!y.hasAttribute(m[i].name)) x.removeAttribute(m[i].name);
+    for (i = 0; i < n.length; i++) if (x.getAttribute(n[i].name) !== n[i].value) x.setAttribute(n[i].name, n[i].value);
+    if (x.nodeName !== "IMG") same(x, y);
+  }
+  while (a) { x = a; a = a.nextSibling; old.removeChild(x); }
+}
+
+window.ArenaKit={put:put,enter:enter,leave:leave,on:function(){return !!cur},phone:phone,sheet:sheet,closeSheet:closeSheet,card:card,handCard:handCard,scene:scene,hand:hand,pips:pips,crow:crow,tiles:tiles,mood:mood,pic:pic,PARTNER:PARTNER,redraw:redraw,forget:function(){KEY=null},drag:drag};
 })();

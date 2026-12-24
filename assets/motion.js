@@ -12,7 +12,7 @@ function $$(s,r){return [].slice.call((r||document).querySelectorAll(s))}
 function saved(){var s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}return s&&typeof s==="object"?s:{}}
 function on(){return root.classList.contains("mo")}
 var file=(location.pathname.split("/").pop()||"index.html").toLowerCase();
-var GAME={"practice.html":1,"multiverse.html":1,"cluedo.html":1,"royale.html":1}[file];
+var GAME={"practice.html":1,"multiverse.html":1,"cluedo.html":1,"royale.html":1,"beika.html":1}[file];
 var EASE="cubic-bezier(.2,.8,.25,1)";
 if(saved().anim!==false)root.classList.add("mo");
 

@@ -19,12 +19,13 @@ const PAGES = {
   "multiverse.html": ["Multiverse", "Đa vũ trụ", "An unofficial variant of the Detective Conan Card Game with time travel and branching timelines."],
   "cluedo.html": ["Cluedo Edition", "Phiên bản Cluedo", "An unofficial four-player variant that mixes the Detective Conan Card Game with a whodunit."],
   "royale.html": ["Battle Royale", "Battle Royale", "An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team."],
+  "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan."],
   "about.html": ["About", "Giới thiệu", "Who made this unofficial Detective Conan Card Game guide, how to get in touch, and credits."]
 };
 const GROUPS = [
   { t: ["Learn", "Học luật"], p: ["course.html", "board.html", "turn.html", "actions.html", "demo.html", "quiz.html"] },
   { p: ["practice.html"] }, { p: ["deck.html"] }, { p: ["strategy.html"] }, { p: ["words.html"] },
-  { t: ["More", "Thêm"], p: ["detective.html", "multiverse.html", "cluedo.html", "royale.html", "about.html"] }
+  { t: ["More", "Thêm"], p: ["detective.html", "multiverse.html", "cluedo.html", "royale.html", "beika.html", "about.html"] }
 ];
 const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">';
 const SITE = "https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/";

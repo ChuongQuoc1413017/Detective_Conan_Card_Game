@@ -358,27 +358,7 @@ function told() { return MODE === "story" ? STORIES[SI].ch[CH] : null; }
 function pic(im, cls) { return '<img class="' + (cls || "") + '" src="Card_List/small/' + im + '.webp" alt="" decoding="async" draggable="false" onerror="this.onerror=function(){this.remove()};this.src=this.src.replace(\'/small/\',\'/\')">'; }
 function first(n) { return n === "Kid the Phantom Thief" || n === "Siêu đạo chích Kid" ? "Kid" : n.split(" ")[0]; }
 
-/* Puts new HTML in a box but keeps every part that is still there: only changed attributes, words and parts are touched. The pictures
-   are never loaded or decoded again, the health bars can glide, and the keyboard stays on the same button. */
-function put(box, html) {
-  if (box.__html === html) return; box.__html = html;
-  var t = document.createElement("template"); t.innerHTML = html; same(box, t.content);
-}
-function same(old, now) {
-  var a = old.firstChild, b = now.firstChild, x, y;
-  while (b) {
-    y = b; b = b.nextSibling;
-    if (!a) { old.appendChild(y); continue; }
-    x = a; a = a.nextSibling;
-    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeName === "IMG" && x.getAttribute("src") !== y.getAttribute("src"))) { old.replaceChild(y, x); continue; }
-    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
-    var i, n = y.attributes, m = x.attributes;
-    for (i = m.length - 1; i >= 0; i--) if (!y.hasAttribute(m[i].name)) x.removeAttribute(m[i].name);
-    for (i = 0; i < n.length; i++) if (x.getAttribute(n[i].name) !== n[i].value) x.setAttribute(n[i].name, n[i].value);
-    if (x.nodeName !== "IMG") same(x, y);
-  }
-  while (a) { x = a; a = a.nextSibling; old.removeChild(x); }
-}
+var put = K.put;
 
 /* ---------- the Case card: three parts, like the cards that gave the idea; live: {i} or {j} for one on the table ---------- */
 function caseCard(kind, k, live) {

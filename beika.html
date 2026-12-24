@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beika After Dark · Conan TCG</title>
+<!-- details --><meta name="description" content="An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Beika After Dark · Conan TCG">
+<meta property="og:description" content="An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan.">
+<meta property="og:site_name" content="Conan TCG Primer">
+<meta property="og:url" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/beika.html">
+<meta property="og:image" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/beika.html"><!-- /details -->
+<link rel="icon" href="logo.jpeg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#21140c">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/motion.css">
+<link rel="stylesheet" href="assets/pro.css">
+<link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="assets/arena.css">
+<link rel="stylesheet" href="assets/royale.css">
+<link rel="stylesheet" href="assets/beika.css">
+</head>
+<body data-title="Beika After Dark · Conan TCG" data-title-vi="Beika sau nửa đêm · Conan TCG">
+<a class="skip" href="#main" data-vi="Đến nội dung chính">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+<a class="brand" href="index.html"><img src="logo.jpeg" alt="Detective Conan Card Game guide, home"></a>
+<div class="navlinks">
+<div class="navgrp"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm0" data-vi="Học luật">Learn</button><div class="navmenu" id="navm0"><a href="course.html" data-vi="Khóa học video">Video course</a><a href="board.html" data-vi="Bàn và lá bài">Table and cards</a><a href="turn.html" data-vi="Lượt chơi">A turn</a><a href="actions.html" data-vi="Hành động">Moves</a><a href="demo.html" data-vi="Ván mẫu">Demo match</a><a href="quiz.html" data-vi="Đố vui">Quiz</a></div></div>
+<a href="practice.html" data-vi="Chơi">Play</a>
+<a href="deck.html" data-vi="Xếp bộ bài">Deck builder</a>
+<a href="strategy.html" data-vi="Chiến thuật">Strategy</a>
+<a href="words.html" data-vi="Từ điển">Glossary</a>
+<div class="navgrp here"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm5" data-vi="Thêm">More</button><div class="navmenu" id="navm5"><a href="detective.html" data-vi="Trường thám tử">Detective School</a><a href="multiverse.html" data-vi="Đa vũ trụ">Multiverse</a><a href="cluedo.html" data-vi="Phiên bản Cluedo">Cluedo Edition</a><a href="royale.html" data-vi="Battle Royale">Battle Royale</a><a href="beika.html" aria-current="page" data-vi="Beika sau nửa đêm">Beika After Dark</a><a href="about.html" data-vi="Giới thiệu">About</a></div></div>
+</div>
+<div class="langsw" data-langsw role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="vi" aria-pressed="false">VI</button></div>
+</div></nav>
+<main id="main" tabindex="-1" class="wrap br-wide">
+<div class="pagehead"><h1 data-vi="Beika sau nửa đêm">Beika After Dark</h1><p data-vi="Một chiến dịch điều tra gồm <b>ba vụ án</b> cho một hoặc hai thám tử. Khám phá bản đồ, tìm manh mối và chặn <b>Tổ chức</b> trước khi kế hoạch của chúng hoàn tất. Lựa chọn, vết thương và kinh nghiệm sẽ theo bạn sang vụ sau.">An investigation campaign of <b>three cases</b> for one or two detectives. Explore the map, find clues and stop the <b>Organization</b> before its plan is complete. Your choices, wounds and experience follow you into the next case.</p></div>
+<div class="pmenu br-menu" id="bkSetup"></div>
+
+<div class="br-stage beika idle" id="bkStage">
+  <div class="bk-table" id="bkTable">
+    <section class="bk-story" id="bkGoals" aria-label="Goal and plan"></section>
+    <section class="bk-map" id="bkMap" aria-label="Map"></section>
+    <section class="bk-me" id="bkMe" aria-label="Detectives"></section>
+    <section class="bk-play" id="bkPlay" aria-label="Foes with you and cards in play"></section>
+    <section class="bk-hand" id="bkHand" aria-label="Your hand"></section>
+    <section class="bk-panel" id="bkPanel" aria-label="Your moves"><div class="bk-info" id="bkInfo" aria-live="polite"></div><div class="bk-btns" id="bkBtns"></div></section>
+  </div>
+  <div class="br-flash" id="bkFlash" role="status" hidden></div>
+  <div class="br-story" id="bkPage" hidden></div>
+</div>
+
+<h2 class="br-h" data-vi="Cách chơi">How to play</h2>
+<div class="br-rules" id="bkRules">
+  <div class="panel"><h3 data-vi="1. Một vòng">1. A round</h3><p data-vi="Mỗi thám tử có <b>3 hành động</b>: di chuyển, 🔎 tìm kiếm, đối đầu, lẩn tránh, đánh bài, rút bài hoặc nhận 1 🪙. Rồi đối thủ hành động, mỗi người rút 1 lá và nhận 1 🪙, kế hoạch thêm 1 🪶, và mỗi thám tử gặp một <b>rắc rối</b>.">Each detective has <b>3 actions</b>: move, 🔎 search, fight, slip away, play a card, draw, or gain 1 🪙. Then the foes act, everyone draws 1 card and gains 1 🪙, the plan gets 1 🪶, and each detective meets a <b>trouble</b>.</p></div>
+  <div class="panel"><h3 data-vi="2. Thử thách">2. Tests</h3><p data-vi="Lấy kỹ năng (🧠 🔥 👊 👟), bỏ thêm lá bài có cùng biểu tượng, rồi rút một <b>thẻ bất ngờ</b> từ túi. Tổng bằng hoặc hơn độ khó là thành công. Bạn luôn thấy tỉ lệ thành công trước khi rút. ❌ luôn thất bại; 💡 là hiệu ứng riêng của thám tử.">Take your skill (🧠 🔥 👊 👟), add cards from your hand with the same icon, then draw a <b>twist</b> from the bag. Reach the difficulty and you pass. You always see the chance before you draw. ❌ always fails; 💡 is your detective's own effect.</p></div>
+  <div class="panel"><h3 data-vi="3. Manh mối">3. Clues</h3><p data-vi="Mỗi nơi có <b>độ bí ẩn</b> 🌫️ và một số manh mối 🔎. Tìm kiếm là thử thách 🧠 với độ bí ẩn. Đủ manh mối cho <b>Mục tiêu</b> thì chạm Tiếp tục để câu chuyện đi tiếp.">Every place has a <b>mystery</b> 🌫️ and some clues 🔎. Searching is a 🧠 test against the mystery. With enough clues for the <b>Goal</b>, tap Go on and the story continues.</p></div>
+  <div class="panel"><h3 data-vi="4. Kế hoạch 🪶">4. The plan 🪶</h3><p data-vi="Mỗi vòng, kế hoạch của Tổ chức thêm 1 🪶. Đủ số lượng thì chuyện xấu xảy ra, và ở bước cuối cùng vụ án khép lại.">Every round the Organization's plan gets 1 🪶. When it has enough, something bad happens, and at the last step the case is over.</p></div>
+  <div class="panel"><h3 data-vi="5. Đối thủ">5. Foes</h3><p data-vi="Đối thủ ở cùng chỗ sẽ bám lấy bạn và đánh vào cuối mỗi vòng. Chúng còn <b>đánh ngay</b> nếu bạn làm việc khác ngoài đối đầu, lẩn tránh hay tố cáo. Hành động miễn phí thì an toàn. Kẻ có 👁️ sẽ đuổi theo bạn; kẻ có 🎯 bắn sang nơi kề bên.">A foe in your place grabs you and attacks at the end of the round. It also <b>strikes at once</b> when you do anything except fight, slip away or accuse. Free moves are safe. Foes with 👁️ come after you; foes with 🎯 shoot at neighboring places.</p></div>
+  <div class="panel"><h3 data-vi="6. Tố cáo 👉">6. Accuse 👉</h3><p data-vi="Vài kẻ quan trọng có thể bị lật mặt mà không cần đánh nhau: đứng cùng chỗ và trả số manh mối ghi trên lá bài.">Some important foes can be unmasked without a fight: be in the same place and pay the clues shown on their card.</p></div>
+  <div class="panel"><h3 data-vi="7. Máu và bình tĩnh">7. Health and calm</h3><p data-vi="Hết ❤️ hoặc 💙 là thám tử rời vụ án, và các vụ sau bắt đầu với ít hơn 1. Đồng minh chịu tổn hại thay bạn trước.">Without ❤️ or 💙 a detective leaves the case, and starts the next ones with 1 less. Allies take harm before you do.</p></div>
+  <div class="panel"><h3 data-vi="8. Giữa các vụ án">8. Between cases</h3><p data-vi="Dù thắng hay thua, câu chuyện vẫn tiếp tục. Dùng ⭐ kinh nghiệm để thêm lá bài mạnh hoặc luyện tập. Mỗi thám tử còn có một <b>điểm yếu</b> trong bộ bài.">Win or lose, the story goes on. Spend ⭐ experience on strong cards or training. Every detective also has a <b>weakness</b> hidden in their deck.</p></div>
+</div>
+<p class="note bonusnote" data-vi="<b>Ý tưởng từ đâu?</b> Từ thể loại chơi bài điều tra hợp tác, đặc biệt là <i>Arkham Horror: The Card Game</i> (Fantasy Flight Games): bản đồ, ba hành động, túi thẻ và một chiến dịch biết ghi nhớ. Đây là trò chơi không chính thức của người hâm mộ, không liên quan tới Fantasy Flight Games. Câu chuyện, lá bài, con số và mã đều do trang này viết."><b>Where does the idea come from?</b> From co-operative investigation card games, above all <i>Arkham Horror: The Card Game</i> (Fantasy Flight Games): a map, three actions, a bag of tokens and a campaign that remembers. This is an unofficial fan game with no link to Fantasy Flight Games. The stories, card texts, numbers and code were written for this site.</p>
+<div class="pager"><a class="btn ghost" href="royale.html" data-vi="← Battle Royale">← Battle Royale</a><a class="btn next" href="practice.html" data-vi="Chơi bản thường →">Play the normal game →</a></div>
+</main>
+<footer class="site">
+  <div class="footcols">
+    <div class="footabout"><p class="footname">Conan TCG Primer</p><p data-vi="Hướng dẫn không chính thức cho trò chơi bài Thám tử lừng danh Conan, tạo bởi Quoc Chuong Nguyen.">An unofficial guide to the Detective Conan Trading Card Game, made by Quoc Chuong Nguyen.</p><p><a href="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game" target="_blank" rel="noopener" data-vi="Mã nguồn trên GitHub">Source code on GitHub</a></p></div>
+    <div><h2 data-vi="Học luật">Learn</h2><ul><li><a href="course.html" data-vi="Khóa học video">Video course</a></li><li><a href="board.html" data-vi="Bàn và lá bài">Table and cards</a></li><li><a href="turn.html" data-vi="Lượt chơi">A turn</a></li><li><a href="actions.html" data-vi="Hành động">Moves</a></li><li><a href="demo.html" data-vi="Ván mẫu">Demo match</a></li><li><a href="quiz.html" data-vi="Đố vui">Quiz</a></li></ul></div>
+    <div><h2 data-vi="Chơi và xếp bài">Play and build</h2><ul><li><a href="practice.html" data-vi="Chơi">Play</a></li><li><a href="deck.html" data-vi="Xếp bộ bài">Deck builder</a></li><li><a href="strategy.html" data-vi="Chiến thuật">Strategy</a></li><li><a href="words.html" data-vi="Từ điển">Glossary</a></li></ul></div>
+    <div><h2 data-vi="Thêm">More</h2><ul><li><a href="detective.html" data-vi="Trường thám tử">Detective School</a></li><li><a href="multiverse.html" data-vi="Đa vũ trụ">Multiverse</a></li><li><a href="cluedo.html" data-vi="Phiên bản Cluedo">Cluedo Edition</a></li><li><a href="royale.html" data-vi="Battle Royale">Battle Royale</a></li><li><a href="beika.html" data-vi="Beika sau nửa đêm">Beika After Dark</a></li><li><a href="about.html" data-vi="Giới thiệu">About</a></li></ul></div>
+  </div>
+  <p class="legal" data-vi="Tài liệu học dựa trên &lt;a href=&quot;https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Sách luật chính thức&lt;/a&gt; bản 2.7. Trang này không do chủ sở hữu bản quyền làm ra hay bảo trợ. Chữ trên từng lá bài có thể thay đổi luật chung ở đây; sách luật và các phán quyết chính thức luôn được ưu tiên.">A study aid based on the <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.7. It is not made or endorsed by the rights holders. Card text can override the general rules here, and the official manual and rulings take priority.</p>
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/motion.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/music.js"></script>
+<script src="assets/arena-kit.js"></script>
+<script src="assets/beika-data.js"></script>
+<script src="assets/beika-engine.js"></script>
+<script src="assets/beika.js"></script>
+</body>
+</html>
