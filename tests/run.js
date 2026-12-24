@@ -20,7 +20,8 @@ const ALL = [
   ["Daily case, two players, guided game", "features.js", [full ? "30" : "6"]],
   ["Rule manual Ver.2.7 changes", "rules27.js", []],
   ["Detective of the Multiverse", "multiverse.js", [full ? "200" : "30"]],
-  ["Cluedo Edition", "cluedo.js", [full ? "1000" : "200"]]
+  ["Cluedo Edition", "cluedo.js", [full ? "1000" : "200"]],
+  ["Battle Royale", "royale.js", [full ? "2200" : "440"]]
 ];
 
 /* a misspelt name must not look like a passed test */

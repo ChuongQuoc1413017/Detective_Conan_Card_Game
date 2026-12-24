@@ -6,7 +6,7 @@
 "use strict";
 const { load, expectFinish, finish } = require("./harness");
 expectFinish();
-const EXPOSE = "window.__r27={G:function(v){if(v!==undefined)G=v;return G},mkP:mkP,runSteps:runSteps,costPayable:costPayable,holds:holds};";
+const EXPOSE = "window.__r27={G:function(v){if(v!==undefined)G=v;return G},mkP:mkP,runSteps:runSteps,costPayable:costPayable,holds:holds,draw:draw};";
 const ctx = load({ practice: true, patch: s => s.replace("window.__practice={", EXPOSE + "window.__practice={") });
 const T = ctx.__r27, F = ctx.ConanFx, D = ctx.CONAN_CARDS.cards;
 let bad = 0, uid = 9000;
@@ -32,6 +32,10 @@ function board(deckSize, remSize, colors) {
   check("short deck: refresh after removing what is there", me.rem.length === 0 && me.deck.length === 6, `deck ${me.deck.length} rem ${me.rem.length}`);
   check("short deck: the removed cards were shuffled into the new deck", me.deck.filter(c => c.lv === 2).length === 2);
   check("short deck: the opponent gains 1 evidence from the refresh", opp.ev.length === 1);
+
+  /* drawing when the deck is already empty: refresh first, never a missing card */
+  G = board(0, 5); me = G.p[0]; T.draw(me, 2);
+  check("empty deck: a draw refreshes first and gives real cards", me.hand.length === 2 && me.hand.every(Boolean) && me.deck.length === 3 && G.p[1].ev.length === 1, `hand ${me.hand.map(c => !!c)} deck ${me.deck.length}`);
 
   /* remove 3 with plenty of cards: exactly 3, no refresh */
   G = board(10, 0); me = G.p[0];

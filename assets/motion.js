@@ -12,7 +12,7 @@ function $$(s,r){return [].slice.call((r||document).querySelectorAll(s))}
 function saved(){var s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}return s&&typeof s==="object"?s:{}}
 function on(){return root.classList.contains("mo")}
 var file=(location.pathname.split("/").pop()||"index.html").toLowerCase();
-var GAME={"practice.html":1,"multiverse.html":1,"cluedo.html":1}[file];
+var GAME={"practice.html":1,"multiverse.html":1,"cluedo.html":1,"royale.html":1}[file];
 var EASE="cubic-bezier(.2,.8,.25,1)";
 if(saved().anim!==false)root.classList.add("mo");
 
@@ -64,7 +64,7 @@ var io=new IntersectionObserver(function(list){
 /* what is on the first screen is simply there, so a page can be read at once; the rest comes in as you reach it */
 function reveal(sel,look){
   $$(sel).forEach(function(el){
-    if(el.__mo||el.closest("#pgame,#school,#mvPlay,#clStage,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
+    if(el.__mo||el.closest("#pgame,#school,#mvPlay,#clStage,#brStage,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
     el.__mo=look;
     var r=el.getBoundingClientRect();
     if(!r.height||r.top>=innerHeight*.94){el.classList.add("mo-wait");io.observe(el)}

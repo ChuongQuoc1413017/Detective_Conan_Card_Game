@@ -504,7 +504,8 @@ function endGame(w,why){G.over={w:w,why:why};G.act=null;G.ask=null;if(w===0||w==
 /* Removes up to n cards from the top of the deck into the Remove area and returns how many. The caller refreshes if the deck
    ran out, so the removed cards are in the Remove area when it is shuffled (manual Ver.2.7, page 20). */
 function millTop(p,n){var k=0;while(k<n&&p.deck.length){var c=p.deck.pop();delete c.up;p.rem.push(c);hit(c,"remove");k++}return k}
-function takeTop(p){var c=p.deck.pop();if(c)delete c.up;if(!p.deck.length)refresh(p);return c}
+/* the deck can already be empty when an effect took its last cards: refresh first, so nobody draws a card that is not there */
+function takeTop(p){if(!p.deck.length)refresh(p);var c=p.deck.pop();if(c)delete c.up;if(!p.deck.length)refresh(p);return c}
 function refresh(p){
   if(!p.rem.length){endGame(1-p.i,nm(p.i)+(p.i?" had":" had")+" to refresh with an empty Remove area.")}
   log(nm(p.i)+" refresh: the Remove area becomes the new deck, and "+(p.i?"you gain":"the opponent gains")+" 1 evidence.");

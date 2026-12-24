@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Royale · Conan TCG</title>
+<!-- details --><meta name="description" content="An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Battle Royale · Conan TCG">
+<meta property="og:description" content="An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team.">
+<meta property="og:site_name" content="Conan TCG Primer">
+<meta property="og:url" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/royale.html">
+<meta property="og:image" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/royale.html"><!-- /details -->
+<link rel="icon" href="logo.jpeg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#21140c">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/motion.css">
+<link rel="stylesheet" href="assets/pro.css">
+<link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="assets/arena.css">
+<link rel="stylesheet" href="assets/royale.css">
+</head>
+<body data-title="Battle Royale · Conan TCG" data-title-vi="Battle Royale · Conan TCG">
+<a class="skip" href="#main" data-vi="Đến nội dung chính">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+<a class="brand" href="index.html"><img src="logo.jpeg" alt="Detective Conan Card Game guide, home"></a>
+<div class="navlinks">
+<div class="navgrp"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm0" data-vi="Học luật">Learn</button><div class="navmenu" id="navm0"><a href="course.html" data-vi="Khóa học video">Video course</a><a href="board.html" data-vi="Bàn và lá bài">Table and cards</a><a href="turn.html" data-vi="Lượt chơi">A turn</a><a href="actions.html" data-vi="Hành động">Moves</a><a href="demo.html" data-vi="Ván mẫu">Demo match</a><a href="quiz.html" data-vi="Đố vui">Quiz</a></div></div>
+<a href="practice.html" data-vi="Chơi">Play</a>
+<a href="deck.html" data-vi="Xếp bộ bài">Deck builder</a>
+<a href="strategy.html" data-vi="Chiến thuật">Strategy</a>
+<a href="words.html" data-vi="Từ điển">Glossary</a>
+<div class="navgrp here"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm5" data-vi="Thêm">More</button><div class="navmenu" id="navm5"><a href="detective.html" data-vi="Trường thám tử">Detective School</a><a href="multiverse.html" data-vi="Đa vũ trụ">Multiverse</a><a href="cluedo.html" data-vi="Phiên bản Cluedo">Cluedo Edition</a><a href="royale.html" aria-current="page" data-vi="Battle Royale">Battle Royale</a><a href="about.html" data-vi="Giới thiệu">About</a></div></div>
+</div>
+<div class="langsw" data-langsw role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="vi" aria-pressed="false">VI</button></div>
+</div></nav>
+<main id="main" tabindex="-1" class="wrap br-wide">
+<div class="pagehead"><h1 data-vi="CLB Thám tử: Battle Royale">Detectives Club: Battle Royale</h1><p data-vi="Chọn <b>ba thám tử</b>, mỗi người có một <b>ngón nghề suy luận</b> riêng chỉ dùng được đúng hoàn cảnh. Hạ gục <b>siêu trùm</b> hoặc cả một <b>băng tội phạm</b> trước khi vòng vây khép lại.">Pick <b>three detectives</b>, each with a <b>reasoning method</b> of their own that only works in the right circumstances. Bring down a <b>super boss</b> or a whole <b>criminal team</b> before the net closes.</p></div>
+<div class="pmenu br-menu" id="brSetup">
+  <div class="panel pm-pick">
+    <div class="pm-head"><h2 data-vi="Chọn ba thám tử">Choose three detectives</h2><button type="button" class="chip" id="brRandom" data-vi="Đội ngẫu nhiên">Random team</button></div>
+    <div class="pm-tiles six" id="brPicks" role="group" aria-label="Your detective"></div>
+    <div id="brAbout" aria-live="polite"></div>
+  </div>
+  <div class="panel pm-opp">
+    <h2 data-vi="Đối thủ">Opponent</h2>
+    <div class="pm-seg" id="brSeg" role="group" aria-label="Opponent"><button type="button" data-v="boss" data-vi="Siêu trùm">Super boss</button><button type="button" data-v="gang" data-vi="Băng tội phạm">Criminal team</button></div>
+    <label class="pm-field" id="brBossWrap"><span data-vi="Siêu trùm">Super boss</span><select id="brBoss"></select></label>
+    <p class="why" id="brWho"></p>
+    <label class="pm-field"><span data-vi="Độ khó">Difficulty</span><select id="brLevel"><option value="easy" data-vi="Dễ">Easy</option><option value="normal" selected data-vi="Thường">Normal</option><option value="hard" data-vi="Khó">Hard</option></select></label>
+    <div class="pm-go"><button type="button" class="btn pm-play" id="brPlay">Start the battle</button><button type="button" class="btn ghost" id="brResume" hidden data-vi="Chơi tiếp trận đang dở">Continue your battle</button></div>
+  </div>
+</div>
+
+<div class="br-stage idle" id="brStage">
+  <div class="br-table" id="brTable">
+    <section class="mat mat-op" id="brFoes" aria-label="Villains"></section>
+    <section class="br-mid" id="brMid" aria-label="Scene and evidence"></section>
+    <section class="mat mat-me" id="brTeam" aria-label="Your team"></section>
+    <section class="br-panel" id="brPanel" aria-label="Your moves">
+      <div class="br-top"><button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><div class="br-turn" id="brTurn"></div></div>
+      <div class="br-card" id="brCard"></div>
+      <p class="br-status" id="brStatus" aria-live="polite"></p>
+      <div class="pbtns" id="brBtns"></div>
+    </section>
+  </div>
+  <div class="br-flash" id="brFlash" role="status" hidden></div>
+  <div class="br-over" id="brOver" hidden><div class="br-overbox"><h3></h3><p></p><div class="pbtns"><button type="button" class="btn" id="brAgain" data-vi="Chơi lại">Play again</button><button type="button" class="btn ghost" id="brLook" data-vi="Xem bàn chơi">Look at the table</button></div></div></div>
+</div>
+
+<h2 class="br-h" data-vi="Cách chơi">How to play</h2>
+<div class="br-rules">
+  <div class="panel"><h3 data-vi="1. Một vòng">1. A round</h3><p data-vi="Mỗi thám tử hành động một lần: <b>🔎 Điều tra</b> để tìm chứng cứ, <b>⚔️ Đối đầu</b> một kẻ xấu, hoặc <b>🛡️ Bảo vệ</b> một đồng đội khỏi các đòn trong vòng này. Rồi kẻ xấu thực hiện kế hoạch ghi dưới lá bài của chúng.">Each detective acts once: <b>🔎 Investigate</b> for evidence, <b>⚔️ Confront</b> a villain, or <b>🛡️ Protect</b> a teammate from this round's hits. Then the villains carry out the plans shown on their cards.</p></div>
+  <div class="panel"><h3 data-vi="2. Lá Vụ án">2. Case cards</h3><p data-vi="Mỗi thám tử có một lá Vụ án gồm ba phần. <b>Ngón nghề</b>: dùng thêm miễn phí mỗi vòng một lần, nhưng chỉ khi đúng hoàn cảnh. <b>Để phá án</b>: một mục tiêu, được kiểm tra khi bạn kết thúc vòng. <b>Đã phá án</b>: sức mạnh kéo dài tới hết trận.">Every detective has a Case card in three parts. <b>The method</b>: a free extra move once a round, but only in its circumstance. <b>To solve</b>: a goal, checked when you end the round. <b>Solved</b>: a power that lasts for the rest of the battle.</p></div>
+  <div class="panel"><h3 data-vi="3. Hiện trường">3. Scenes</h3><p data-vi="Mỗi vòng diễn ra ở một hiện trường, và nó quyết định ngón nghề nào dùng được. Trả 2 chứng cứ để đổi sang hiện trường kế tiếp.">Every round takes place in a scene, and it decides which methods work. Pay 2 evidence to move on to the next one.</p></div>
+  <div class="panel"><h3 data-vi="4. Suy luận chung">4. Deduction</h3><p data-vi="Trả 5 chứng cứ: phá vỡ <b>chứng cứ ngoại phạm</b> 🛡️ của một kẻ xấu trong vòng này và gây 5 sát thương. Chứng cứ ngoại phạm làm mọi đòn khác yếu đi.">Pay 5 evidence to break a villain's <b>alibi</b> 🛡️ for this round and hit it for 5. An alibi makes every other hit weaker.</p></div>
+  <div class="panel"><h3 data-vi="5. Kẻ xấu cũng có vụ án">5. Villains have cases too</h3><p data-vi="Mỗi kẻ xấu có một <b>Tội ác</b> để hoàn thành. Hãy chạm vào lá bài của chúng để xem, và ngăn chúng lại nếu có thể.">Every villain has a <b>Crime</b> to complete. Tap their card to read it, and stop it if you can.</p></div>
+  <div class="panel"><h3 data-vi="6. Vòng vây 🕸️">6. The net 🕸️</h3><p data-vi="Từ vòng 8, mọi người đều mất máu, mỗi vòng một nhiều hơn (trùm mất gấp đôi). Phe cuối cùng còn đứng là phe thắng.">From round 8 everyone loses health, more each round (bosses lose double). The last side standing wins.</p></div>
+</div>
+<details class="more"><summary data-vi="Sáu hiện trường">The six scenes</summary><div class="panel" id="brSceneList"></div></details>
+<p class="note bonusnote" data-vi="<b>Ý tưởng từ đâu?</b> Từ Câu lạc bộ Thám tử Nhật Bản (JDC) trong tiểu thuyết của Ryūsui Seiryōin, nơi mỗi thám tử có một phương pháp suy luận riêng, và từ các lá Case trong <i>Murders at Karlov Manor</i> (Magic: The Gathering). Luật, ngón nghề và mã ở đây là bản gốc của trang này; không có nội dung nào được sao chép."><b>Where does the idea come from?</b> From the Japan Detectives Club (JDC) in Ryūsui Seiryōin's novels, where every detective has a reasoning method of their own, and from the Case cards of <i>Murders at Karlov Manor</i> (Magic: The Gathering). The rules, methods and code here are original to this site; nothing was copied.</p>
+<div class="pager"><a class="btn ghost" href="cluedo.html" data-vi="← Phiên bản Cluedo">← Cluedo Edition</a><a class="btn next" href="practice.html" data-vi="Chơi bản thường →">Play the normal game →</a></div>
+</main>
+<footer class="site">
+  <div class="footcols">
+    <div class="footabout"><p class="footname">Conan TCG Primer</p><p data-vi="Hướng dẫn không chính thức cho trò chơi bài Thám tử lừng danh Conan, tạo bởi Quoc Chuong Nguyen.">An unofficial guide to the Detective Conan Trading Card Game, made by Quoc Chuong Nguyen.</p><p><a href="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game" target="_blank" rel="noopener" data-vi="Mã nguồn trên GitHub">Source code on GitHub</a></p></div>
+    <div><h2 data-vi="Học luật">Learn</h2><ul><li><a href="course.html" data-vi="Khóa học video">Video course</a></li><li><a href="board.html" data-vi="Bàn và lá bài">Table and cards</a></li><li><a href="turn.html" data-vi="Lượt chơi">A turn</a></li><li><a href="actions.html" data-vi="Hành động">Moves</a></li><li><a href="demo.html" data-vi="Ván mẫu">Demo match</a></li><li><a href="quiz.html" data-vi="Đố vui">Quiz</a></li></ul></div>
+    <div><h2 data-vi="Chơi và xếp bài">Play and build</h2><ul><li><a href="practice.html" data-vi="Chơi">Play</a></li><li><a href="deck.html" data-vi="Xếp bộ bài">Deck builder</a></li><li><a href="strategy.html" data-vi="Chiến thuật">Strategy</a></li><li><a href="words.html" data-vi="Từ điển">Glossary</a></li></ul></div>
+    <div><h2 data-vi="Thêm">More</h2><ul><li><a href="detective.html" data-vi="Trường thám tử">Detective School</a></li><li><a href="multiverse.html" data-vi="Đa vũ trụ">Multiverse</a></li><li><a href="cluedo.html" data-vi="Phiên bản Cluedo">Cluedo Edition</a></li><li><a href="royale.html" data-vi="Battle Royale">Battle Royale</a></li><li><a href="about.html" data-vi="Giới thiệu">About</a></li></ul></div>
+  </div>
+  <p class="legal" data-vi="Tài liệu học dựa trên &lt;a href=&quot;https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Sách luật chính thức&lt;/a&gt; bản 2.7. Trang này không do chủ sở hữu bản quyền làm ra hay bảo trợ. Chữ trên từng lá bài có thể thay đổi luật chung ở đây; sách luật và các phán quyết chính thức luôn được ưu tiên.">A study aid based on the <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.7. It is not made or endorsed by the rights holders. Card text can override the general rules here, and the official manual and rulings take priority.</p>
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/motion.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/music.js"></script>
+<script src="assets/arena-kit.js"></script>
+<script src="assets/royale.js"></script>
+</body>
+</html>
