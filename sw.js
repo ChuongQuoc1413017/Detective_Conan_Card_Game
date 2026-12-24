@@ -3,7 +3,7 @@
    minutes, mixing a new page with old styles after an update), fall back to the saved copy offline.
    Card images: saved the first time they are shown, then loaded from the saved copy.
    Change VERSION when the list of files below changes. */
-const VERSION = "conan-v45";
+const VERSION = "conan-v46";
 const CORE = [
   "./", "index.html", "board.html", "turn.html", "actions.html", "demo.html", "practice.html",
   "deck.html", "quiz.html", "words.html", "about.html", "detective.html", "multiverse.html", "cluedo.html", "royale.html", "beika.html", "strategy.html", "course.html",
@@ -43,8 +43,8 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  /* lesson videos are large and are asked for in pieces: leave them to the browser */
-  if (url.pathname.endsWith(".mp4") || req.headers.get("range")) return;
+  /* lesson videos and the rule book are large and are asked for in pieces: leave them to the browser */
+  if (/\.(mp4|pdf)$/.test(url.pathname) || req.headers.get("range")) return;
   const fresh = req.destination === "image" ? req : new Request(req, { cache: "no-cache" });
   e.respondWith(fetch(fresh).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }

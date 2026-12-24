@@ -143,6 +143,7 @@ A learning aid, not an official rules engine. Bots are simplified, about a quart
 
 - [Detective Conan Card Game — Official Website](https://www.takaratomy.co.jp/products/conan-cardgame/)
 - [Official Rule Manual (Japanese PDF)](https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf)
+- [Rule Manual Ver.2.7 in Vietnamese](./rule_manual_vi.pdf): an unofficial fan translation; the Japanese manual takes priority
 
 ## 🤝 Feedback and Contributions
 

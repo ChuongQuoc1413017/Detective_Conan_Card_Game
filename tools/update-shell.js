@@ -44,11 +44,12 @@ ${items}
 </div></nav>`;
 }
 function footer() {
-  const col = (en, vi, p) => `<div><h2 data-vi="${vi}">${en}</h2><ul>${p.map(f => `<li>${link(f)}</li>`).join("")}</ul></div>`;
+  const col = (en, vi, p, more) => `<div><h2 data-vi="${vi}">${en}</h2><ul>${p.map(f => `<li>${link(f)}</li>`).join("")}${more || ""}</ul></div>`;
+  const BOOK = '<li><a href="rule_manual_vi.pdf" target="_blank" rel="noopener" data-vi="Sách luật tiếng Việt (PDF)">Rule book in Vietnamese (PDF)</a></li>';
   return `<footer class="site">
   <div class="footcols">
     <div class="footabout"><p class="footname">Conan TCG Primer</p><p data-vi="Hướng dẫn không chính thức cho trò chơi bài Thám tử lừng danh Conan, tạo bởi Quoc Chuong Nguyen.">An unofficial guide to the Detective Conan Trading Card Game, made by Quoc Chuong Nguyen.</p><p><a href="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game" target="_blank" rel="noopener" data-vi="Mã nguồn trên GitHub">Source code on GitHub</a></p></div>
-    ${col("Learn", "Học luật", GROUPS[0].p)}
+    ${col("Learn", "Học luật", GROUPS[0].p, BOOK)}
     ${col("Play and build", "Chơi và xếp bài", ["practice.html", "deck.html", "strategy.html", "words.html"])}
     ${col("More", "Thêm", GROUPS[5].p)}
   </div>
