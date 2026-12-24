@@ -8,14 +8,15 @@
 
 /* ============================== ENGINE ============================== */
 var E = (function () {
-  /* ---- the scenes: every round is fought in one of them; most methods only work in some ---- */
+  /* ---- the scenes: every round is fought in one of them. Most methods only work in some, and each scene changes the rules
+     for both teams in a different way. d: for the detectives, v: for the villains ---- */
   var SCENES = {
-    night: { e: "🌙", n: ["Moonlit night", "Đêm trăng"], d: ["Villains hit 1 harder.", "Kẻ xấu đánh mạnh hơn 1."] },
-    locked: { e: "🚪", n: ["Locked room", "Phòng kín"], d: ["Each Investigate finds 1 more evidence.", "Mỗi lần Điều tra tìm thêm 1 chứng cứ."] },
-    crowd: { e: "👥", n: ["Crowded street", "Phố đông"], d: ["Every hit is 1 weaker: people are watching.", "Mọi đòn yếu hơn 1: có nhiều người nhìn."] },
-    storm: { e: "⛈️", n: ["Thunderstorm", "Giông bão"], d: ["Protect blocks only 1.", "Bảo vệ chỉ chặn 1."] },
-    masks: { e: "🎭", n: ["Masquerade", "Vũ hội hóa trang"], d: ["The villains' plans are hidden.", "Kế hoạch của kẻ xấu bị giấu."] },
-    chase: { e: "🚗", n: ["Car chase", "Rượt đuổi"], d: ["Detectives Confront 1 harder.", "Thám tử Đối đầu mạnh hơn 1."] }
+    night: { e: "🌙", n: ["Moonlit night", "Đêm trăng"], d: ["Protect blocks 1 more.", "Bảo vệ chặn thêm 1."], v: ["They hit 1 harder.", "Đánh mạnh hơn 1."] },
+    locked: { e: "🚪", n: ["Locked room", "Phòng kín"], d: ["Investigate finds 1 more evidence.", "Điều tra tìm thêm 1 chứng cứ."], v: ["Their alibis are 1 stronger.", "Chứng cứ ngoại phạm mạnh hơn 1."] },
+    crowd: { e: "👥", n: ["Crowded street", "Phố đông"], d: ["A Deduction costs 1 less.", "Suy luận chung tốn ít hơn 1."], v: ["They hit 1 weaker but steal 1 more.", "Đánh yếu hơn 1 nhưng trộm thêm 1."] },
+    storm: { e: "⛈️", n: ["Thunderstorm", "Giông bão"], d: ["Protect blocks only 1.", "Bảo vệ chỉ chặn 1."], v: ["Their aimed shots 💥 miss.", "Phát bắn đã ngắm 💥 bị trượt."] },
+    masks: { e: "🎭", n: ["Masquerade", "Vũ hội hóa trang"], d: ["Confronts go through any alibi.", "Đối đầu xuyên mọi chứng cứ ngoại phạm."], v: ["Their plans are hidden.", "Kế hoạch của chúng bị giấu."] },
+    chase: { e: "🚗", n: ["Car chase", "Rượt đuổi"], d: ["Confront 1 harder.", "Đối đầu mạnh hơn 1."], v: ["A villain nobody hit heals 2.", "Kẻ nào không bị đánh trúng hồi 2 máu."] }
   };
   var SKEYS = Object.keys(SCENES);
   function low(st, n) { return alive(st).some(function (i) { return st.T[i].hp <= n; }); }
@@ -49,7 +50,7 @@ var E = (function () {
     haibara: { n: ["Ai Haibara", "Ai Haibara"], im: "CT-D01/D01012", col: "blue", hp: 8, at: 1, wit: 3, aim: "ally",
       when: function (st) { return low(st, 6); },
       m: ["Prototype antidote", "Thuốc giải thử nghiệm"], c: ["When a detective has 6 or less health", "Khi một thám tử còn từ 6 máu trở xuống"], d: ["A detective heals 4.", "Một thám tử hồi 4 máu."],
-      s: ["Haibara has healed 8 health.", "Haibara đã hồi được 8 máu."], w: ["Every detective heals 1 each round.", "Mỗi vòng mọi thám tử hồi 1 máu."], solve: function (st, i) { return [st.T[i].healed, 8]; },
+      s: ["Haibara has healed 10 health.", "Haibara đã hồi được 10 máu."], w: ["Every detective heals 1 each round.", "Mỗi vòng mọi thám tử hồi 1 máu."], solve: function (st, i) { return [st.T[i].healed, 10]; },
       go: function (st, i, t) { st.T[i].healed += heal(st, t, 4); } },
     kid: { n: ["Kid the Phantom Thief", "Siêu đạo chích Kid"], im: "CT-D03/D03002", col: "white", hp: 8, at: 2, wit: 2, in: ["night", "masks"], aim: "",
       m: ["Smoke, mirrors and doves", "Khói, gương và bồ câu"], c: ["On a Moonlit night or at a Masquerade", "Trong Đêm trăng hoặc Vũ hội hóa trang"], d: ["This round villains hit 2 weaker.", "Vòng này kẻ xấu đánh yếu hơn 2."],
@@ -81,30 +82,31 @@ var E = (function () {
 
   /* ---- the villains: a crime card with the same three parts. bosses act twice a round. al: alibi, how much every hit is weakened ---- */
   var FOE = {
-    rum: { n: ["Rum", "Rum"], im: "CT-D07/D07010", boss: 1, hp: 50, at: 4, al: 1, plan: { hit: 3, sweep: 2, steal: 4, charge: 1 },
+    rum: { n: ["Rum", "Rum"], im: "CT-D07/D07010", boss: 1, hp: 60, at: 4, al: 1, plan: { hit: 3, sweep: 2, steal: 4, charge: 1 },
       m: ["The impatient second", "Kẻ thứ hai nóng vội"], d: ["Steals evidence more than anyone.", "Đánh cắp chứng cứ nhiều hơn bất kỳ ai."],
       s: ["Rum has stolen 6 evidence.", "Rum đã đánh cắp 6 chứng cứ."], w: ["His alibi grows by 1.", "Chứng cứ ngoại phạm của hắn tăng 1."], solve: function (st, j) { return [st.F[j].stole, 6]; }, done: function (st, j) { st.F[j].al++; } },
-    gin: { n: ["Gin", "Gin"], im: "CT-D07/D07004", boss: 1, hp: 52, at: 4, al: 0, plan: { hit: 5, sweep: 1, stun: 2, charge: 2 },
+    gin: { n: ["Gin", "Gin"], im: "CT-D07/D07004", boss: 1, hp: 63, at: 4, al: 0, plan: { hit: 5, sweep: 1, stun: 2, charge: 2 },
       m: ["No loose ends", "Không để lại dấu vết"], d: ["Always aims at the weakest detective.", "Luôn nhắm vào thám tử yếu nhất."],
       s: ["A detective is out.", "Một thám tử bị loại."], w: ["Gin hits 1 harder.", "Gin đánh mạnh hơn 1."], solve: function (st) { return [st.T.some(function (d) { return d.hp <= 0; }) ? 1 : 0, 1]; }, done: function (st, j) { st.F[j].at++; } },
-    vermouth: { n: ["Vermouth", "Vermouth"], im: "CT-D07/D07008", boss: 1, hp: 50, at: 4, al: 0, plan: { hit: 3, sweep: 2, stun: 3, steal: 2 },
+    vermouth: { n: ["Vermouth", "Vermouth"], im: "CT-D07/D07008", boss: 1, hp: 53, at: 4, al: 0, plan: { hit: 3, sweep: 2, stun: 3, steal: 2 },
       m: ["A thousand faces", "Ngàn khuôn mặt"], d: ["Her plans are hidden until you hold 4 evidence.", "Kế hoạch bị giấu cho tới khi bạn có 4 chứng cứ."],
       s: ["She has stunned 3 detectives.", "Ả đã làm choáng 3 thám tử."], w: ["She heals 2 every round.", "Ả hồi 2 máu mỗi vòng."], solve: function (st, j) { return [st.F[j].stuns, 3]; }, done: function () {} },
-    vodka: { n: ["Vodka", "Vodka"], im: "CT-D07/D07012", hp: 22, at: 3, al: 0, plan: { hit: 4, charge: 2, steal: 1 },
+    vodka: { n: ["Vodka", "Vodka"], im: "CT-D07/D07012", hp: 26, at: 3, al: 0, plan: { hit: 4, charge: 2, steal: 1 },
       m: ["Loyal bodyguard", "Vệ sĩ trung thành"], d: ["Hits on other villains are 1 weaker while he stands.", "Khi hắn còn đứng, đòn đánh vào kẻ xấu khác yếu hơn 1."],
       s: ["Another villain is out.", "Một kẻ xấu khác bị loại."], w: ["Vodka hits 2 harder.", "Vodka đánh mạnh hơn 2."], solve: function (st, j) { return [st.F.some(function (f, k) { return k !== j && f.hp <= 0; }) ? 1 : 0, 1]; }, done: function (st, j) { st.F[j].at += 2; } },
-    chianti: { n: ["Chianti", "Chianti"], im: "CT-D07/D07020", hp: 16, at: 3, al: 0, plan: { hit: 5, sweep: 1 }, pierce: 1,
+    chianti: { n: ["Chianti", "Chianti"], im: "CT-D07/D07020", hp: 19, at: 3, al: 0, plan: { hit: 5, sweep: 1 }, pierce: 1,
       m: ["Trigger-happy sniper", "Tay bắn tỉa ngứa ngáy"], d: ["Her shots can't be blocked by Protect.", "Bảo vệ không chặn được đạn của cô ta."],
       s: ["A whole round without being hit.", "Trọn một vòng không bị trúng đòn."], w: ["Chianti hits 2 harder.", "Chianti đánh mạnh hơn 2."], solve: function (st, j) { return [Math.max(0, st.F[j].calm + 1), 1]; }, done: function (st, j) { st.F[j].at += 2; } },
-    korn: { n: ["Korn", "Korn"], im: "CT-D07/D07021", hp: 18, at: 3, al: 0, plan: { hit: 3, stun: 2, charge: 2 },
+    korn: { n: ["Korn", "Korn"], im: "CT-D07/D07021", hp: 22, at: 3, al: 0, plan: { hit: 3, stun: 2, charge: 2 },
       m: ["Patient marksman", "Xạ thủ kiên nhẫn"], d: ["Always aims at the weakest detective.", "Luôn nhắm vào thám tử yếu nhất."],
       s: ["A detective has 4 or less health.", "Một thám tử còn từ 4 máu trở xuống."], w: ["His alibi grows by 1.", "Chứng cứ ngoại phạm của hắn tăng 1."], solve: function (st) { return [st.T.some(function (d) { return d.hp <= 4; }) ? 1 : 0, 1]; }, done: function (st, j) { st.F[j].al++; } }
   };
   var BOSSES = ["rum", "gin", "vermouth"], GANG = ["vodka", "chianti", "korn"];
 
-  /* net: from this round on, everyone still in the battle loses health, one more each round · deduce: evidence a Deduction costs, and its damage ·
+  /* net: from this round on, everyone still in the battle loses health, one more each round · drag: how often in 100 rounds a super
+     boss spends a move on choosing the next scene · deduce: evidence a Deduction costs, and its damage ·
      level: how much health the villains have */
-  var RULES = { start: 2, deduce: 5, deduceDmg: 5, shift: 2, guard: 3, net: 8, level: { easy: 0.75, normal: 1, hard: 1.25, ultimate: 0.93 },
+  var RULES = { start: 2, deduce: 5, deduceDmg: 5, shift: 2, guard: 3, net: 8, drag: 25, level: { easy: 0.75, normal: 1, hard: 1.25, ultimate: 0.93 },
     /* ultimate: five against five. A super boss leads and acts twice; a second boss is the right hand, with less health and one move.
        aide: the right hand's share of health · lead: the leader's · sweep: how much weaker a hit on all five is */
     five: { lead: 0.75, aide: 0.4, sweep: 1 } };
@@ -120,13 +122,23 @@ var E = (function () {
   function solved(st, k) { return st.T.some(function (d) { return d.k === k && d.hp > 0 && d.solved; }); }
   function gain(st, n) { st.ev += n; fx(st, { t: "ev", n: n }); }
   function heal(st, i, n) { var d = st.T[i], h = Math.min(n, d.max - d.hp); if (d.hp <= 0) return 0; d.hp += h; if (h) fx(st, { t: "heal", i: i, n: h }); return h; }
-  function bag(st) { if (!st.bag.length) { st.bag = SKEYS.slice(); for (var i = st.bag.length - 1; i > 0; i--) { var j = rnd(st, i + 1), t = st.bag[i]; st.bag[i] = st.bag[j]; st.bag[j] = t; } if (st.bag[st.bag.length - 1] === (st.next || st.scene)) st.bag.unshift(st.bag.pop()); } return st.bag.pop(); }
+  /* the next scene from a shuffled set of all six; never the one you are in, nor one already on offer */
+  function bag(st) {
+    for (;;) {
+      for (var i = st.bag.length - 1; i >= 0; i--) if (st.bag[i] !== st.scene && st.opts.indexOf(st.bag[i]) < 0) return st.bag.splice(i, 1)[0];
+      st.bag = SKEYS.slice(); for (i = st.bag.length - 1; i > 0; i--) { var j = rnd(st, i + 1), t = st.bag[i]; st.bag[i] = st.bag[j]; st.bag[j] = t; }
+    }
+  }
+  /* opts: the two scenes you can move to; the first one comes by itself next round */
+  function offer(st) { while (st.opts.length < 2) st.opts.push(bag(st)); }
   function stunFoe(st, j) { st.F[j].stun = 1; fx(st, { t: "stun", f: j }); say(st, fn(st, j, 0) + " is stunned.", fn(st, j, 1) + " bị choáng."); }
 
+  /* how much an alibi weakens every hit here and now */
+  function alibi(st, j) { return st.F[j].open ? 0 : st.F[j].al + (st.scene === "locked" ? 1 : 0); }
   function hitFoe(st, j, n, i, pierce) {
     var f = st.F[j]; if (f.hp <= 0) return 0;
-    var d = n + (st.scene === "crowd" ? -1 : 0);
-    if (!pierce && !f.open) { d -= f.al; if (st.F.some(function (g, k) { return k !== j && g.k === "vodka" && g.hp > 0; })) d--; }
+    var d = n;
+    if (!pierce && !f.open) { d -= alibi(st, j); if (st.F.some(function (g, k) { return k !== j && g.k === "vodka" && g.hp > 0; })) d--; }
     d = Math.max(0, Math.min(f.hp, d)); f.hp -= d; f.calm = d ? -2 : f.calm; st.lost += d;
     if (i !== undefined && st.T[i]) st.T[i].dealt += d;
     fx(st, { t: "hitf", f: j, n: d, i: i });
@@ -136,6 +148,8 @@ var E = (function () {
   }
   /* a villain's hit in this scene, before anyone protects */
   function hits(st, n) { return Math.max(0, n + (st.scene === "night" ? 1 : 0) - (st.scene === "crowd" ? 1 : 0) - st.smoke); }
+  /* the number of a plan in this scene: damage, or evidence stolen */
+  function eff(st, p) { return p.t === "steal" ? p.n + (st.scene === "crowd" ? 1 : 0) : p.t === "blast" && st.scene === "storm" ? 0 : p.n ? hits(st, p.n) : 0; }
   function hitDet(st, i, n, j) {
     var d = st.T[i], f = st.F[j]; if (d.hp <= 0) return 0;
     if (!st.missed && solved(st, "kid")) { st.missed = 1; fx(st, { t: "miss", i: i }); say(st, "The first hit misses " + dn(st, i, 0) + ".", "Đòn đầu tiên trượt " + dn(st, i, 1) + "."); return 0; }
@@ -161,8 +175,14 @@ var E = (function () {
     if (k === "gin" || k === "korn") return a.reduce(function (b, i) { return st.T[i].hp < st.T[b].hp ? i : b; }, a[0]);
     return a[rnd(st, a.length)];
   }
+  /* the scene that suits the villains best: few of your methods work there, and it helps their side */
+  function suits(st) {
+    var plus = { night: 1.5, locked: 1, masks: 0.5, chase: 0.5, storm: 0, crowd: 0 };
+    return SKEYS.filter(function (k) { return k !== st.scene; }).map(function (k) { return { k: k, v: plus[k] - 2 * alive(st).filter(function (i) { var I = DET[st.T[i].k].in; return I && I.indexOf(k) > -1; }).length }; }).sort(function (a, b) { return b.v - a.v; })[0].k;
+  }
   function plan(st, j) {
     var f = st.F[j], K = FOE[f.k];
+    if (f.boss && !f.charged && !f.plan.length && rnd(st, 100) < RULES.drag) return { t: "drag", k: suits(st), n: 1 };
     if (f.charged) { f.charged = 0; return { t: "blast", i: target(st, j), n: f.at * 2 }; }
     var bagp = []; Object.keys(K.plan).forEach(function (k) { for (var x = 0; x < K.plan[k]; x++) bagp.push(k); });
     var t = bagp[rnd(st, bagp.length)]; if (t === "steal" && st.ev < 1) t = "hit";
@@ -175,17 +195,17 @@ var E = (function () {
   function five(lead, aide) { return [{ k: lead, lead: 1 }, { k: aide, aide: 1 }].concat(GANG); }
   function newGame(team, foesK, level, seed) {
     var L = RULES.level[level] || RULES.level.normal;
-    var st = { seed: seed || 1 + Math.floor(Math.random() * 2147483000), level: level, round: 1, ev: RULES.start, bag: [], seen: {}, T: [], F: [], log: [], fx: [], over: null, lost: 0, smoke: 0, counter: -1, missed: 0, shifted: 0, kinds: {}, q: null, five: team.length > 3 ? 1 : 0 };
+    var st = { seed: seed || 1 + Math.floor(Math.random() * 2147483000), level: level, round: 1, ev: RULES.start, bag: [], opts: [], forced: "", by: "", seen: {}, T: [], F: [], log: [], fx: [], over: null, lost: 0, smoke: 0, counter: -1, missed: 0, shifted: 0, kinds: {}, q: null, five: team.length > 3 ? 1 : 0 };
     team.forEach(function (k) { var d = DET[k]; st.T.push({ k: k, hp: d.hp, max: d.hp, at: d.at, wit: d.wit, left: 1, used: 0, stun: 0, guard: 0, solved: 0, hurt: -1, hits: 0, fought: 0, looked: 0, shielded: 0, healed: 0, dealt: 0, uses: 0, trio: 0 }); });
     foesK.forEach(function (x) { var k = x.k || x, f = FOE[k], V = RULES.five, hp = Math.round(f.hp * L * (x.aide ? V.aide : x.lead ? V.lead : 1)); st.F.push({ k: k, boss: f.boss && !x.aide ? 1 : 0, hp: hp, max: hp, at: f.at, al: f.al, open: 0, stun: 0, turned: 0, charged: 0, solved: 0, stole: 0, stuns: 0, calm: -1, plan: [] }); });
-    st.scene = bag(st); st.next = bag(st); st.seen[st.scene] = 1; plans(st);
+    st.scene = bag(st); offer(st); st.seen[st.scene] = 1; plans(st);
     say(st, "Round 1: " + SCENES[st.scene].n[0] + ".", "Vòng 1: " + SCENES[st.scene].n[1] + ".");
     return st;
   }
 
   /* ---- your turn. can() returns "" or the reason why not; act() does it ---- */
   function circumstance(st, i) { var K = DET[st.T[i].k]; return !!((K.in && K.in.indexOf(st.scene) > -1) || (K.when && K.when(st, i))); }
-  function cost(st) { return RULES.deduce - (solved(st, "conan") ? 2 : 0); }
+  function cost(st) { return RULES.deduce - (solved(st, "conan") ? 2 : 0) - (st.scene === "crowd" ? 1 : 0); }
   function shiftCost(st) { return solved(st, "hakuba") ? 0 : RULES.shift; }
   function can(st, i, a, t) {
     if (st.over) return "over"; if (st.q) return "wait";
@@ -203,19 +223,19 @@ var E = (function () {
     return "what";
   }
   function power(st, i) { var d = st.T[i]; return d.at + (st.scene === "chase" ? 1 : 0) + (solved(st, "sato") ? 1 : 0) + (d.k === "ran" && d.solved ? 2 : 0); }
-  function guardOf(st) { return st.scene === "storm" ? 1 : RULES.guard; }
+  function guardOf(st) { return st.scene === "storm" ? 1 : RULES.guard + (st.scene === "night" ? 1 : 0); }
   function act(st, i, a, t) {
     var e = can(st, i, a, t); if (e) return e;
     if (a === "deduce") {
       st.ev -= cost(st); st.F[t].open = 1; fx(st, { t: "deduce", f: t });
       say(st, "🔎 The team lays out its Deduction: " + fn(st, t, 0) + "'s alibi breaks!", "🔎 Cả đội trình bày Suy luận chung: chứng cứ ngoại phạm của " + fn(st, t, 1) + " sụp đổ!"); hitFoe(st, t, RULES.deduceDmg); return "";
     }
-    if (a === "shift") { st.ev -= shiftCost(st); st.shifted = 1; st.scene = st.next; st.next = bag(st); st.seen[st.scene] = 1; fx(st, { t: "scene" }); say(st, "The scene changes: " + SCENES[st.scene].n[0] + ".", "Đổi hiện trường: " + SCENES[st.scene].n[1] + "."); return ""; }
+    if (a === "shift") { st.ev -= shiftCost(st); st.shifted = 1; st.scene = st.opts.splice(t ? 1 : 0, 1)[0]; st.by = ""; offer(st); st.seen[st.scene] = 1; fx(st, { t: "scene" }); say(st, "The scene changes: " + SCENES[st.scene].n[0] + ".", "Đổi hiện trường: " + SCENES[st.scene].n[1] + "."); return ""; }
     var d = st.T[i], K = DET[d.k];
     if (a === "method") { d.used = 1; d.uses++; fx(st, { t: "method", i: i }); say(st, "✨ " + K.n[0] + ": " + K.m[0] + "!", "✨ " + K.n[1] + ": " + K.m[1] + "!", d.k); K.go(st, i, t); return ""; }
     d.left--; st.kinds[a] = 1;
     if (a === "look") { d.looked++; var n = d.wit + (st.scene === "locked" ? 1 : 0); say(st, K.n[0] + " investigates: +" + n + " evidence.", K.n[1] + " điều tra: +" + n + " chứng cứ."); fx(st, { t: "look", i: i }); gain(st, n); }
-    if (a === "fight") { d.fought++; fx(st, { t: "fight", i: i, f: t }); say(st, K.n[0] + " confronts " + fn(st, t, 0) + ".", K.n[1] + " đối đầu " + fn(st, t, 1) + "."); hitFoe(st, t, power(st, i), i, d.k === "akai" && d.solved); if (d.k === "heiji" && d.solved) gain(st, 1); }
+    if (a === "fight") { d.fought++; fx(st, { t: "fight", i: i, f: t }); say(st, K.n[0] + " confronts " + fn(st, t, 0) + ".", K.n[1] + " đối đầu " + fn(st, t, 1) + "."); hitFoe(st, t, power(st, i), i, st.scene === "masks" || (d.k === "akai" && d.solved)); if (d.k === "heiji" && d.solved) gain(st, 1); }
     if (a === "guard") {
       d.shielded++; st.T[t].guard += guardOf(st); fx(st, { t: "guard", i: t, by: i });
       say(st, K.n[0] + " protects " + (t === i ? "themself" : dn(st, t, 0)) + ".", K.n[1] + " bảo vệ " + (t === i ? "chính mình" : dn(st, t, 1)) + ".");
@@ -241,8 +261,10 @@ var E = (function () {
     var x; while (st.q && st.q.length && !st.over) {
       x = st.q.shift(); var f = st.F[x.j], p = x.p; if (f.hp <= 0) continue;
       if (f.stun) { f.stun = 0; f.skip = 1; f.charged = 0; fx(st, { t: "skip", f: x.j }); say(st, fn(st, x.j, 0) + " is stunned and loses a move.", fn(st, x.j, 1) + " bị choáng và mất một nước đi."); return x; }
+      if (p.t === "drag") { st.forced = p.k; st.by = f.k; fx(st, { t: "drag", f: x.j, k: p.k }); say(st, "🌀 " + fn(st, x.j, 0) + " drags the battle to another scene: " + SCENES[p.k].n[0] + ".", "🌀 " + fn(st, x.j, 1) + " kéo trận đấu sang hiện trường khác: " + SCENES[p.k].n[1] + "."); alive(st).forEach(function (i) { if (!st.over) hitDet(st, i, p.n, x.j); }); return x; }
       if (p.t === "charge") { f.charged = 1; fx(st, { t: "charge", f: x.j }); say(st, fn(st, x.j, 0) + " takes careful aim…", fn(st, x.j, 1) + " đang ngắm kỹ…"); return x; }
-      if (p.t === "steal") { var n = Math.min(st.ev, p.n); st.ev -= n; f.stole += n; fx(st, { t: "steal", f: x.j, n: n }); say(st, fn(st, x.j, 0) + " steals " + n + " evidence.", fn(st, x.j, 1) + " đánh cắp " + n + " chứng cứ."); return x; }
+      if (p.t === "steal") { var n = Math.min(st.ev, eff(st, p)); st.ev -= n; f.stole += n; fx(st, { t: "steal", f: x.j, n: n }); say(st, fn(st, x.j, 0) + " steals " + n + " evidence.", fn(st, x.j, 1) + " đánh cắp " + n + " chứng cứ."); return x; }
+      if (p.t === "blast" && st.scene === "storm") { fx(st, { t: "wide", f: x.j }); say(st, fn(st, x.j, 0) + "'s aimed shot misses in the storm.", "Phát bắn đã ngắm của " + fn(st, x.j, 1) + " trượt trong giông bão."); return x; }
       if (f.turned) { f.turned = 0; fx(st, { t: "turned", f: x.j }); say(st, fn(st, x.j, 0) + "'s attack is turned against them!", "Đòn của " + fn(st, x.j, 1) + " quay lại chính mình!"); hitFoe(st, x.j, p.n + 1, undefined, true); return x; }
       var list = p.t === "sweep" ? alive(st) : [st.T[p.i] && st.T[p.i].hp > 0 ? p.i : target(st, x.j)];
       fx(st, { t: "attack", f: x.j, i: list[0], all: p.t === "sweep" });
@@ -252,8 +274,9 @@ var E = (function () {
     return false;
   }
   function nextRound(st) {
-    st.q = null; if (st.over) return;
+    st.q = null; if (!st.forced) st.by = ""; if (st.over) return;
     checkCrimes(st);
+    if (st.scene === "chase") foes(st).forEach(function (j) { var f = st.F[j], h = Math.min(2, f.max - f.hp); if (f.calm === 0 && h > 0) { f.hp += h; fx(st, { t: "healf", f: j, n: h }); say(st, fn(st, j, 0) + " gets away for now and heals " + h + ".", fn(st, j, 1) + " tạm thoát và hồi " + h + " máu."); } });
     if (st.round >= RULES.net) {
       var n = st.round - RULES.net + 1; fx(st, { t: "net", n: n }); say(st, "🕸️ The net closes: everyone loses " + n + ".", "🕸️ Vòng vây khép lại: mọi người mất " + n + ".");
       /* villains first: if both sides fall together, the detectives win */
@@ -264,7 +287,9 @@ var E = (function () {
     st.F.forEach(function (f) { if (f.hp > 0 && f.k === "vermouth" && f.solved) f.hp = Math.min(f.max, f.hp + 2); f.calm = -1; f.open = 0; f.turned = 0; });
     st.round++; st.lost = 0; st.smoke = 0; st.counter = -1; st.missed = 0; st.shifted = 0; st.kinds = {};
     st.T.forEach(function (d) { d.left = d.k === "amuro" && d.solved ? 2 : 1; d.used = 0; d.guard = 0; if (d.stun) d.stun--; });
-    st.scene = st.next; st.next = bag(st); st.seen[st.scene] = 1; plans(st); fx(st, { t: "scene" });
+    /* where the boss dragged the battle, or the first scene on offer */
+    var to = st.forced || st.opts[0], had = st.opts.indexOf(to); if (had > -1) st.opts.splice(had, 1);
+    st.scene = to; st.forced = ""; offer(st); st.seen[st.scene] = 1; plans(st); fx(st, { t: "scene" });
     say(st, "Round " + st.round + ": " + SCENES[st.scene].n[0] + ".", "Vòng " + st.round + ": " + SCENES[st.scene].n[1] + ".");
   }
 
@@ -273,10 +298,10 @@ var E = (function () {
     var F = foes(st), T = alive(st), best = null, top = 0; if (!F.length || st.q || st.over) return null;
     var weak = F.reduce(function (b, j) { return st.F[j].hp + st.F[j].al * 4 < st.F[b].hp + st.F[b].al * 4 ? j : b; }, F[0]);
     var strong = F.reduce(function (b, j) { return threat(j) > threat(b) ? j : b; }, F[0]);
-    function threat(j) { return hidden(st, j) ? 3 : st.F[j].stun ? 0 : st.F[j].plan.reduce(function (s, p) { return s + (p.t === "charge" ? 3 : p.t === "steal" ? 1.5 : p.t === "sweep" ? p.n * T.length : p.n || 0); }, 0); }
-    var inc = st.T.map(function (d, i) { return F.reduce(function (s, j) { return s + (hidden(st, j) || st.F[j].stun ? 0 : st.F[j].plan.reduce(function (q, p) { return q + (p.t === "sweep" || p.i === i ? hits(st, p.n) : 0); }, 0)); }, 0); });
+    function threat(j) { return hidden(st, j) ? 3 : st.F[j].stun ? 0 : st.F[j].plan.reduce(function (s, p) { return s + (p.t === "charge" ? 3 : p.t === "steal" ? 1.5 : p.t === "sweep" || p.t === "drag" ? eff(st, p) * T.length : eff(st, p)); }, 0); }
+    var inc = st.T.map(function (d, i) { return F.reduce(function (s, j) { return s + (hidden(st, j) || st.F[j].stun ? 0 : st.F[j].plan.reduce(function (q, p) { return q + (p.t === "sweep" || p.t === "drag" || p.i === i ? eff(st, p) : 0); }, 0)); }, 0); });
     function c(i, a, t, v) { if (v > top && !can(st, i, a, t)) { top = v; best = { i: i, a: a, t: t }; } }
-    function dmg(j, n, p) { return Math.min(st.F[j].hp, Math.max(0, n - (st.scene === "crowd" ? 1 : 0) - (p || st.F[j].open ? 0 : st.F[j].al + (j !== -1 && st.F.some(function (g, k) { return k !== j && g.k === "vodka" && g.hp > 0; }) ? 1 : 0)))); }
+    function dmg(j, n, p) { return Math.min(st.F[j].hp, Math.max(0, n - (p || st.scene === "masks" || st.F[j].open ? 0 : alibi(st, j) + (j !== -1 && st.F.some(function (g, k) { return k !== j && g.k === "vodka" && g.hp > 0; }) ? 1 : 0)))); }
     /* save up for Conan's Case first */
     if (!st.T.some(function (d) { return d.k === "conan" && d.hp > 0 && !d.solved; }) || st.ev >= cost(st) + 6 || st.round > 5) c(0, "deduce", weak, 9 + (st.F[weak].al ? 1 : 0));
     T.forEach(function (i) {
@@ -287,14 +312,15 @@ var E = (function () {
       c(i, "look", undefined, 1 + (d.wit + (st.scene === "locked" ? 1 : 0)) * 1.2 + (d.k === "akai" && !d.solved ? 4 : 0));
       if (inc[need] >= 3) c(i, "guard", need, 1 + Math.min(guardOf(st), inc[need]) * 0.9 + (inc[need] >= st.T[need].hp ? 5 : 0));
     });
-    if (best && best.a !== "method" && !st.shifted && st.ev >= shiftCost(st) + 1) {
-      var now = T.filter(function (i) { return circumstance(st, i) && !st.T[i].used; }).length, then = T.filter(function (i) { var K = DET[st.T[i].k]; return !st.T[i].used && !st.T[i].stun && K.in && K.in.indexOf(st.next) > -1; }).length;
-      if (then > now && !can(st, 0, "shift") && then >= 1 + (shiftCost(st) ? 1 : 0)) return { i: 0, a: "shift" };
+    if (best && best.a !== "method" && !can(st, 0, "shift") && st.ev >= shiftCost(st) + 1) {
+      var works = function (k) { return T.filter(function (i) { var I = DET[st.T[i].k].in; return !st.T[i].used && !st.T[i].stun && I && I.indexOf(k) > -1; }).length; };
+      var now = T.filter(function (i) { return circumstance(st, i) && !st.T[i].used; }).length, o = works(st.opts[1]) > works(st.opts[0]) ? 1 : 0, then = works(st.opts[o]);
+      if (then > now && then >= 1 + (shiftCost(st) ? 1 : 0)) return { i: 0, a: "shift", t: o };
     }
     return best;
   }
   return { SCENES: SCENES, SKEYS: SKEYS, DET: DET, FOE: FOE, BOSSES: BOSSES, GANG: GANG, RULES: RULES, newGame: newGame, five: five, can: can, act: act, endTurn: endTurn, foeStep: foeStep, nextRound: nextRound,
-    alive: alive, foes: foes, circumstance: circumstance, cost: cost, shiftCost: shiftCost, power: power, guardOf: guardOf, hits: hits, hidden: hidden, advice: advice, solved: solved };
+    alive: alive, foes: foes, circumstance: circumstance, cost: cost, shiftCost: shiftCost, power: power, guardOf: guardOf, hits: hits, eff: eff, alibi: alibi, hidden: hidden, advice: advice, solved: solved };
 })();
 
 if (typeof module !== "undefined" && module.exports) { module.exports = E; return; }
@@ -349,7 +375,7 @@ function caseCard(kind, k, live) {
     '<div class="cs-1' + (lit ? " lit" : "") + '"><b>' + esc(T(D.m)) + "</b>" + (foe ? "" : '<em>' + (icons ? icons + " " : "") + esc(T(D.c)) + "</em>") + "<span>" + esc(T(D.d)) + "</span></div>" +
     '<div class="cs-2"><b>' + (foe ? L("To complete", "Để hoàn thành") : L("To solve", "Để phá án")) + " —</b> " + esc(T(D.s)) + (p && !x.solved ? ' <i class="cs-n">' + Math.min(p[0], p[1]) + " / " + p[1] + "</i>" : "") + "</div>" +
     '<div class="cs-3' + (x && x.solved ? " lit" : "") + '"><b>' + (foe ? L("Completed", "Đã hoàn thành") : L("Solved", "Đã phá án")) + " —</b> " + esc(T(D.w)) + "</div></div></div>" +
-    '<div class="cs-foot"><b>' + (foe ? L("Villain — Crime", "Kẻ xấu — Tội ác") : L("Detective — Case", "Thám tử — Vụ án")) + "</b><span>❤️ " + (x ? x.hp + "/" + x.max : D.hp) + " · ⚔️ " + (x ? x.at : D.at) + (foe ? ((x ? x.al : D.al) ? " · 🛡️ " + (x ? x.al : D.al) : "") : " · 🔎 " + D.wit) + "</span></div></div>";
+    '<div class="cs-foot"><b>' + (foe ? L("Villain — Crime", "Kẻ xấu — Tội ác") : L("Detective — Case", "Thám tử — Vụ án")) + "</b><span>❤️ " + (x ? x.hp + "/" + x.max : D.hp) + " · ⚔️ " + (x ? x.at : D.at) + (foe ? ((x ? E.alibi(G, live.at) : D.al) ? " · 🛡️ " + (x ? E.alibi(G, live.at) : D.al) : "") : " · 🔎 " + D.wit) + "</span></div></div>";
 }
 
 /* ---------- the start menu, laid out like the Play page's ---------- */
@@ -389,7 +415,9 @@ function pages() {
   return [{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }];
 }
-function scenesHtml() { return '<ul class="br-scenes">' + E.SKEYS.map(function (k) { var S = E.SCENES[k]; return "<li><i>" + S.e + "</i><div><b>" + T(S.n) + "</b> " + T(S.d) + "</div></li>"; }).join("") + "</ul>"; }
+/* what a scene does to each team: yours in blue, theirs in orange */
+function sides(S) { return '<span class="br-side me"><i>🕵️</i>' + T(S.d) + '</span><span class="br-side op"><i>🎩</i>' + T(S.v) + "</span>"; }
+function scenesHtml() { return '<ul class="br-scenes">' + E.SKEYS.map(function (k) { var S = E.SCENES[k]; return "<li><i>" + S.e + "</i><div><b>" + T(S.n) + "</b>" + sides(S) + "</div></li>"; }).join("") + "</ul>"; }
 function newGame() {
   openTable(); K.forget();
   var v = $("brBoss").value, b = v === "random" ? E.BOSSES[Math.floor(Math.random() * 3)] : v, o = E.BOSSES.filter(function (k) { return k !== b; });
@@ -415,7 +443,7 @@ async function show(me) {
   list.forEach(function (x, n) {
     var t = null, o = null, cls = "bad";
     if (x.t === "hitf") { o = el("f" + x.f); t = x.n ? "−" + x.n : L("no effect", "vô hiệu"); cls = x.n ? "good" : "bad"; } else if (x.t === "hitd") { o = el("d" + x.i); t = x.n ? "−" + x.n : L("blocked", "đỡ được"); cls = x.n ? "bad" : "good"; }
-    else if (x.t === "heal") { o = el("d" + x.i); t = "+" + x.n + " ❤️"; cls = "good"; } else if (x.t === "miss") { o = el("d" + x.i); t = L("missed!", "trượt!"); cls = "good"; }
+    else if (x.t === "heal") { o = el("d" + x.i); t = "+" + x.n + " ❤️"; cls = "good"; } else if (x.t === "healf") { o = el("f" + x.f); t = "+" + x.n + " ❤️"; } else if (x.t === "drag") { o = el("f" + x.f); t = "🌀 " + E.SCENES[x.k].e; } else if (x.t === "wide") { o = el("f" + x.f); t = "💥 " + L("missed!", "trượt!"); cls = "good"; } else if (x.t === "miss") { o = el("d" + x.i); t = L("missed!", "trượt!"); cls = "good"; }
     else if (x.t === "stun" || x.t === "skip") { o = el("f" + x.f); t = "💫"; cls = "good"; } else if (x.t === "stund") { o = el("d" + x.i); t = "💫"; } else if (x.t === "charge") { o = el("f" + x.f); t = "🎯"; }
     else if (x.t === "steal") { o = el("f" + x.f); t = "−" + x.n + " 🔎"; } else if (x.t === "guard") { o = el("d" + x.i); t = "🛡️"; cls = "good"; }
     if (o && t && K.on()) setTimeout(function () { FX.floatText(FX.rectOf(o.isConnected ? o : null) || null, t, cls); }, n * 90);
@@ -452,7 +480,7 @@ async function endRound() {
   E.nextRound(G); if (!(await show(me))) return; busy = foeTurn = hurry = false;
   if (G.over) return finish();
   if (ui.sel.charAt(0) === "d" && G.T[+ui.sel.slice(1)].hp <= 0) ui.sel = "d" + E.alive(G)[0];
-  render(); if (K.on()) FX.banner(L("Round ", "Vòng ") + G.round, E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n) + (G.round >= E.RULES.net ? " · 🕸️" : ""), "me");
+  render(); if (K.on()) FX.banner(L("Round ", "Vòng ") + G.round, (G.by ? "🌀 " + esc(T(E.FOE[G.by].n)) + ": " : "") + E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n) + (G.round >= E.RULES.net ? " · 🕸️" : ""), "me");
 }
 function finish() {
   busy = foeTurn = hurry = false; ui.ask = null; render();
@@ -473,12 +501,12 @@ function planHtml(j) {
   if (f.stun) return '<span class="br-plan"><i>💫</i></span>';
   if (E.hidden(G, j)) return '<span class="br-plan">' + f.plan.map(function () { return "<i>❓</i>"; }).join("") + "</span>";
   return '<span class="br-plan">' + f.plan.map(function (p) {
-    var n = E.hits(G, p.n || 0), who = p.i >= 0 && G.T[p.i] ? " <u>→ " + esc(first(T(E.DET[G.T[p.i].k].n))) + "</u>" : "";
-    return "<i" + (p.t === "blast" ? ' class="big"' : "") + ">" + (p.t === "hit" ? "⚔️" + n + who : p.t === "blast" ? "💥" + n + who : p.t === "stun" ? "💫" + n + who : p.t === "sweep" ? "⚔️" + n + " <u>→ " + L("all", "cả đội") + "</u>" : p.t === "steal" ? "🖐️ −" + p.n + "🔎" : "🎯 " + L("aims", "ngắm")) + "</i>";
+    var n = E.eff(G, p), who = p.i >= 0 && G.T[p.i] ? " <u>→ " + esc(first(T(E.DET[G.T[p.i].k].n))) + "</u>" : "";
+    return "<i" + (p.t === "blast" ? ' class="big"' : "") + ">" + (p.t === "hit" ? "⚔️" + n + who : p.t === "blast" ? (n ? "💥" + n + who : "💥 " + L("will miss", "sẽ trượt")) : p.t === "stun" ? "💫" + n + who : p.t === "sweep" ? "⚔️" + n + " <u>→ " + L("all", "cả đội") + "</u>" : p.t === "steal" ? "🖐️ −" + n + "🔎" : p.t === "drag" ? "🌀 → " + E.SCENES[p.k].e + " ⚔️" + n : "🎯 " + L("aims", "ngắm")) + "</i>";
   }).join("") + "</span>";
 }
 function incoming(i) {
-  return G.F.reduce(function (s, f, j) { return s + (f.hp <= 0 || f.stun || E.hidden(G, j) ? 0 : f.plan.reduce(function (q, p) { return q + (p.t === "sweep" || p.i === i ? (p.n ? E.hits(G, p.n) : 0) : 0); }, 0)); }, 0);
+  return G.F.reduce(function (s, f, j) { return s + (f.hp <= 0 || f.stun || E.hidden(G, j) ? 0 : f.plan.reduce(function (q, p) { return q + (p.t === "sweep" || p.t === "drag" || p.i === i ? (p.t === "steal" ? 0 : E.eff(G, p)) : 0); }, 0)); }, 0);
 }
 function slot(kind, at, x, D) {
   var foe = kind === "f", ask = ui.ask, pick = ask && !E.can(G, ask.i, ask.a, at) && (foe ? ask.on === "foe" : ask.on === "ally"), out = x.hp <= 0, id = kind + at;
@@ -486,17 +514,17 @@ function slot(kind, at, x, D) {
   return '<button type="button" class="slot ch active' + (pick ? " pickable" : "") + (ui.sel === id ? " chosen" : "") + (ready ? " ready" : "") + (out ? " br-out" : !foe && !can(at) && !busy ? " br-done" : "") + (x.solved ? " br-solved" : "") + '" data-a="' + (pick ? "t:" + at : "sel:" + id) + '" data-u="' + id + '" data-z="s' + kind + '" data-s="0" aria-label="' + esc(T(D.n)) + ", " + x.hp + " / " + x.max + '"><span class="art"><i class="noart">' + esc(T(D.n)) + "</i>" + pic(D.im) + "</span>" +
     '<span class="plate"><b>' + esc(T(D.n)) + '</b><span class="br-hp' + (x.hp * 3 <= x.max ? " low" : "") + '"><i style="width:' + Math.round(100 * x.hp / x.max) + '%"></i><em>' + x.hp + " / " + x.max + "</em></span></span>" +
     (foe ? planHtml(at) : '<span class="br-tags">' + (x.solved ? "<i>⭐</i>" : "") + (x.stun ? "<i>💫</i>" : "") + (x.guard ? "<i>🛡️" + x.guard + "</i>" : "") + (!out && !E.can(G, at, "method") && !busy ? '<i class="on">✨</i>' : "") + "</span>" + (inc ? '<span class="br-inc">⚔️' + inc + "</span>" : "")) +
-    (foe && (x.al || x.solved || x.open) ? '<span class="br-tags">' + (x.open ? "<i>🔓</i>" : x.al ? "<i>🛡️" + x.al + "</i>" : "") + (x.solved ? "<i>⚠️</i>" : "") + "</span>" : "") + "</button>";
+    (foe && (E.alibi(G, at) || x.solved || x.open) ? '<span class="br-tags">' + (x.open ? "<i>🔓</i>" : E.alibi(G, at) ? "<i>🛡️" + E.alibi(G, at) + "</i>" : "") + (x.solved ? "<i>⚠️</i>" : "") + "</span>" : "") + "</button>";
 }
 function render() {
   if (!G) return;
-  var st = G, S = E.SCENES[st.scene], N = E.SCENES[st.next], dc = E.can(st, 0, "deduce"), sc = E.can(st, 0, "shift"), F = E.foes(st);
+  var st = G, S = E.SCENES[st.scene], O = st.opts.map(function (k) { return E.SCENES[k]; }), dc = E.can(st, 0, "deduce"), sc = E.can(st, 0, "shift"), F = E.foes(st);
   K.mood(G, [{ sol: st.T.some(function (d) { return d.solved; }), mine: true, near: !st.over && F.length === 1 && st.F[F[0]].hp * 4 <= st.F[F[0]].max }, { sol: st.F.some(function (f) { return f.solved; }), mine: false, near: false }]);
   K.redraw($("brTable"), "royale", function () {
     put($("brFoes"), K.scene(st.F.map(function (f, j) { return slot("f", j, f, E.FOE[f.k]); })));
     put($("brTeam"), K.scene(st.T.map(function (d, i) { return slot("d", i, d, E.DET[d.k]); })));
-    put($("brMid"), '<div class="br-scene" title="' + esc(T(S.d)) + '"><i>' + S.e + "</i><div><b>" + T(S.n) + "</b><small>" + T(S.d) + "</small></div></div>" +
-      '<button type="button" class="btn ghost br-next' + (sc || busy ? " off" : "") + '" data-a="shift"' + (sc || busy ? ' aria-disabled="true" title="' + esc(errText(sc || "wait")) + '"' : "") + "><span>" + L("Change scene", "Đổi hiện trường") + "</span><small>" + "🔎" + E.shiftCost(st) + " · " + N.e + " " + T(N.n) + "</small></button>" +
+    put($("brMid"), '<button type="button" class="br-scene" data-a="scenes" title="' + esc(T(S.n) + ". " + L("Detectives: ", "Thám tử: ") + T(S.d) + " " + L("Villains: ", "Kẻ xấu: ") + T(S.v)) + '"><i class="ic">' + S.e + "</i><div><b>" + T(S.n) + (st.by ? ' <em>🌀 ' + esc(T(E.FOE[st.by].n)) + "</em>" : "") + "</b>" + sides(S) + "</div></button>" +
+      '<button type="button" class="btn ghost br-next' + (sc || busy ? " off" : "") + '" data-a="shift"' + (sc || busy ? ' aria-disabled="true" title="' + esc(errText(sc || "wait")) + '"' : "") + "><span>" + L("Change scene", "Đổi hiện trường") + "</span><small>" + "🔎" + E.shiftCost(st) + " · " + O[0].e + " " + L("or", "hoặc") + " " + O[1].e + "</small></button>" +
       '<div class="br-ev"><span class="mono">' + L("Evidence", "Chứng cứ") + '</span><b class="big" data-n="ev" data-c="' + st.ev + '">' + st.ev + "</b>" + K.crow(Math.min(st.ev, 12), Math.max(E.cost(st), Math.min(st.ev, 12))) + "</div>" +
       '<button type="button" class="btn ' + (dc || busy ? "ghost off" : "gold") + ' br-ded" data-a="deduce"' + (dc || busy ? ' aria-disabled="true" title="' + esc(errText(dc || "wait")) + '"' : "") + "><span>" + L("Deduction", "Suy luận chung") + "</span><small>🔎" + E.cost(st) + " → −" + E.RULES.deduceDmg + "</small></button>");
   });
@@ -507,13 +535,14 @@ function panel() {
   var st = G, kind = ui.sel.charAt(0), at = +ui.sel.slice(1), x = (kind === "d" ? st.T : st.F)[at], net = E.RULES.net - st.round, h, b = "";
   put($("brTurn"), L("Round ", "Vòng ") + st.round + ' <small class="' + (net <= 0 ? "hot" : "") + '">🕸️ ' + (net > 0 ? L("net in ", "vây sau ") + net : L("closing: −", "đang siết: −") + (1 - net)) + "</small>");
   put($("brCard"), caseCard(kind, x.k, { at: at }));
-  if (ui.ask) h = L("Choose a target on the table.", "Chọn mục tiêu trên bàn.");
+  if (ui.ask) h = ui.ask.a === "shift" ? L("Where to?", "Đi đâu?") + (st.F.some(function (f, j) { return f.hp > 0 && f.plan.some(function (p) { return p.t === "drag"; }) && !E.hidden(st, j); }) ? "" : L(" The other scene comes next round.", " Hiện trường còn lại sẽ đến ở vòng sau.")) : L("Choose a target on the table.", "Chọn mục tiêu trên bàn.");
   else if (st.over) h = st.over.win ? L("Case closed!", "Khép lại vụ án!") : L("The villains got away.", "Kẻ xấu đã trốn thoát.");
   else if (busy) { var l = st.log[st.log.length - 1]; h = LANG === "vi" ? l.vi : l.en; }
   else h = E.alive(st).some(can) ? L("Each detective acts once a round. A lit method is free on top.", "Mỗi thám tử hành động một lần mỗi vòng. Ngón nghề đang sáng được dùng thêm miễn phí.") : L("Everyone has acted: end the round.", "Mọi người đã hành động: kết thúc vòng.");
   $("brStatus").textContent = h;
   if (st.over) b = btn(L("Play again", "Chơi lại"), "again", "", "gold wide");
   else if (foeTurn) b = btn("⏩ " + L("Speed up", "Tua nhanh"), "hurry", hurry ? "wait" : "", "ghost wide");
+  else if (ui.ask && ui.ask.a === "shift") b = st.opts.map(function (k, t) { var O = E.SCENES[k]; return '<button type="button" class="btn ghost wide br-go" data-a="go:' + t + '"><i>' + O.e + "</i><span><b>" + T(O.n) + "</b>" + sides(O) + "</span></button>"; }).join("") + btn(L("Cancel", "Hủy"), "cancel", "", "ghost wide");
   else if (ui.ask) b = btn(L("Cancel", "Hủy"), "cancel", "", "ghost wide");
   else {
     if (kind === "d") {
@@ -522,7 +551,7 @@ function panel() {
     }
     b += btn("💡 " + L("Advice", "Gợi ý"), "advice", busy ? "wait" : "", "ghost adv") + btn(L("End round", "Kết thúc vòng"), "end", busy ? "wait" : "", E.alive(st).some(can) ? "ghost end" : "gold end");
   }
-  put($("brBtns"), b); $("brPanel").classList.toggle("foe", kind === "f");
+  put($("brBtns"), b); $("brPanel").classList.toggle("foe", kind === "f"); $("brPanel").classList.toggle("going", !!ui.ask && ui.ask.a === "shift");
 }
 
 /* ---------- events ---------- */
@@ -540,16 +569,19 @@ $("brStage").addEventListener("click", function (e) {
   var p = b.dataset.a.split(":"), a = p[0], at = +ui.sel.slice(1);
   if (a === "sel") { ui.sel = p[1]; ui.ask = null; render(); }
   else if (a === "t") { var q = ui.ask; if (q) doAct(q.i, q.a, +p[1]); }
+  else if (a === "scenes") K.sheet('<b class="ar-h">' + L("Scenes", "Hiện trường") + "</b>" + scenesHtml(), "wide");
   else if (a === "hurry") { hurry = true; render(); }
   else if (a === "cancel") { ui.ask = null; render(); }
   else if (a === "method" || a === "look" || a === "fight" || a === "guard") start(at, a);
-  else if (a === "deduce" || a === "shift") start(0, a);
+  else if (a === "shift") { ui.ask = { i: 0, a: "shift", on: "" }; render(); }
+  else if (a === "go") doAct(0, "shift", +p[1]);
+  else if (a === "deduce") start(0, a);
   else if (a === "end") endRound();
   else if (a === "again") newGame();
   else if (a === "advice") {
     var v = E.advice(G); if (!v) { flash(L("Nothing better to do: end the round.", "Không còn nước nào tốt hơn: hãy kết thúc vòng.")); return; }
     var who = v.a === "deduce" || v.a === "shift" ? "" : T(E.DET[G.T[v.i].k].n) + ": ", what = { look: L("Investigate", "Điều tra"), fight: L("Confront", "Đối đầu"), guard: L("Protect", "Bảo vệ"), method: L("use the method", "dùng ngón nghề"), deduce: L("Lay out a Deduction", "Trình bày Suy luận chung"), shift: L("Change the scene", "Đổi hiện trường") }[v.a];
-    var on = v.t === undefined ? "" : " → " + T(v.a === "guard" || (v.a === "method" && E.DET[G.T[v.i].k].aim === "ally") ? E.DET[G.T[v.t].k].n : E.FOE[G.F[v.t].k].n);
+    var on = v.t === undefined ? "" : " → " + T(v.a === "shift" ? E.SCENES[G.opts[v.t]].n : v.a === "guard" || (v.a === "method" && E.DET[G.T[v.i].k].aim === "ally") ? E.DET[G.T[v.t].k].n : E.FOE[G.F[v.t].k].n);
     if (who) { ui.sel = "d" + v.i; render(); } flash("💡 " + who + what + on);
   }
 });

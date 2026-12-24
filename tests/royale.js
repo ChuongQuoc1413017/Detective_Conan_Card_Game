@@ -3,9 +3,10 @@
 "use strict";
 const E = require("../assets/royale.js"), assert = require("assert");
 const N = +process.argv[2] || 440, K = Object.keys(E.DET);
-const fresh = (team, foes, scene) => { const st = E.newGame(team, foes, "normal", 4869); if (scene) st.scene = scene; st.fx.length = 0; return st; };
+const fresh = (team, foes, scene) => { const st = E.newGame(team, foes, "normal", 4869); if (scene) { st.scene = scene; st.opts = E.SKEYS.filter(k => k !== scene).slice(0, 2); } st.fx.length = 0; return st; };
 
 /* every card has its words in both languages, and every method a circumstance */
+for (const S of Object.values(E.SCENES)) for (const p of ["n", "d", "v"]) assert(S[p].length === 2 && S[p][0] && S[p][1], "every scene has an effect for each team");
 for (const [k, c] of Object.entries(E.DET).concat(Object.entries(E.FOE))) for (const p of ["n", "m", "d", "s", "w"]) assert(c[p].length === 2 && c[p][0] && c[p][1], k + "." + p);
 for (const k of K) { const c = E.DET[k]; assert(c.in || c.when, k + " needs a circumstance"); (c.in || []).forEach(s => assert(E.SCENES[s], s)); }
 
@@ -23,15 +24,35 @@ E.foeStep(st); assert.strictEqual(st.T.map(d => d.hp).join(), h0, "a stunned vil
 st = fresh(["hakuba", "heiji", "sato"], ["rum"], "locked"); st.ev = 2;
 assert.strictEqual(E.can(st, 0, "deduce", 0), "noev"); E.act(st, 0, "look"); assert.strictEqual(st.ev, 6, "3 evidence, 1 more in a locked room");
 assert.strictEqual(E.can(st, 0, "look"), "acted"); hp = st.F[0].hp; E.act(st, 0, "deduce", 0); assert.strictEqual(st.ev, 1); assert.strictEqual(hp - st.F[0].hp, 5, "a Deduction ignores the alibi");
-st.ev = 2; const nx = st.next; assert.strictEqual(E.act(st, 0, "shift"), ""); assert.strictEqual(st.scene, nx); assert.strictEqual(E.can(st, 0, "shift"), "shifted");
+/* choosing between two scenes; the one you leave behind stays on offer and comes next */
+st.ev = 2; const [o1, o2] = st.opts; assert(new Set([st.scene, o1, o2]).size === 3, "three different scenes");
+assert.strictEqual(E.act(st, 0, "shift", 1), ""); assert.strictEqual(st.scene, o2); assert.strictEqual(st.opts[0], o1); assert.strictEqual(st.ev, 0); assert.strictEqual(E.can(st, 0, "shift", 0), "shifted");
+E.endTurn(st); st.q = []; E.nextRound(st); assert.strictEqual(st.scene, o1, "the first scene on offer comes next");
+/* the boss drags the battle: everyone is hurt a little and the next round is fought there; a stunned boss can't */
+st = fresh(["conan", "heiji", "ran"], ["gin"], "storm"); st.F[0].plan = [{ t: "drag", k: "masks", n: 1 }]; E.endTurn(st); E.foeStep(st);
+assert.deepStrictEqual(st.T.map(d => d.max - d.hp), [1, 1, 1]); E.nextRound(st); assert.strictEqual(st.scene, "masks"); assert.strictEqual(st.by, "gin"); assert(!st.opts.includes("masks") && st.opts.length === 2);
+st = fresh(["conan", "heiji", "ran"], ["gin"], "locked"); st.F[0].plan = [{ t: "drag", k: "masks", n: 1 }]; const n1 = st.opts[0]; E.act(st, 0, "method", 0); E.endTurn(st); E.foeStep(st); E.nextRound(st); assert.strictEqual(st.scene, n1, "Conan's dart stops it"); assert.strictEqual(st.by, "");
 
 /* alibis, Vodka's cover and the crowd weaken hits */
 st = fresh(["heiji", "akai", "makoto"], ["vodka", "chianti", "korn"], "crowd"); hp = st.F[1].hp;
-E.act(st, 0, "fight", 1); assert.strictEqual(hp - st.F[1].hp, 1, "3, minus the crowd, minus Vodka");
+E.act(st, 0, "fight", 1); assert.strictEqual(hp - st.F[1].hp, 2, "3, minus Vodka's cover");
 st = fresh(["akai", "heiji", "ran"], ["rum"], "night"); hp = st.F[0].hp; E.act(st, 0, "method", 0); assert.strictEqual(hp - st.F[0].hp, 4, "the silver bullet goes through the alibi");
 
+/* scenes: a different effect for each team */
+{
+  const T3 = ["heiji", "conan", "ran"], hit = (scene, n) => { const g = fresh(T3, ["gin"], scene); return E.hits(g, n); };
+  assert.deepStrictEqual(["night", "locked", "crowd", "storm", "masks", "chase"].map(s => hit(s, 4)), [5, 4, 3, 4, 4, 4], "how hard villains hit");
+  assert.deepStrictEqual(["night", "storm", "chase"].map(s => E.guardOf(fresh(T3, ["gin"], s))), [4, 1, 3], "how much Protect blocks");
+  assert.deepStrictEqual(["crowd", "night"].map(s => E.cost(fresh(T3, ["gin"], s))), [4, 5], "what a Deduction costs");
+  const dealt = scene => { const g = fresh(T3, ["rum"], scene), h = g.F[0].hp; E.act(g, 0, "fight", 0); return h - g.F[0].hp; };
+  assert.deepStrictEqual(["night", "locked", "masks", "chase"].map(dealt), [2, 1, 3, 3], "a Confront of 3 against an alibi of 1");
+  let g = fresh(T3, ["gin"], "storm"); g.F[0].plan = [{ t: "blast", i: 0, n: 8 }]; E.endTurn(g); E.foeStep(g); assert.strictEqual(g.T[0].hp, g.T[0].max, "aimed shots miss in a storm");
+  g = fresh(T3, ["rum"], "crowd"); g.ev = 6; g.F[0].plan = [{ t: "steal", n: 2 }]; E.endTurn(g); E.foeStep(g); assert.strictEqual(g.ev, 3, "1 more is stolen in a crowd");
+  g = fresh(T3, ["vodka", "korn"], "chase"); g.F.forEach(f => { f.hp = 10; f.plan = []; }); E.act(g, 0, "fight", 1); const k = g.F[1].hp; E.endTurn(g); E.nextRound(g); assert.deepStrictEqual(g.F.map(f => f.hp), [12, k], "only the villain nobody hit heals");
+}
+
 /* a Case: solved at the end of the turn, then its last line works */
-st = fresh(["akai", "heiji", "ran"], ["rum"], "locked"); st.T[0].looked = 2; assert(!st.T[0].solved); E.endTurn(st); assert(st.T[0].solved, "Akai's Case"); st.q = null;
+st = fresh(["akai", "heiji", "ran"], ["rum"], "night"); st.T[0].looked = 2; assert(!st.T[0].solved); E.endTurn(st); assert(st.T[0].solved, "Akai's Case"); st.q = null;
 st.T[0].left = 1; hp = st.F[0].hp; E.act(st, 0, "fight", 0); assert.strictEqual(hp - st.F[0].hp, 4);
 /* a crime: completed at the end of the round */
 st = fresh(["conan", "heiji", "ran"], ["gin"], "locked"); st.T[0].hp = 0; const at = st.F[0].at; E.endTurn(st); st.q = []; E.nextRound(st); assert(st.F[0].solved && st.F[0].at === at + 1, "Gin's crime");
@@ -48,7 +69,7 @@ for (const lv of ["easy", "normal", "hard"]) for (const f of E.BOSSES.map(b => [
       while ((a = E.advice(g))) { assert(k++ < 30, "a turn must end"); assert.strictEqual(E.act(g, a.i, a.a, a.t), ""); }
       if (g.over) break;
       E.endTurn(g); while (E.foeStep(g)); E.nextRound(g); g.fx.length = 0;
-      assert(g.ev >= 0 && g.T.concat(g.F).every(x => x.hp >= 0 && x.hp <= x.max));
+      assert(new Set([g.scene, ...g.opts]).size === 3); assert(g.ev >= 0 && g.T.concat(g.F).every(x => x.hp >= 0 && x.hp <= x.max));
     }
     w += g.over.win; rounds += g.round;
     g.T.forEach(d => { const x = by[d.k] = by[d.k] || [0, 0]; x[1]++; x[0] += g.over.win; cases[d.k] = (cases[d.k] || 0) + d.solved; used[d.k] = (used[d.k] || 0) + d.uses; });

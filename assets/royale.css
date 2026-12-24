@@ -6,7 +6,7 @@
 .br-rules{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}.br-rules h3{margin:0 0 3px;font-size:1rem}.br-rules p{margin:0;font-size:.86rem;line-height:1.42}
 .br-menu .pm-art{position:relative}.br-no{position:absolute;right:4px;top:4px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--accent-fg,#fff);font:800 .82rem/1 var(--font-display);box-shadow:0 0 0 2px #fff}
 #brAbout{max-width:620px}.pagehead+.br-menu{margin-top:10px}
-.br-scenes{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}.br-scenes li{display:flex;gap:10px;align-items:center;font-size:.88rem;line-height:1.35}.br-scenes i{font-style:normal;font-size:1.5rem}
+.br-scenes{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}.br-scenes li{display:flex;gap:10px;align-items:center;font-size:.88rem;line-height:1.35}.br-scenes li>i{font-style:normal;font-size:1.5rem}
 
 /* ---------- the Case card: the real Case card's dark ribbon and colored ball, a brick frame, and three parts of text beside the art ---------- */
 .cs-blue{--cb:#0b43a6;--ct:#e3eefb}.cs-green{--cb:#13743a;--ct:#e4f4e7}.cs-white{--cb:#8790a3;--ct:#f3f5f9}.cs-red{--cb:#b01f2a;--ct:#fbe8e6}.cs-yellow{--cb:#b98900;--ct:#fdf3d4}.cs-black{--cb:#2b2b33;--ct:#e4e4ea}
@@ -38,7 +38,15 @@ html[lang=vi] .cs-head small{font-family:'Nunito',sans-serif;font-size:.64rem}
 .br-table .slotrow{--cw:min(calc(31cqw - 16px),calc((100cqh - 18px)*63/88),230px);gap:clamp(8px,3cqw,54px)}
 .br-mid{grid-area:mid;display:grid;grid-template-columns:minmax(0,1.5fr) auto minmax(0,1.2fr) auto;gap:var(--gap);align-items:stretch}
 .br-mid>div{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 12px;border-radius:14px;background:var(--bg)}
-.br-scene i{font-style:normal;font-size:1.7rem;line-height:1}.br-scene b{display:block;font:800 1rem/1.15 var(--font-display);color:var(--gold)}.br-scene small{display:block;font-size:.76rem;line-height:1.25;color:#d5dfdf}
+.br-scene{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 12px;border:0;border-radius:14px;background:var(--bg);color:var(--fg);font:inherit;text-align:left;cursor:pointer}.br-scene:hover{background:rgba(255,255,255,.12)}
+.br-scene .ic{font-style:normal;font-size:1.7rem;line-height:1}.br-scene b{display:block;font:800 1rem/1.15 var(--font-display);color:var(--gold)}
+/* what the scene does to each team */
+.br-side{display:block;padding-left:7px;border-left:3px solid #58c4ff;font-size:.78rem;line-height:1.28;color:#dff1ff}.br-side.op{border-color:#ff8a66;color:#ffe3d8;margin-top:2px}.br-side i{font-style:normal;font-size:.9em;margin-right:4px}
+.br-scene em{padding:1px 7px;border-radius:99px;background:rgba(120,22,20,.95);color:#fff;font:800 .72rem/1.4 var(--font-body);font-style:normal;white-space:nowrap}
+/* choosing one of two scenes: the two buttons take the place of the Case card */
+.arena .br-go{display:flex;align-items:center;gap:10px;text-align:left}.br-go i{font-style:normal}.br-go>i{font-size:1.5rem}.br-go b{display:block;font:800 .98rem/1.2 var(--font-display);color:var(--gold)}
+.br-panel.going .br-card{display:none}.br-panel.going #brBtns .btn{min-height:44px;grid-column:1/-1;font-size:.84rem;padding:7px 12px}.arena .br-panel.going .br-status{display:block}
+.panel .br-side{color:inherit;font-size:.86rem;margin-top:3px}.arena .panel .br-side{color:var(--fg)}
 .br-ev .big{color:var(--mine);font-size:1.4rem}.br-ev .crow{--ch:clamp(18px,3.4dvh,28px);flex:1;min-width:0}
 .arena .br-mid .btn{display:grid;align-content:center;justify-items:center;gap:1px;padding:5px 12px}.br-mid .btn small{font-size:.72rem;opacity:.9;white-space:nowrap}
 .arena .btn.off{opacity:.45}.arena .btn.gold{background:var(--gold);color:#21140c}
@@ -78,7 +86,7 @@ html[lang=vi] .cs-head small{font-family:'Nunito',sans-serif;font-size:.64rem}
 /* phones on their side and other short windows */
 @media (max-height:520px) and (min-width:641px){
   .arena.br-stage{position:fixed;--act:min(46vw,390px)}.br-table .slotrow{--cw:min(calc(31cqw - 8px),calc((100cqh - 8px)*63/88))}
-  .br-mid{grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}.br-mid>div{padding:2px 8px;gap:6px}.br-scene i{font-size:1.1rem}.br-scene b{font-size:.74rem}.br-scene small,.br-ev .crow,.br-ev .mono,.br-mid .br-next span{display:none}.arena .br-mid .btn{padding:3px 8px;font-size:.72rem}.br-mid .btn small{font-size:.66rem}
+  .br-mid{grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}.br-mid>div{padding:2px 8px;gap:6px}.br-scene{padding:2px 6px;gap:5px}.br-scene .ic{font-size:1rem}.br-scene b{display:none}.br-side{font-size:.6rem;line-height:1.16;padding-left:4px;border-width:2px}.br-side.op{margin-top:1px}.br-side i{display:none}.br-ev .crow,.br-ev .mono,.br-mid .br-next span{display:none}.arena .br-mid .btn{padding:3px 8px;font-size:.72rem}.br-mid .btn small{font-size:.66rem}
   .br-panel{padding:6px;gap:4px}.br-top .ar-menu{height:26px}.br-turn{font-size:.86rem}.arena .br-status{display:none}.cs{padding:4px;font-size:.7rem;line-height:1.24}.cs-head{height:24px}.cs-orb{width:18px;height:18px}.cs-head b{font-size:.86rem}.cs-body{grid-template-columns:22% minmax(0,1fr)}.cs-art{min-height:0}.cs-txt>div{padding:3px 7px}.cs-1 b{font-size:.78rem}.cs-1 em{margin:1px 0;font-size:.64rem}
   #brBtns{gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))}#brBtns .btn{min-height:28px;font-size:.68rem;padding:2px}#brBtns .wide{grid-column:auto}#brBtns .btn.wide:only-child{grid-column:1/-1}#brBtns .end{grid-column:span 3;font-size:.84rem}
   .arena .br-hp{height:11px}.arena .br-hp em{font-size:.58rem;line-height:11px}.br-plan i{font-size:.6rem;padding:0 6px}.br-tags i,.br-inc{font-size:.6rem;padding:0 5px}.arena .br-table .plate b{font-size:.58rem}
@@ -87,8 +95,8 @@ html[lang=vi] .cs-head small{font-family:'Nunito',sans-serif;font-size:.64rem}
 @media (max-width:640px),(max-width:1100px) and (orientation:portrait){
   .br-table{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto minmax(0,1fr) auto;grid-template-areas:"opscene" "mid" "mescene" "p"}
   .br-table .slotrow{--cw:min(calc(33cqw - 14px),calc((100cqh - 12px)*63/88),230px);gap:clamp(8px,2.4cqw,30px)}
-  .br-mid{grid-template-columns:minmax(0,1fr) auto auto auto;gap:5px}.br-mid>div{padding:4px 8px;gap:6px}.br-scene i{font-size:1.25rem}.br-scene b{font-size:.8rem}.br-scene small{font-size:.64rem}.br-ev .crow,.br-ev .mono{display:none}.br-ev .big::before{content:"🔎";font-size:.8rem;margin-right:2px}
-  .arena .br-mid .btn{padding:4px 7px;font-size:.7rem}.br-mid .btn small{font-size:.64rem}.br-next small{max-width:92px;overflow:hidden;text-overflow:ellipsis}
+  .br-mid{grid-template-columns:minmax(0,1.5fr) auto minmax(0,1fr);gap:5px}.br-mid>div{padding:4px 8px;gap:6px}.br-scene{grid-column:1/-1;padding:4px 9px}.br-scene .ic{font-size:1.3rem}.br-scene b{font-size:.86rem}.br-side{font-size:.74rem;line-height:1.24}.br-side.op{margin-top:1px}.br-ev{justify-content:center}.br-ev .crow,.br-ev .mono{display:none}.br-ev .big::before{content:"🔎";font-size:.8rem;margin-right:2px}
+  .arena .br-mid .btn{padding:4px 7px;font-size:.7rem}.br-mid .btn small{font-size:.64rem}
   .br-panel{padding:7px;gap:6px;position:relative}.br-top{position:static;gap:8px}.br-top .ar-menu{height:28px;width:36px}.br-turn{font-size:.9rem}
   .br-card{flex:none;overflow:visible}.cs{padding:5px;font-size:.72rem;line-height:1.26}.cs-head{height:26px}.cs-orb{width:19px;height:19px}.cs-head b{font-size:.9rem}.cs-body{grid-template-columns:23% minmax(0,1fr)}.cs-art{min-height:0}.cs-txt>div{padding:4px 8px}.cs-1 b{font-size:.82rem}.cs-1 em{margin:1px 0;font-size:.66rem}
   .arena .br-status{display:none}
@@ -97,11 +105,11 @@ html[lang=vi] .cs-head small{font-family:'Nunito',sans-serif;font-size:.64rem}
 }
 @media (min-width:600px) and (max-width:1100px) and (min-height:800px) and (orientation:portrait){
   .cs{font-size:.98rem;line-height:1.36}.cs-head{height:38px}.cs-head b{font-size:1.2rem}.cs-1 b{font-size:1.08rem}.cs-1 em,.cs-n,.cs-foot{font-size:.86rem}.cs-txt>div{padding:7px 12px}
-  .br-scene b{font-size:1.1rem}.br-scene small{font-size:.84rem}.arena .br-mid .btn{font-size:.92rem;padding:6px 14px}.br-mid .btn small{font-size:.8rem;max-width:none}
+  .br-scene b{font-size:1.1rem}.br-scene>div{display:grid;grid-template-columns:auto auto;gap:0 18px;justify-content:start}.br-scene b{grid-column:1/-1}.br-side{font-size:.92rem}.arena .br-mid .btn{font-size:.92rem;padding:6px 14px}.br-mid .btn small{font-size:.8rem;max-width:none}
   #brBtns .btn{min-height:46px;font-size:.95rem}.arena .br-status{display:block;font-size:.95rem}
 }
 @media (max-width:480px){.br-menu .pm-tiles.six{grid-template-columns:repeat(4,minmax(0,1fr))}.br-menu .pm-tiles.six .pm-art{width:100%}}
-@media (max-width:360px){.br-scene small{display:none}}
+@media (max-width:360px){.br-side{font-size:.68rem}}
 
 /* ---------- Ultimate: five against five ---------- */
 .pm-seg[hidden]{display:none}
