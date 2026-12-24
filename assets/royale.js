@@ -194,12 +194,14 @@ var E = (function () {
 
   /* the five villains of an ultimate battle: the leader first, then the right hand and the three criminals */
   function five(lead, aide) { return [{ k: lead, lead: 1 }, { k: aide, aide: 1 }].concat(GANG); }
-  function newGame(team, foesK, level, seed) {
-    var L = (RULES.level[level] || RULES.level.normal) * (team.length > 3 && level !== "ultimate" ? RULES.five.story : 1);
-    var st = { seed: seed || 1 + Math.floor(Math.random() * 2147483000), level: level, round: 1, ev: RULES.start, bag: [], opts: [], forced: "", by: "", seen: {}, T: [], F: [], log: [], fx: [], over: null, lost: 0, smoke: 0, counter: -1, missed: 0, shifted: 0, kinds: {}, q: null, five: team.length > 3 ? 1 : 0 };
+  /* opt (story chapters): scene: where it starts, net: when the net closes, hp: health of all villains */
+  function newGame(team, foesK, level, seed, opt) {
+    opt = opt || {};
+    var L = (RULES.level[level] || RULES.level.normal) * (team.length > 3 && level !== "ultimate" ? RULES.five.story : 1) * (opt.hp || 1);
+    var st = { net: opt.net || RULES.net, seed: seed || 1 + Math.floor(Math.random() * 2147483000), level: level, round: 1, ev: RULES.start, bag: [], opts: [], forced: "", by: "", seen: {}, T: [], F: [], log: [], fx: [], over: null, lost: 0, smoke: 0, counter: -1, missed: 0, shifted: 0, kinds: {}, q: null, five: team.length > 3 ? 1 : 0 };
     team.forEach(function (k) { var d = DET[k]; st.T.push({ k: k, hp: d.hp, max: d.hp, at: d.at, wit: d.wit, left: 1, used: 0, stun: 0, guard: 0, solved: 0, hurt: -1, hits: 0, fought: 0, looked: 0, shielded: 0, healed: 0, dealt: 0, uses: 0, trio: 0 }); });
     foesK.forEach(function (x) { var k = x.k || x, f = FOE[k], V = RULES.five, hp = Math.round(f.hp * L * (x.aide ? V.aide : x.lead ? V.lead : 1)); st.F.push({ k: k, boss: f.boss && !x.aide ? 1 : 0, hp: hp, max: hp, at: f.at, al: f.al, open: 0, stun: 0, turned: 0, charged: 0, solved: 0, stole: 0, stuns: 0, calm: -1, plan: [] }); });
-    st.scene = bag(st); offer(st); st.seen[st.scene] = 1; plans(st);
+    if (opt.scene) { st.scene = opt.scene; st.bag = []; } else st.scene = bag(st); offer(st); st.seen[st.scene] = 1; plans(st);
     say(st, "Round 1: " + SCENES[st.scene].n[0] + ".", "Vòng 1: " + SCENES[st.scene].n[1] + ".");
     return st;
   }
@@ -278,8 +280,8 @@ var E = (function () {
     st.q = null; if (!st.forced) st.by = ""; if (st.over) return;
     checkCrimes(st);
     if (st.scene === "chase") foes(st).forEach(function (j) { var f = st.F[j], h = Math.min(2, f.max - f.hp); if (f.calm === 0 && h > 0) { f.hp += h; fx(st, { t: "healf", f: j, n: h }); say(st, fn(st, j, 0) + " gets away for now and heals " + h + ".", fn(st, j, 1) + " tạm thoát và hồi " + h + " máu."); } });
-    if (st.round >= RULES.net) {
-      var n = st.round - RULES.net + 1; fx(st, { t: "net", n: n }); say(st, "🕸️ The net closes: everyone loses " + n + ".", "🕸️ Vòng vây khép lại: mọi người mất " + n + ".");
+    if (st.round >= st.net) {
+      var n = st.round - st.net + 1; fx(st, { t: "net", n: n }); say(st, "🕸️ The net closes: everyone loses " + n + ".", "🕸️ Vòng vây khép lại: mọi người mất " + n + ".");
       /* villains first: if both sides fall together, the detectives win */
       foes(st).forEach(function (j) { var f = st.F[j]; f.hp = Math.max(0, f.hp - n * (f.boss ? 2 : 1)); }); end(st); if (st.over) return;
       alive(st).forEach(function (i) { st.T[i].hp = Math.max(0, st.T[i].hp - n); }); end(st); if (st.over) return;
@@ -342,10 +344,17 @@ var ERR = {
 function errText(e) { return T(ERR[e] || [e, e]); }
 var COL = { blue: "#1f5fbf", green: "#1f8a3b", white: "#8f98ac", red: "#c62828", yellow: "#c99700", black: "#3a3a46" };
 var G = null, busy = false, ui = { sel: "d0", ask: null }, foeTurn = false, hurry = false, TEAM = ["conan", "heiji", "ran"], LAST = "conan", MODE = "story";
-var STORY = window.BR_STORY.STORY, SAY = window.BR_STORY.SAY, CH = 0, DONE = 0;
-/* how many chapters are finished, kept in this browser; the next one opens after a win */
-try { DONE = Math.max(0, Math.min(5, +JSON.parse(localStorage.getItem("conanRoyale") || "{}").done || 0)); } catch (e) {} CH = Math.min(DONE, 4);
-function told() { return MODE === "story" ? STORY.ch[CH] : null; }
+var STORIES = window.BR_STORY.STORIES, SAY = window.BR_STORY.SAY, SI = 0, CH = 0, DONE = {};
+/* finished chapters of each story, kept in this browser; a chapter opens when the one before it is won. Every story is open from the start */
+(function () {
+  var o = null; try { o = JSON.parse(localStorage.getItem("conanRoyale")); } catch (e) {} if (!o || typeof o !== "object") o = {};
+  var d = o.d && typeof o.d === "object" ? o.d : { net: o.done }; /* the first version had one story and saved only a number */
+  STORIES.forEach(function (S, i) { DONE[S.id] = Math.max(0, Math.min(S.ch.length, Math.floor(+d[S.id]) || 0)); if (S.id === o.at) SI = i; });
+})();
+function keep() { try { localStorage.setItem("conanRoyale", JSON.stringify({ d: DONE, at: STORIES[SI].id })); } catch (e) {} }
+function toStory(i) { SI = i; var S = STORIES[i], n = DONE[S.id]; CH = n < S.ch.length ? n : 0; }
+toStory(SI);
+function told() { return MODE === "story" ? STORIES[SI].ch[CH] : null; }
 function pic(im, cls) { return '<img class="' + (cls || "") + '" src="Card_List/small/' + im + '.webp" alt="" decoding="async" draggable="false" onerror="this.onerror=function(){this.remove()};this.src=this.src.replace(\'/small/\',\'/\')">'; }
 function first(n) { return n === "Kid the Phantom Thief" || n === "Siêu đạo chích Kid" ? "Kid" : n.split(" ")[0]; }
 
@@ -384,13 +393,28 @@ function caseCard(kind, k, live) {
 }
 
 /* ---------- the start menu, laid out like the Play page's ---------- */
+/* fetches the villains' pictures for the chosen battle while you are still in the menu, so Play opens at once; each only once */
+var READY = {}, readyT = 0;
+function ahead() {
+  clearTimeout(readyT); readyT = setTimeout(function () {
+    if (navigator.connection && navigator.connection.saveData) return;
+    var c = told(), v = $("brBoss").value, l = c ? (c.five ? [c.lead, c.aide].concat(E.GANG) : c.foes.map(function (x) { return x.k || x; })) : need() === 5 ? E.BOSSES.concat(E.GANG) : MODE === "gang" ? E.GANG : v === "random" ? E.BOSSES : [v];
+    l.forEach(function (k) { if (!READY[k]) { READY[k] = 1; new Image().src = "Card_List/small/" + E.FOE[k].im + ".webp"; } });
+  }, 350);
+}
 function need() { return MODE === "story" ? (told().five ? 5 : 3) : $("brLevel").value === "ultimate" ? 5 : 3; }
 function menu() {
   var st = told(), N = need(), ult = N === 5; $("brUlt").hidden = $("brUlt").disabled = !!st; if (st && $("brLevel").value === "ultimate") $("brLevel").value = "normal";
   if (TEAM.length > N) TEAM.length = N;
   $("brPickH").textContent = ult ? L("Choose five detectives", "Chọn năm thám tử") : L("Choose three detectives", "Chọn ba thám tử");
   $("brChap").hidden = !st;
-  put($("brChap"), st ? STORY.ch.map(function (c, i) { var lock = i > DONE; return '<button type="button" class="br-ch" data-ch="' + i + '" aria-pressed="' + (i === CH) + '"' + (lock ? " disabled" : "") + "><i>" + (i < DONE ? "✓" : lock ? "🔒" : i + 1) + "</i><span><b>" + esc(T(c.n)) + "</b><small>" + (lock ? L("Finish the chapter before it", "Hãy hoàn thành chương trước") : esc(T(c.blurb))) + "</small></span></button>"; }).join("") : "");
+  /* the stories, one under the other; the chosen one is open: its summary, then its chapters */
+  put($("brChap"), st ? STORIES.map(function (S, n) {
+    var open = n === SI, all = S.ch.length, d = DONE[S.id];
+    return '<div class="br-tl' + (open ? " open" : "") + '"><button type="button" class="br-st" data-st="' + n + '" aria-expanded="' + open + '"><i>' + S.ic + "</i><b>" + esc(T(S.title)) + '</b><small>' + (d >= all ? "✓ " : "") + d + " / " + all + "</small></button>" + (open ? '<p class="br-sum">' + esc(T(S.sum)) + '</p><div class="br-chs">' + S.ch.map(function (c, i) {
+      var lock = i > d; return '<button type="button" class="br-ch" data-ch="' + i + '" aria-pressed="' + (i === CH) + '"' + (lock ? " disabled" : "") + "><i>" + (i < d ? "✓" : lock ? "🔒" : i + 1) + "</i><span><b>" + esc(T(c.n)) + "</b><small>" + (lock ? L("Finish the chapter before it", "Hãy hoàn thành chương trước") : esc(T(c.blurb))) + "</small></span></button>";
+    }).join("") + "</div>" : "") + "</div>";
+  }).join("") : "");
   $("brBossL").textContent = ult ? L("Their leader", "Kẻ cầm đầu") : L("Super boss", "Siêu trùm");
   put($("brPicks"), Object.keys(E.DET).map(function (k) {
     var D = E.DET[k], at = TEAM.indexOf(k);
@@ -402,7 +426,7 @@ function menu() {
   var s = $("brBoss"), v = s.value || "random";
   s.innerHTML = '<option value="random">' + L("Random", "Ngẫu nhiên") + "</option>" + E.BOSSES.map(function (k) { return '<option value="' + k + '">' + esc(T(E.FOE[k].n)) + " · " + esc(T(E.FOE[k].m)) + "</option>"; }).join(""); s.value = v;
   $("brWho").textContent = ult ? L("Five against five: a super boss, a second boss as the right hand, Vodka, Chianti and Korn.", "Năm đấu năm: một siêu trùm, một trùm khác làm cánh tay phải, Vodka, Chianti và Korn.") : MODE === "boss" ? (v === "random" ? L("Rum, Gin or Vermouth: a boss has a lot of health and acts twice a round.", "Rum, Gin hoặc Vermouth: trùm có rất nhiều máu và hành động hai lần mỗi vòng.") : T(E.FOE[v].d) + " " + L("Acts twice a round.", "Hành động hai lần mỗi vòng.")) : L("Vodka, Chianti and Korn: three criminals who cover for each other.", "Vodka, Chianti và Korn: ba tên tội phạm che chắn cho nhau.");
-  $("brPlay").textContent = TEAM.length < N ? L("Pick " + (N - TEAM.length) + " more", "Chọn thêm " + (N - TEAM.length)) : st ? L("Play chapter ", "Chơi chương ") + (CH + 1) : L("Start the battle", "Vào trận"); $("brPlay").disabled = TEAM.length < N;
+  $("brPlay").textContent = TEAM.length < N ? L("Pick " + (N - TEAM.length) + " more", "Chọn thêm " + (N - TEAM.length)) : st ? L("Play chapter ", "Chơi chương ") + (CH + 1) : L("Start the battle", "Vào trận"); $("brPlay").disabled = TEAM.length < N; ahead();
 }
 $("brPicks").addEventListener("click", function (e) {
   var b = e.target.closest("[data-pick]"); if (!b) return;
@@ -412,16 +436,19 @@ $("brPicks").addEventListener("click", function (e) {
 });
 $("brRandom").addEventListener("click", function () { var a = Object.keys(E.DET); TEAM = []; while (TEAM.length < need()) TEAM.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]); LAST = TEAM[0]; menu(); });
 $("brSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { MODE = b.dataset.v; menu(); } });
-$("brChap").addEventListener("click", function (e) { var b = e.target.closest("[data-ch]"); if (b && !b.disabled) { CH = +b.dataset.ch; menu(); } });
+$("brChap").addEventListener("click", function (e) {
+  var c = e.target.closest("[data-ch]"), t = e.target.closest("[data-st]");
+  if (c && !c.disabled) { CH = +c.dataset.ch; menu(); } else if (t && +t.dataset.st !== SI) { toStory(+t.dataset.st); keep(); menu(); $("brChap").querySelector('[data-st="' + SI + '"]').focus({ preventScroll: true }); }
+});
 $("brBoss").addEventListener("change", menu); $("brLevel").addEventListener("change", menu);
 
 /* ---------- game flow ---------- */
 /* the battle waits while you are away from the table */
 var AWAY = [];
 function sleep(ms) { return new Promise(function (r) { setTimeout(function () { if (K.on()) r(); else AWAY.push(r); }, ms); }); }
-function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, changed: function () { hush(); render(); }, onLeave: function () { hush(); $("brStage").classList.add("idle"); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, changed: function () { hush(); render(); }, onLeave: function () { hush(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 function pages() {
-  return (G && G.ch !== undefined ? [{ l: L("The story so far", "Câu chuyện đến giờ"), h: function () { var c = STORY.ch[G.ch]; return "<p><b>" + esc(T(c.n)) + "</b></p>" + c.pages.map(function (p) { return "<p>" + esc(T(p)) + "</p>"; }).join(""); } }] : []).concat([{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
+  return (G && G.ch !== undefined ? [{ l: L("The story so far", "Câu chuyện đến giờ"), h: function () { var c = G.tale.ch[G.ch]; return "<p><b>" + esc(T(G.tale.title)) + "</b><br>" + esc(T(G.tale.sum)) + "</p><p><b>" + esc(T(c.n)) + "</b></p>" + c.pages.map(function (p) { return "<p>" + esc(T(p)) + "</p>"; }).join(""); } }] : []).concat([{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }]);
 }
 /* what a scene does to each team: yours in blue, theirs in orange */
@@ -430,13 +457,13 @@ function scenesHtml() { return '<ul class="br-scenes">' + E.SKEYS.map(function (
 function newGame() {
   openTable(); K.forget();
   var v = $("brBoss").value, b = v === "random" ? E.BOSSES[Math.floor(Math.random() * 3)] : v, o = E.BOSSES.filter(function (k) { return k !== b; });
-  var ch = told(), f = need() === 5 ? E.five(ch ? "gin" : b, ch ? "vermouth" : o[Math.floor(Math.random() * 2)]) : ch ? ch.foes : MODE === "gang" ? E.GANG : [b];
-  G = E.newGame(TEAM, f, $("brLevel").value); G.fx.length = 0; G.low = {}; if (ch) G.ch = CH; busy = foeTurn = hurry = false; ui = { sel: "d0", ask: null }; $("brOver").hidden = true; line = null; render();
+  var ch = told(), f = need() === 5 ? E.five(ch ? ch.lead : b, ch ? ch.aide : o[Math.floor(Math.random() * 2)]) : ch ? ch.foes : MODE === "gang" ? E.GANG : [b];
+  G = E.newGame(TEAM, f, $("brLevel").value, 0, ch ? { scene: ch.scene, net: ch.net, hp: ch.hp } : null); G.fx.length = 0; G.low = {}; if (ch) { G.ch = CH; G.tale = STORIES[SI]; } busy = foeTurn = hurry = false; ui = { sel: "d0", ask: null }; $("brOver").hidden = true; line = null; render();
   if (ch) pageUp(0); else opening();
 }
 function opening() {
   var s = E.SCENES[G.scene]; FX.banner(L("Round 1", "Vòng 1"), s.e + " " + T(s.n), "me");
-  say(SAY.start[G.T.length > 3 ? "five" : G.F.length > 1 ? "gang" : G.F[0].k], 2); render();
+  say(SAY.start[G.T.length > 3 ? "five" : G.F.length > 1 ? (G.F[0].boss ? G.F[0].k : G.F.length > 2 ? "gang" : "pair") : G.F[0].k], 2); render();
 }
 /* with ten cards on the table the villains move quicker, and "Speed up" plays the rest of their moves without waiting */
 function many() { return G && G.T.length > 3; }
@@ -445,10 +472,10 @@ function el(x) { return $("brTable").querySelector('[data-u="' + x + '"]'); }
 /* ---------- the story: the pages before a chapter's battle ---------- */
 var PG = -1;
 function pageUp(n) {
-  var c = STORY.ch[CH], b = $("brStory"); PG = n;
+  var c = G.tale.ch[G.ch], b = $("brStory"); PG = n;
   if (n >= c.pages.length) { closeStory(); return; }
-  var art = c.five ? ["vermouth", "gin", "rum"] : c.foes;
-  put(b, '<div class="br-page" role="dialog" aria-modal="true" aria-label="' + esc(T(c.n)) + '"><div class="br-pics">' + art.map(function (k) { return pic(E.FOE[k].im); }).join("") + '</div><div class="br-words"><small>' + esc(T(STORY.title)) + " · " + L("Chapter ", "Chương ") + (CH + 1) + "</small><h3>" + esc(T(c.n)) + "</h3><p>" + esc(T(c.pages[n])) + '</p><div class="br-dots" aria-hidden="true">' + c.pages.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns"><button type="button" class="btn ghost" data-a="skipstory">' + L("Skip", "Bỏ qua") + '</button><button type="button" class="btn gold" data-a="nextpage">' + (n === c.pages.length - 1 ? L("To the battle", "Vào trận") : L("Next", "Tiếp")) + "</button></div></div></div>");
+  var art = c.five ? [c.aide, c.lead, "vodka"] : c.foes.map(function (x) { return x.k || x; });
+  put(b, '<div class="br-page" role="dialog" aria-modal="true" aria-label="' + esc(T(c.n)) + '"><div class="br-pics">' + art.map(function (k) { return pic(E.FOE[k].im); }).join("") + '</div><div class="br-words"><small>' + G.tale.ic + " " + esc(T(G.tale.title)) + " · " + L("Chapter ", "Chương ") + (G.ch + 1) + "</small><h3>" + esc(T(c.n)) + "</h3><p>" + esc(T(c.pages[n])) + '</p><div class="br-dots" aria-hidden="true">' + c.pages.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns"><button type="button" class="btn ghost" data-a="skipstory">' + L("Skip", "Bỏ qua") + '</button><button type="button" class="btn gold" data-a="nextpage">' + (n === c.pages.length - 1 ? L("To the battle", "Vào trận") : L("Next", "Tiếp")) + "</button></div></div></div>");
   b.hidden = false; speak(T(c.pages[n]), true); var x = b.querySelector('[data-a="nextpage"]'); if (x) x.focus({ preventScroll: true });
 }
 function closeStory() { PG = -1; $("brStory").hidden = true; put($("brStory"), ""); /* lets go of its pictures */ hush(); if (G) opening(); }
@@ -497,7 +524,7 @@ function tell(list) {
   });
   G.F.forEach(function (f, j) { if (f.boss && f.hp > 0 && f.hp * 3 <= f.max && !G.low["f" + j]) { G.low["f" + j] = 1; b(S.foelow, 4, E.FOE[f.k]); } });
   G.T.forEach(function (d, i) { if (d.hp > 0 && d.hp <= 3 && !G.low["d" + i]) { G.low["d" + i] = 1; b(S.low, 2, E.DET[d.k]); } });
-  if (G.ch !== undefined && G.round === 3 && !G.mid && list.some(function (x) { return x.t === "scene"; })) { G.mid = 1; b([STORY.ch[G.ch].mid], 5); }
+  if (G.ch !== undefined && G.round === 3 && !G.mid && list.some(function (x) { return x.t === "scene"; })) { G.mid = 1; b([G.tale.ch[G.ch].mid], 5); }
   if (best && !G.over) say(best.p, best.pr, best.who);
 }
 
@@ -553,17 +580,17 @@ async function endRound() {
   E.nextRound(G); if (!(await show(me))) return; busy = foeTurn = hurry = false;
   if (G.over) return finish();
   if (ui.sel.charAt(0) === "d" && G.T[+ui.sel.slice(1)].hp <= 0) ui.sel = "d" + E.alive(G)[0];
-  render(); if (K.on()) FX.banner(L("Round ", "Vòng ") + G.round, (G.by ? "🌀 " + esc(T(E.FOE[G.by].n)) + ": " : "") + E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n) + (G.round >= E.RULES.net ? " · 🕸️" : ""), "me");
+  render(); if (K.on()) FX.banner(L("Round ", "Vòng ") + G.round, (G.by ? "🌀 " + esc(T(E.FOE[G.by].n)) + ": " : "") + E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n) + (G.round >= G.net ? " · 🕸️" : ""), "me");
 }
 function finish() {
   busy = foeTurn = hurry = false; ui.ask = null; render();
   var w = G.over.win, b = $("brOver"), names = G.F.map(function (f) { return T(E.FOE[f.k].n); }).join(", "), cs = G.T.filter(function (d) { return d.solved; }).length;
   b.querySelector("h3").textContent = w ? L("🏆 Case closed!", "🏆 Khép lại vụ án!") : L("The villains got away", "Kẻ xấu đã trốn thoát");
   b.querySelector("p").textContent = (w ? L("You caught ", "Bạn đã bắt được ") + names + L(" in round ", " ở vòng ") + G.round + "." : L("All your detectives are out in round ", "Cả đội thám tử bị loại ở vòng ") + G.round + ".") + " " + L("Cases solved: ", "Số Vụ án phá được: ") + cs + " / " + G.T.length + ".";
-  var c = G.ch !== undefined ? STORY.ch[G.ch] : null, last = G.ch === 4;
-  if (c && w && DONE < G.ch + 1) { DONE = G.ch + 1; try { localStorage.setItem("conanRoyale", JSON.stringify({ done: DONE })); } catch (e) {} menu(); }
+  var c = G.ch !== undefined ? G.tale.ch[G.ch] : null, last = c && G.ch === G.tale.ch.length - 1;
+  if (c && w && DONE[G.tale.id] < G.ch + 1) { DONE[G.tale.id] = G.ch + 1; keep(); }
   $("brTale").hidden = !c; $("brTale").textContent = c ? T(w ? c.win : c.lose) : "";
-  if (c && w) b.querySelector("h3").textContent = last ? L("🏆 The Book is safe!", "🏆 Cuốn sách đã an toàn!") : L("🏆 Chapter ", "🏆 Hoàn thành chương ") + (G.ch + 1) + L(" complete!", "!");
+  if (c && w) b.querySelector("h3").textContent = last ? L("🏆 The end: ", "🏆 Hết truyện: ") + T(G.tale.title) : L("🏆 Chapter ", "🏆 Hoàn thành chương ") + (G.ch + 1) + L(" complete!", "!");
   $("brNext").hidden = !(c && w && !last); $("brAgain").className = "btn" + (c && w && !last ? " ghost" : "");
   line = null; if (c) { put($("brNarr"), narrHtml()); speak(T(w ? c.win : c.lose), true); } else say(w ? SAY.win : SAY.lose, 9);
   if (K.on()) FX.celebrate({ win: w, title: w ? L("Case closed!", "Phá án!") : L("They escaped…", "Chúng thoát rồi…"), sub: esc(names) });
@@ -611,7 +638,7 @@ function render() {
   panel();
 }
 function panel() {
-  var st = G, kind = ui.sel.charAt(0), at = +ui.sel.slice(1), x = (kind === "d" ? st.T : st.F)[at], net = E.RULES.net - st.round, h, b = "";
+  var st = G, kind = ui.sel.charAt(0), at = +ui.sel.slice(1), x = (kind === "d" ? st.T : st.F)[at], net = st.net - st.round, h, b = "";
   put($("brTurn"), L("Round ", "Vòng ") + st.round + ' <small class="' + (net <= 0 ? "hot" : "") + '">🕸️ ' + (net > 0 ? L("net in ", "vây sau ") + net : L("closing: −", "đang siết: −") + (1 - net)) + "</small>");
   put($("brCard"), caseCard(kind, x.k, { at: at }));
   if (ui.ask) h = ui.ask.a === "shift" ? L("Where to?", "Đi đâu?") + (st.F.some(function (f, j) { return f.hp > 0 && f.plan.some(function (p) { return p.t === "drag"; }) && !E.hidden(st, j); }) ? "" : L(" The other scene comes next round.", " Hiện trường còn lại sẽ đến ở vòng sau.")) : L("Choose a target on the table.", "Chọn mục tiêu trên bàn.");
@@ -678,7 +705,7 @@ $("brPlay").addEventListener("click", newGame);
 $("brAgain").addEventListener("click", newGame);
 $("brNext").addEventListener("click", function () {
   /* the last chapter needs two more detectives: back to the menu to choose them */
-  CH = Math.min(4, G.ch + 1); hush(); if (need() > TEAM.length) { G = null; K.leave(); menu(); $("brResume").hidden = true; $("brSetup").scrollIntoView({ block: "start" }); } else newGame();
+  CH = Math.min(G.tale.ch.length - 1, G.ch + 1); hush(); if (need() > TEAM.length) { G = null; K.leave(); menu(); $("brResume").hidden = true; $("brSetup").scrollIntoView({ block: "start" }); } else newGame();
 });
 $("brLook").addEventListener("click", function () { $("brOver").hidden = true; hush(); });
 $("brResume").addEventListener("click", function () { openTable(); render(); if (PG > -1) pageUp(PG); });

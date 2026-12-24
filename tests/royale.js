@@ -11,11 +11,14 @@ for (const [k, c] of Object.entries(E.DET).concat(Object.entries(E.FOE))) for (c
 for (const k of K) { const c = E.DET[k]; assert(c.in || c.when, k + " needs a circumstance"); (c.in || []).forEach(s => assert(E.SCENES[s], s)); }
 
 /* the story and the narrator: every line in both languages, and one for every detective, scene and villain */
-require("../assets/royale-story.js"); const { STORY, SAY } = globalThis.BR_STORY, two = p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.length > 5);
-assert.strictEqual(STORY.ch.length, 5);
-STORY.ch.forEach((c, i) => { for (const p of [c.n, c.blurb, c.mid, c.win, c.lose, ...c.pages]) assert(two(p), "chapter " + (i + 1)); assert(c.pages.length === 3); assert(c.five || c.foes.every(f => E.FOE[f])); });
+require("../assets/royale-story.js"); const { STORIES, SAY } = globalThis.BR_STORY, two = p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.length > 5);
+assert.strictEqual(STORIES.length, 5); assert.strictEqual(new Set(STORIES.map(S => S.id)).size, 5);
+for (const S of STORIES) {
+  assert(two(S.title) && two(S.sum) && S.ic, S.id); assert.strictEqual(S.ch.length, 5, S.id + " has five chapters");
+  S.ch.forEach((c, i) => { for (const p of [c.n, c.blurb, c.mid, c.win, c.lose, ...c.pages]) assert(two(p), S.id + " chapter " + (i + 1)); assert(c.pages.length >= 2 && c.mid[0].length < 115 && c.mid[1].length < 125, S.id + (i + 1) + " mid"); assert(c.five ? E.FOE[c.lead].boss && E.FOE[c.aide].boss && c.lead !== c.aide : c.foes.every(f => E.FOE[f.k || f])); assert(!c.scene || E.SCENES[c.scene]); });
+}
 const lines = o => Array.isArray(o) ? o : Object.values(o).flatMap(lines); for (const p of lines(SAY)) { assert(two(p), JSON.stringify(p)); assert.strictEqual((p[0].match(/\{\w\}/g) || []).sort().join(), (p[1].match(/\{\w\}/g) || []).sort().join(), "the same names in both languages: " + p[0]); assert(p[0].length < 115 && p[1].length < 115, "too long to read in a battle: " + p[0]); }
-for (const k of K) assert(SAY.method[k], k); for (const k of E.SKEYS) assert(SAY.scene[k], k); for (const k of E.BOSSES.concat("gang", "five")) assert(SAY.start[k], k);
+for (const k of K) assert(SAY.method[k], k); for (const k of E.SKEYS) assert(SAY.scene[k], k); for (const k of E.BOSSES.concat("gang", "pair", "five")) assert(SAY.start[k], k);
 
 /* methods work only in their circumstance, once a round, and do not use up the action */
 let st = fresh(["conan", "heiji", "ran"], ["gin"], "storm");
@@ -103,5 +106,18 @@ for (const k of K) { const p = 100 * by[k][0] / by[k][1]; assert(p > 48 && p < 8
   }
   const p = 100 * w / n; console.log("ultimate 5 vs 5: " + p.toFixed(0) + "%", JSON.stringify(lead));
   assert(p > 20 && p < 42, "ultimate wins " + p); assert(p < avg("hard") - 5, "ultimate must be harder than hard");
+}
+/* every chapter: starts in its scene, can be won on Hard, isn't a walk on Normal, and the first chapter is easier than the last */
+for (const S of STORIES) {
+  const p = S.ch.map((c, i) => {
+    const play = lv => { let w = 0; for (let g = 0; g < N / 2; g++) {
+      const t = K.slice(); let r = g * 7919 + 13; while (t.length > (c.five ? 5 : 3)) { r = (r * 48271) % 2147483647; t.splice(r % t.length, 1); }
+      const st = E.newGame(t, c.five ? E.five(c.lead, c.aide) : c.foes, lv, g * 104729 + 7, { scene: c.scene, net: c.net, hp: c.hp }); let guard = 0;
+      if (c.scene) assert.strictEqual(st.scene, c.scene); if (c.net) assert.strictEqual(st.net, c.net);
+      while (!st.over) { assert(guard++ < 30); let a, k = 0; while ((a = E.advice(st))) { assert(k++ < 45); assert.strictEqual(E.act(st, a.i, a.a, a.t), ""); } if (st.over) break; E.endTurn(st); while (E.foeStep(st)); E.nextRound(st); st.fx.length = 0; }
+      w += st.over.win; } return Math.round(200 * w / N); };
+    const n = play("normal"), h = play("hard"); assert(n > 50 && n < 95, `${S.id} ${i + 1}: ${n}% on Normal`); assert(h > 20, `${S.id} ${i + 1}: ${h}% on Hard`); return n;
+  });
+  console.log("story " + S.id + ":", p.join(" ")); assert(p[0] > p[p.length - 1] - 5, S.id + " should get harder");
 }
 console.log("Battle Royale: all checks passed.");
