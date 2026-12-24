@@ -113,9 +113,10 @@ function land(el){
 }
 function turn(el,a,b){if(!on())return;var s=function(d){return "rotate("+d+"deg)"+(d===90?" scale(.7)":"")};el.animate([{transform:s(a)},{transform:s(b)}],{duration:dur(340),easing:"cubic-bezier(.3,1.4,.5,1)"})}
 /* an attack: pull back, rush at the target; resolves at the moment of impact */
-function strike(a,b){
+/* ms: how long it takes, 560 unless a page with many attacks in a row wants it shorter */
+function strike(a,b,ms){
   if(!on())return Promise.resolve();
-  var x=rectOf(a),y=rectOf(b),p=center(x),q=center(y),dx=q.x-p.x,dy=q.y-p.y,T=dur(560);
+  var x=rectOf(a),y=rectOf(b),p=center(x),q=center(y),dx=q.x-p.x,dy=q.y-p.y,T=dur(ms||560);
   a.style.zIndex=20;a.style.position="relative";
   a.animate([{transform:"none",easing:"ease-out"},{transform:"translate("+-dx*.08+"px,"+-dy*.08+"px) scale(1.08)",offset:.35,easing:"cubic-bezier(.7,0,1,.6)"},{transform:"translate("+dx*.8+"px,"+dy*.8+"px) scale(1.05)",offset:.65,easing:"ease-out"},{transform:"none"}],{duration:T}).onfinish=function(){a.style.zIndex="";a.style.position=""};
   return wait(T*.65).then(function(){burst(y);shake(b);sound("clash");return wait(T*.35)});

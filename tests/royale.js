@@ -61,4 +61,19 @@ const avg = lv => Object.keys(won).filter(k => k.startsWith(lv)).reduce((s, k) =
 assert(avg("easy") > avg("normal") + 10 && avg("normal") > avg("hard") + 10, "the levels must differ");
 for (const k of Object.keys(won)) assert(won[k] > 15 && won[k] < 99, k + " is too one-sided: " + won[k]);
 for (const k of K) { const p = 100 * by[k][0] / by[k][1]; assert(p > 48 && p < 82, k + " wins " + p); assert(cases[k] > 0 && used[k] > 0, k + " never solves their Case or uses their method"); }
+/* Ultimate: five against five. The leader acts twice, the right hand once and with less health */
+{
+  st = E.newGame(["conan", "ran", "akai", "sato", "kid"], E.five("gin", "rum"), "ultimate", 99);
+  assert.deepStrictEqual(st.F.map(f => f.k), ["gin", "rum", "vodka", "chianti", "korn"]); assert.strictEqual(st.T.length, 5);
+  assert.deepStrictEqual(st.F.map(f => f.plan.length), [2, 1, 1, 1, 1]); assert(st.F[1].max < st.F[0].max * 0.7);
+  let w = 0, n = 0; const lead = {};
+  for (let i = 0; i < N * 2; i++) {
+    const t = K.slice(); let r = i * 7919 + 13; while (t.length > 5) { r = (r * 48271) % 2147483647; t.splice(r % t.length, 1); }
+    const b = E.BOSSES[i % 3], g = E.newGame(t, E.five(b, E.BOSSES[(i % 3 + 1 + (i >> 2) % 2) % 3]), "ultimate", i * 104729 + 7); let guard = 0;
+    while (!g.over) { assert(guard++ < 30); let a, k = 0; while ((a = E.advice(g))) { assert(k++ < 45); assert.strictEqual(E.act(g, a.i, a.a, a.t), ""); } if (g.over) break; E.endTurn(g); while (E.foeStep(g)); E.nextRound(g); g.fx.length = 0; }
+    w += g.over.win; n++; lead[b] = (lead[b] || 0) + g.over.win;
+  }
+  const p = 100 * w / n; console.log("ultimate 5 vs 5: " + p.toFixed(0) + "%", JSON.stringify(lead));
+  assert(p > 20 && p < 42, "ultimate wins " + p); assert(p < avg("hard") - 5, "ultimate must be harder than hard");
+}
 console.log("Battle Royale: all checks passed.");
