@@ -12,7 +12,9 @@ function rnd(st) { st.seed = (st.seed + 0x6D2B79F5) | 0; var t = Math.imul(st.se
 function mix(st, a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd(st) * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 
 /* ---------- small helpers ---------- */
-function cs(st) { return D.CASES[st.cs]; }
+/* cases from 100 on belong to the campaign in three times (beika-time.js) */
+function caseOf(n) { return n > 99 ? D.TIME.CASES[n - 100] : D.CASES[n]; }
+function cs(st) { return caseOf(st.cs); }
 function act(st) { return cs(st).acts[st.act]; }
 function log(st, en, vi, k) { st.log.push({ r: st.round, en: en, vi: vi, k: k || "" }); if (st.log.length > 160) st.log.shift(); }
 function fx(st, o) { st.fx.push(o); }
@@ -29,7 +31,7 @@ function path(st, from, to) {
   return null;
 }
 function skill(st, i, sk) { var d = st.T[i], n = D.DET[d.k].sk[sk]; d.play.forEach(function (a) { var u = D.CARDS[a.c].up; if (u && u[sk]) n += u[sk]; }); return n; }
-function mystery(st, at) { return cs(st).L[at].m + (st.L[at].dark || 0); }
+function mystery(st, at) { return Math.max(0, cs(st).L[at].m + (st.L[at].dark || 0) - (st.L[at].old || 0)); }
 
 /* ---------- what cards and troubles can do ---------- */
 var H = {
@@ -95,7 +97,7 @@ function bite(st, f, i) { var F = D.FOE[f.k]; fx(st, { t: "strike", f: f.id, i: 
 function campaign(team, lvl, seed) { return { v: 1, cs: 0, lvl: lvl || "normal", seed: seed === undefined ? Math.floor(Math.random() * 2147483647) : seed, team: team.map(function (k) { return { k: k, add: [], hp: 0, nv: 0, xp: 0 }; }), marks: {}, res: [] }; }
 function deckOf(m) { var d = D.DET[m.k], l = []; d.deck.concat(D.COMMON).forEach(function (c) { l.push(c, c); }); return l.concat(d.sig, d.weak, m.add); }
 function start(C) {
-  var S = D.CASES[C.cs], st = { v: 1, cs: C.cs, lvl: C.lvl, seed: (C.seed + C.cs * 7919) | 0, round: 1, act: 0, plan: 0, doom: 0, vp: 0, ids: 0, T: [], F: [], L: {}, bag: D.BAG[C.lvl].slice(), enc: [], encPile: [], caught: [], beaten: [], q: [], ask: null, log: [], fx: [], over: null, picked: "" }, n = C.team.length;
+  var S = caseOf(C.cs), st = { v: 1, cs: C.cs, lvl: C.lvl, seed: (C.seed + C.cs * 7919) | 0, round: 1, act: 0, plan: 0, doom: 0, vp: 0, ids: 0, T: [], F: [], L: {}, bag: D.BAG[C.lvl].slice(), enc: [], encPile: [], caught: [], beaten: [], q: [], ask: null, log: [], fx: [], over: null, picked: "" }, n = C.team.length;
   Object.keys(S.L).forEach(function (k) { st.L[k] = { clues: 0, seen: 0, dark: 0, used: 0 }; });
   Object.keys(S.enc).forEach(function (k) { for (var j = 0; j < S.enc[k]; j++) st.enc.push(k); });
   if (C.marks.talk && C.cs === 1) st.bag.push("crow");
@@ -192,6 +194,7 @@ function needs(st) { var a = act(st); return a.need ? a.need * st.T.length : 0; 
 function clues(st, at) { return alive(st).reduce(function (s, i) { return s + (at && st.T[i].at !== at ? 0 : st.T[i].clues); }, 0); }
 function goal(st) {
   var a = act(st), g = a.or || a; if (a.beat && !a.or) return "beat"; if (a.mates) return st.caught.length > 1 ? "" : "mates";
+  if (a.msg && (st.msgs || 0) < a.msg) return "msg";
   if (g.at && alive(st).some(function (i) { return st.T[i].at !== g.at; })) return "at"; return clues(st, g.at) < g.need * st.T.length ? "need" : "";
 }
 function can(st, i, a, x, y) {
@@ -378,6 +381,6 @@ function think(st, i, A) {
 function reply(st) { var q = st.ask; return q.t === "test" ? { us: commit(st, q) } : q.t === "pick" ? { n: st.seed & 1 } : {}; }
 function autoplay(st) { var n = 0; while (!st.over && n++ < 3000) { if (st.ask) answer(st, reply(st)); else { var a = advice(st), e = move(st, a[0], a[1], a[2], a[3]); if (e) throw new Error("advice gave a bad move: " + JSON.stringify(a) + " " + e); } } return st; }
 
-var E = { D: D, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
+var E = { D: D, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
 root.BeikaEngine = E; if (typeof module !== "undefined" && module.exports) module.exports = E;
 })(typeof window === "undefined" ? globalThis : window);

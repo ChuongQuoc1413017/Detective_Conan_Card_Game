@@ -1,4 +1,4 @@
-/* Beika After Dark engine checks: words, maps, tests, foes, the plan, the campaign, saving, and whole campaigns on every level.
+/* Beika After Dark engine checks: words, maps, tests, foes, the plan, the campaign, saving, whole campaigns on every level, and the campaign in three times.
    node tests/beika.js [campaigns per team] */
 "use strict";
 const E = require("../assets/beika-engine.js"), assert = require("assert"), fs = require("fs"), path = require("path"), D = E.D;
@@ -79,4 +79,43 @@ for (const lvl of ["easy", "normal", "hard"]) { const w = { 1: [0, 0, 0], 2: [0,
   rate[lvl] = [1, 2].map(n => w[n].map(x => Math.round(100 * x / c[n]))); console.log("  " + lvl + ": one detective " + rate[lvl][0].join("/") + "%, two " + rate[lvl][1].join("/") + "%"); }
 for (let n = 0; n < 3; n++) { for (const t of [0, 1]) assert(rate.easy[t][n] > rate.normal[t][n] && rate.normal[t][n] > rate.hard[t][n], "harder levels are harder"); assert(rate.normal[1][n] > rate.normal[0][n], "two are better than one"); assert(rate.normal[0][n] > 35 && rate.normal[1][n] < 98 && rate.hard[0][n] > 12, "fair"); }
 console.log("  endings: " + D.ENDS.map(e => e.id + " " + (ends[e.id] || 0)).join(", ")); if (N > 50) for (const e of D.ENDS) assert(ends[e.id], "the ending can be reached in play: " + e.id);
+/* ---------- One Case, Three Times ---------- */
+const TE = require("../assets/beika-time.js"), TM = D.TIME, CH = TM.CHAPTERS.length;
+assert.strictEqual(CH, 6); assert.strictEqual(TM.CASES.length, 18); assert.strictEqual(TM.SUSPECTS.length, 12);
+[...TM.ERAS.flatMap(e => [e.n, e.when]), ...TM.SUSPECTS.flatMap(s => [s.n, s.job]), ...TM.TRAITS.flatMap(x => [x.n, ...x.v]), ...TM.CHAPTERS.flatMap(c => [c.n, c.sum, ...c.pages]), ...TM.ENDS.flatMap(e => [e.n, e.t, e.hint])].forEach(p => two(p, JSON.stringify(p)));
+assert.strictEqual(new Set(TM.SUSPECTS.map(s => s.t.join())).size, 12, "every suspect is unique"); assert.strictEqual(new Set(TM.SUSPECTS.map(s => s.t.slice(0, 3).join())).size, 6);
+TM.SUSPECTS.forEach(s => assert.strictEqual(TM.SUSPECTS.filter(o => o.t.slice(0, 3).join() === s.t.slice(0, 3).join()).length, 2, "the first chapter always leaves two"));
+for (const k of ["shadow", "drone", "robot", "courier", "abductor", "masked", "sentry", "impostor", "warden"]) { two(D.FOE[k].n, k); pic(D.FOE[k], k); }
+TM.CASES.forEach((S, i) => {
+  const seen = new Set(), w = S.id; [S.win, S.lose, ...S.acts.flatMap(a => [a.n, a.t]), ...S.plan.map(p => p.n)].forEach(p => two(p, w)); S.acts.slice(0, -1).forEach(a => two(a.end, w)); S.plan.forEach((p, n) => { assert.strictEqual(!!p.lose, n === S.plan.length - 1); if (!p.lose) two(p.end, w); });
+  for (const [k, l] of Object.entries(S.L)) { two(l.n, w + k); assert(l.m > 0 && l.c > 0, w + k); assert(l.art ? fs.existsSync(path.join(__dirname, "..", "assets", "clues", l.art + ".svg")) : l.e, k); seen.add(l.x + "," + l.y); l.to.forEach(t => assert(S.L[t].to.includes(k), w + " " + k + "-" + t)); if (l.go) { two(l.go.n); two(l.go.d); } }
+  assert.strictEqual(seen.size, 6, w); Object.keys(S.enc).forEach(k => assert(D.TROUBLE[k], k)); S.acts.forEach(a => { if (a.at) assert(S.L[a.at], w); if (a.beat) assert(D.FOE[a.beat].acc, w); });
+  /* a closed place of the present is always opened by a step of the past */
+  if (S.era === 1) Object.keys(S.L).filter(k => S.L[k].shut).forEach(k => assert(TM.CASES[i - 1].acts.some(a => a.opens === k), w + " " + k)); else assert(Object.values(S.L).every(l => !l.shut), w);
+  assert(Object.values(S.L).reduce((s, l) => s + l.c, 0) >= S.acts.reduce((s, a) => s + (a.need || 0) + (a.beat ? 1 : 0), 0) - S.acts.reduce((s, a) => Math.max(s, a.msg || 0), 0) / 2, w + " has enough clues");
+});
+const T3 = [["akai", "furuya"], ["conan", "heiji"], ["haibara", "kid"]], newX = ch => { const X = TE.campaign(T3, "normal", 11); X.ch = ch || 0; TE.begin(X); X.w.st.forEach(s => { s.swap = 0; }); return X; };
+/* the radio: a clue goes back, the present counts a message, the paradox grows and cracks at three */
+let X = newX(), [pa, no, fu] = X.w.st; assert.strictEqual(TE.can(X, 2, 0, "send"), "need"); assert.strictEqual(TE.can(X, 0, 0, "send"), "none"); fu.T[0].clues = 3; assert.strictEqual(TE.move(X, 2, 0, "send"), ""); assert.strictEqual(no.msgs, 1); assert.strictEqual(E.clues(no), 1); assert.strictEqual(fu.T[0].left, 2); assert.strictEqual(X.w.px, 1); assert.strictEqual(pa.px, 1);
+TE.move(X, 2, 0, "send"); const calm = no.T[0].nv; TE.move(X, 2, 0, "send"); assert.strictEqual(X.w.px, 0); assert.strictEqual(no.T[0].nv, calm - 1); X.w.st.forEach(s => assert(s.F.some(f => f.k === "shadow"), "a shadow in every time"));
+/* a capsule: one card, once a round, only from the past */
+X = newX(); [pa, no, fu] = X.w.st; let cd = pa.T[0].hand[0]; const h1 = no.T[1].hand.length; assert.strictEqual(TE.can(X, 1, 0, "capsule", no.T[0].hand[0].u), "none"); assert.strictEqual(TE.move(X, 0, 0, "capsule", cd.u, "1:1"), ""); assert.strictEqual(no.T[1].hand.length, h1 + 1); assert.strictEqual(no.T[1].hand[h1].c, cd.c); assert.strictEqual(pa.T[0].hand.length, 4); assert.strictEqual(TE.can(X, 0, 0, "capsule", pa.T[0].hand[0].u, "2:0"), "used");
+/* ripples: a place searched in the past, a foe beaten in the past, a goal in the present, a door left open */
+X = newX(1); [pa, no, fu] = X.w.st; const m0 = [E.mystery(no, "bridge"), E.mystery(fu, "bridge")]; pa.L.bridge.clues = 0; fu.doom = 2; E.H.hit(pa, 0, E.H.spawn(pa, "lookout", "bridge"), 9); TE.sync(X); assert.deepStrictEqual([E.mystery(no, "bridge"), E.mystery(fu, "bridge")], m0.map(n => n - 1)); assert.strictEqual(fu.doom, 1);
+no.T[0].at = "pier"; assert.strictEqual(E.can(no, 0, "move", "vault"), "shut"); pa.T[0].clues = 6; TE.move(X, 0, 0, "advance"); assert.strictEqual(E.can(no, 0, "move", "vault"), "");
+/* nobody waits for a time that is over: a lost past opens the door at a price, a lost future ends the waiting for messages */
+X = newX(1); [pa, no, fu] = X.w.st; pa.T.forEach((d, i) => E.H.hurt(pa, i, 99, 0)); TE.sync(X); assert(no.L.vault.open && no.doom === 2 && X.w.px === 2); fu.T.forEach((d, i) => E.H.hurt(fu, i, 99, 0)); TE.sync(X); assert(no.msgs > 9);
+/* no time runs more than one round ahead */
+X = newX(); assert.strictEqual(TE.move(X, 0, 0, "end"), ""); while (X.w.st[0].ask) TE.answer(X, 0, E.reply(X.w.st[0])); assert.strictEqual(TE.can(X, 0, 0, "end"), "ahead"); assert.strictEqual(TE.can(X, 1, 0, "end"), "");
+/* endings, and the one try */
+const eo = (right, r) => { const Z = TE.campaign(T3, "normal", 1); Z.ch = CH; for (let i = 0; i < CH; i++) Z.res.push({ won: r }); TE.name(Z, right ? Z.who : (Z.who + 1) % 12); assert.strictEqual(TE.name(Z, 0), "none"); return TE.ending(Z).id; };
+assert.deepStrictEqual([eo(1, [true, true, true]), eo(1, [true, false, true]), eo(1, [false, true, true]), eo(1, [false, true, false]), eo(0, [true, true, false]), eo(0, [false, true, false])], ["eternal", "saved", "stars", "late", "wrong", "broken"]);
+/* the culprit is fair: every suspect can be it, the traces always fit them, and all traces together leave nobody else */
+const whos = new Set(); for (let s = 0; s < 600; s++) { const Z = TE.campaign(T3, "normal", s * 7919); whos.add(Z.who); assert(!Z.clear.includes(Z.who) && new Set(Z.clear).size === 6); Z.clear.forEach(c => assert.notStrictEqual(TM.SUSPECTS[c].t.slice(0, 3).join(), TM.SUSPECTS[Z.who].t.slice(0, 3).join(), "an alibi never gives the twin away")); } assert.strictEqual(whos.size, 12);
+/* whole campaigns, two sizes, three levels; a saved chapter goes on the same way */
+const tr = {}; for (const lvl of ["easy", "normal", "hard"]) for (const [size, t] of [[6, T3], [3, [["furuya"], ["heiji"], ["haibara"]]]]) { let won = 0, all = 0; for (let s = 0; s < Math.max(8, N / 4); s++) { X = TE.campaign(t, lvl, s * 977 + 5);
+  for (let c = 0; c < CH; c++) { TE.begin(X); if (s === 1 && c === 2) { const Y = JSON.parse(JSON.stringify(X)); TE.autoplay(Y); TE.autoplay(X); assert.deepStrictEqual(Y.w.st.map(q => q.over), X.w.st.map(q => q.over)); } else TE.autoplay(X); X.w.st.forEach(sane); assert(TE.finish(X)); won += X.res[c].won.filter(Boolean).length; all += 3; assert(TE.fits(X, X.who), "the culprit fits every trace"); X.eras.forEach(z => z.team.forEach((m, i) => ["kuroda", "solved", "ball", "vest", "nv", "hp"].forEach(k => E.buy(z, i, k)))); }
+  if (X.res.slice(0, 5).every(r => r.won.every(Boolean))) assert.strictEqual(TM.SUSPECTS.filter((z, k) => TE.fits(X, k)).length, 1, "every trace found: only one is left"); assert.strictEqual(TE.name(X, TE.guess(X)), ""); assert(TE.ending(X)); }
+  tr[lvl + size] = Math.round(100 * won / all); }
+console.log("  three times, groups that win: " + JSON.stringify(tr)); assert(tr.easy6 >= tr.normal6 && tr.normal6 > tr.hard6 && tr.easy3 > tr.hard3 && tr.hard3 > 40);
 console.log("Beika After Dark: all checks passed.");
