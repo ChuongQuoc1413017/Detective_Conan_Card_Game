@@ -45,7 +45,7 @@ ${items}
 }
 function footer() {
   const col = (en, vi, p, more) => `<div><h2 data-vi="${vi}">${en}</h2><ul>${p.map(f => `<li>${link(f)}</li>`).join("")}${more || ""}</ul></div>`;
-  const BOOK = '<li><a href="rule_manual_vi.pdf" target="_blank" rel="noopener" data-vi="Sách luật tiếng Việt (PDF)">Rule book in Vietnamese (PDF)</a></li>';
+  const BOOK = '<li><a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" data-vi-href="rule_manual_vi.pdf" target="_blank" rel="noopener" data-vi="Sách luật tiếng Việt (PDF)">Official rule book (Japanese PDF)</a></li>';
   return `<footer class="site">
   <div class="footcols">
     <div class="footabout"><p class="footname">Conan TCG Primer</p><p data-vi="Hướng dẫn không chính thức cho trò chơi bài Thám tử lừng danh Conan, tạo bởi Quoc Chuong Nguyen.">An unofficial guide to the Detective Conan Trading Card Game, made by Quoc Chuong Nguyen.</p><p><a href="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game" target="_blank" rel="noopener" data-vi="Mã nguồn trên GitHub">Source code on GitHub</a></p></div>
@@ -53,7 +53,7 @@ function footer() {
     ${col("Play and build", "Chơi và xếp bài", ["practice.html", "deck.html", "strategy.html", "words.html"])}
     ${col("More", "Thêm", GROUPS[5].p)}
   </div>
-  <p class="legal" data-vi="Tài liệu học dựa trên &lt;a href=&quot;https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Sách luật chính thức&lt;/a&gt; bản 2.7. Trang này không do chủ sở hữu bản quyền làm ra hay bảo trợ. Chữ trên từng lá bài có thể thay đổi luật chung ở đây; sách luật và các phán quyết chính thức luôn được ưu tiên.">A study aid based on the <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.7. It is not made or endorsed by the rights holders. Card text can override the general rules here, and the official manual and rulings take priority.</p>
+  <p class="legal" data-vi="Tài liệu học dựa trên &lt;a href=&quot;rule_manual_vi.pdf&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Sách luật chính thức (bản dịch tiếng Việt)&lt;/a&gt; bản 2.7. Trang này không do chủ sở hữu bản quyền làm ra hay bảo trợ. Chữ trên từng lá bài có thể thay đổi luật chung ở đây; sách luật và các phán quyết chính thức luôn được ưu tiên.">A study aid based on the <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.7. It is not made or endorsed by the rights holders. Card text can override the general rules here, and the official manual and rulings take priority.</p>
 </footer>`;
 }
 function put(s, re, text, what, f) { if (!re.test(s)) throw new Error(f + ": no " + what); return s.replace(re, () => text); }
