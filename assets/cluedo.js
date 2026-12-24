@@ -733,8 +733,34 @@ function face(key, cls, col, label) {
   return '<span class="cl-pawn face ' + (cls || "") + '" role="img" aria-label="' + esc(nm) + '" title="' + esc(nm) + '" style="--sc:' + (col || "#c9b48e") +
     ";background-image:url(assets/faces/" + key + '.webp)"><i class="cl-sym" aria-hidden="true">' + E.SUS[key].e + "</i></span>";
 }
-/* the picture on a clue card: a face for suspects, an emoji for tricks and places */
-function clueIcon(c) { return E.cat(c) === 0 ? '<span class="cl-ce">' + face(E.SUSPECTS[c], "clue") + "</span>" : '<span class="cl-ce">' + E.clueInfo(c).e + "</span>"; }
+/* The 20 clue cards are proxies laid out like the real cards: a suspect like a Partner (brick wall, black ribbon, keyhole), a trick
+   like an Event (light header and text box), a place like a Character (tags, a big value and a keyhole at the bottom).
+   Pictures: assets/clues (tools/clue-art.py) and assets/faces. Styles: "clue cards" in cluedo.css, all sized from --w. */
+var CLUE_ART = ["mask", "voice", "clock", "passage", "ladder", "smoke", "kudo", "teitan", "tropical", "mouri", "museum", "agasa", "poirot", "haido"];
+var CLUE_TEXT = [
+  ["A child who asks far too many questions.", "Một cậu bé hỏi quá nhiều câu hỏi."], ["A scientist with a secret past.", "Nhà khoa học có quá khứ bí mật."],
+  ["Osaka's hot-blooded detective.", "Thám tử nóng tính của Osaka."], ["A thief who loves a full moon.", "Tên trộm mê những đêm trăng tròn."],
+  ["A sharpshooter who misses nothing.", "Tay thiện xạ không bỏ sót điều gì."], ["A waiter with more than one name.", "Anh bồi bàn có nhiều cái tên."],
+  ["Wear another face and walk right past the guards.", "Mang gương mặt khác và đi thẳng qua lính gác."], ["Speak from the dark in anyone's voice.", "Nói từ bóng tối bằng giọng của bất kỳ ai."],
+  ["Turn the hands back and be somewhere else.", "Vặn ngược kim giờ để có chứng cứ ngoại phạm."], ["Leave a locked room without the key.", "Rời phòng khóa kín mà không cần chìa."],
+  ["In by the window, out over the wall.", "Vào bằng cửa sổ, ra bằng lối tường."], ["One bang, a white cloud, and gone.", "Một tiếng nổ, làn khói trắng, rồi biến mất."]
+];
+var PLACE_TAG = [["Home", "Nhà"], ["School", "Trường học"], ["Theme park", "Công viên"], ["Office", "Văn phòng"], ["Museum", "Bảo tàng"], ["Laboratory", "Thí nghiệm"], ["Café", "Quán cà phê"], ["Hotel", "Khách sạn"]];
+function noEmoji(t) { return t.replace(/^[^\w+À-ỹ]+/, ""); }
+/* tag: "span", or "button" with extra attributes; mini: only the picture in its brick frame */
+function clueCard(c, o) {
+  o = o || {};
+  var k = E.cat(c), info = E.clueInfo(c), name = info.n[li()], key = k === 0 ? E.SUSPECTS[c] : "", id = "C" + String(c + 1).padStart(2, "0"), tag = o.tag || "span";
+  var art = '<span class="clc-art"><img src="assets/' + (k ? "clues/" + CLUE_ART[c - 6] + ".svg" : "faces/" + key + ".webp") + '" alt="" draggable="false"></span>';
+  var open = "<" + tag + (tag === "button" ? ' type="button"' : "") + ' class="clc clc' + k + (o.mini ? " mini" : "") + " cc-" + (k === 0 ? DECKS[key].color : k === 1 ? "red" : "green") + '"' + (o.attrs || "") + ' title="' + esc(catName(c) + ": " + name) + '"';
+  if (o.mini) return open + ' role="img" aria-label="' + esc(name) + '">' + art + "</" + tag + ">";
+  var room = k === 2 ? info.d[li()] : "", fit = Math.min(k === 0 ? 7 : 7.4, (k === 0 ? 62 : k === 1 ? 69 : 56) / (name.length * 0.56));
+  return open + '><span class="clc-type">' + [L("SUSPECT", "NGHI PHẠM"), L("TRICK", "MÁNH KHÓE"), L("PLACE", "ĐỊA ĐIỂM")][k] + '</span><span class="clc-lv">' + (k === 0 ? "S" : k === 1 ? c - 5 : c - 11) + "</span>" +
+    '<b class="clc-name" style="--f:' + fit.toFixed(2) + '">' + esc(name) + "</b>" +
+    (k === 1 ? '<i class="clc-q">?</i>' : k === 2 ? '<span class="clc-tags"><i>' + L("Beika Town", "Phố Beika") + "</i><i>" + esc(L(PLACE_TAG[c - 12][0], PLACE_TAG[c - 12][1])) + "</i></span>" : "") + art +
+    '<span class="clc-txt"><em>' + (k === 0 ? L("Who?", "Ai?") : k === 1 ? L("How?", "Mánh gì?") : L("Where?", "Ở đâu?")) + "</em> " + esc(k === 2 ? room : L(CLUE_TEXT[c][0], CLUE_TEXT[c][1])) + "</span>" +
+    (k === 2 ? '<span class="clc-val">' + esc(noEmoji(info.s[li()])) + "</span>" : "") + '<span class="clc-key">?</span><span class="clc-id"><i>C</i> ID[' + id + ']</span><span class="clc-cr">' + id + " · FAN-MADE PROXY</span></" + tag + ">";
+}
 
 /* ---------- setup ---------- */
 function fillSelects() {
@@ -783,7 +809,7 @@ async function accuseScene() {
   var x = G.s.acc; if (!x || x === G.accSeen) return; G.accSeen = x;
   if (!FX.accuse || !FX.on() || !K.on()) return;
   await FX.accuse({ face: face(G.s.P[x.pi].key, "big", null, seatName(x.pi)), name: x.pi === HUMAN ? L("You", "Bạn") : seatName(x.pi), says: x.pi === HUMAN ? L("accuse…", "buộc tội…") : L("accuses…", "buộc tội…"), ok: x.ok,
-    cards: x.a.map(function (c) { return { icon: clueIcon(c), name: E.clueInfo(c).n[li()] }; }), verdict: x.ok ? L("Correct!", "Chính xác!") : L("Wrong!", "Sai rồi!") });
+    cards: x.a.map(function (c) { return { card: clueCard(c), name: E.clueInfo(c).n[li()] }; }), verdict: x.ok ? L("Correct!", "Chính xác!") : L("Wrong!", "Sai rồi!") });
 }
 /* the bots wait while you are away from the table, so a "Show a card" window never opens over the rest of the page */
 var AWAY = [];
@@ -874,8 +900,8 @@ function askShow(sg) {
   return new Promise(function (res) {
     showResolve = res;
     openModal('<h3>🤫 ' + L("Show a card", "Cho xem một lá") + "</h3><p>" + esc(seatName(sg.pi)) + L(" suggested ", " đưa giả thuyết ") + sg.cards.map(function (c) { return "<b>" + esc(cname(c)) + "</b>"; }).join(" · ") +
-      ". " + L("You hold more than one of them. Which one will you show? (Only they will see it.)", "Bạn giữ nhiều hơn một lá trong số đó. Bạn sẽ cho xem lá nào? (Chỉ họ thấy.)") + '</p><div class="cl-mbar">' +
-      sg.matches.map(function (c) { return '<button type="button" class="cl-b go" data-m="show" data-c="' + c + '">' + esc(cname(c)) + "</button>"; }).join("") + "</div>");
+      ". " + L("You hold more than one of them. Which one will you show? (Only they will see it.)", "Bạn giữ nhiều hơn một lá trong số đó. Bạn sẽ cho xem lá nào? (Chỉ họ thấy.)") + '</p><div class="cl-reveal pick">' +
+      sg.matches.map(function (c) { return clueCard(c, { tag: "button", attrs: ' data-m="show" data-c="' + c + '"' }); }).join("") + "</div>");
   });
 }
 $("clModal").addEventListener("click", function (e) {
@@ -904,7 +930,7 @@ $("clModal").addEventListener("click", function (e) {
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("clModal").hidden && !showResolve) closeModal(); });
 function reveal(j, card) {
-  openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal"><div class="cl-clue big c' + E.cat(card) + '">' + clueIcon(card) + "<b>" + esc(E.clueInfo(card).n[li()]) + "</b><small>" + catName(card) + "</small></div></div><p>" +
+  openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal">' + clueCard(card) + "</div><p>" +
     L("So it is <b>not</b> in the case file. Your notebook is updated.", "Vậy lá này <b>không</b> nằm trong hồ sơ vụ án. Sổ tay đã được cập nhật.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
 }
 function catName(id) { return [L("Suspect", "Nghi phạm"), L("Trick", "Mánh khóe"), L("Place", "Địa điểm")][E.cat(id)]; }
@@ -966,17 +992,17 @@ function renderBoard() {
 }
 function cluesHtml() {
   return '<p>' + L("You hold these, so they are not in the case file.", "Bạn giữ các lá này, nên chúng không nằm trong hồ sơ vụ án.") + '</p><div class="cl-reveal">' + G.s.P[HUMAN].clues.map(function (c) {
-    return '<div class="cl-clue c' + E.cat(c) + '">' + clueIcon(c) + "<b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></div>";
+    return clueCard(c);
   }).join("") + "</div>";
 }
 /* your seat, your Scene and your hand */
 function renderMe() {
   var st = G.s, P = st.P[HUMAN], mine = myTurn(), n = P.hand.length, sw = mine && ui.switchFor !== null;
   var h = '<div class="cl-seat cl-me' + (st.turn === HUMAN && !st.over ? " on" : "") + '" style="--sc:' + SEAT_COL[HUMAN] + ';--side-c:' + SEAT_COL[HUMAN] + '">' + seatHead(HUMAN) +
-    '<button type="button" class="cl-mine" data-a="clues" title="' + L("Your clue cards", "Lá manh mối của bạn") + '">' + P.clues.map(clueIcon).join("") + "</button></div>";
+    '<button type="button" class="cl-mine" data-a="clues" title="' + L("Your clue cards", "Lá manh mối của bạn") + '">' + P.clues.map(function (c) { return clueCard(c, { mini: true }); }).join("") + "</button></div>";
   h += K.scene(P.scene.map(function (c, i) {
     var can = mine && (!dry("deduce", { c: i }) || !dry("attack", { c: i }));
-    return K.card({ u: c.u, z: "s" + HUMAN, a: sw ? "sw:" + i : "look:0:" + i, pick: sw, sel: ui.sel === "s" + i || ui.attackFrom === i, ready: can && ui.attackFrom === null, title: c.n + " · " + cardText(c, P), name: c.n, im: picOf(c, P.key), ap: c.ap + (P.buff || 0), lp: c.lp, sleep: c.st !== "active", fresh: c.fr, tag: tagOf(c) });
+    return K.card({ u: c.u, z: "s" + HUMAN, a: sw ? "sw:" + i : "look:0:" + i, pick: sw, sel: ui.sel === "s" + i || ui.attackFrom === i, ready: can && ui.attackFrom === null, title: c.n + " · " + cardText(c, P), name: c.n, im: picOf(c, P.key), ap: c.ap + (P.buff || 0), lp: c.lp, sleep: c.st !== "active", fresh: c.fr, big: true, tag: tagOf(c) });
   }));
   h += K.hand(P.hand.map(function (c, i) {
     var e = playErr(i);
@@ -1077,7 +1103,7 @@ function finish() {
   var why = o.why === "accuse" ? L("by cracking the mystery", "nhờ giải được bí ẩn") : o.why === "solved" ? L("by solving their own case in the card game", "nhờ phá vụ án của mình trong phần chơi bài") : L("as the last detective with cards left", "vì là thám tử cuối cùng còn bài");
   box.querySelector("h3").textContent = me ? L("🏆 You win!", "🏆 Bạn thắng!") : "🕵️ " + seatName(o.w) + L(" wins", " thắng");
   box.querySelector("p").innerHTML = esc((me ? L("You won ", "Bạn thắng ") : seatName(o.w) + L(" won ", " thắng ")) + why + ".") + "<br>" + L("The case file held:", "Hồ sơ vụ án gồm:") +
-    '<span class="cl-reveal">' + cf.map(function (c) { return '<span class="cl-clue c' + E.cat(c) + '">' + clueIcon(c) + "<b>" + esc(E.clueInfo(c).n[li()]) + "</b><small>" + catName(c) + "</small></span>"; }).join("") + "</span>";
+    '<span class="cl-reveal">' + cf.map(function (c) { return clueCard(c); }).join("") + "</span>";
   box.hidden = false; $("clFlash").hidden = true;
   if (K.on()) FX.sound(me ? "win" : "lose");
 }
@@ -1175,5 +1201,5 @@ document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.
 fillSelects();
 renderPicks();
 /* for checking from the browser console: CL.game() is the live game */
-window.CL = { E: E, game: function () { return G; } };
+window.CL = { E: E, game: function () { return G; }, card: clueCard };
 })();

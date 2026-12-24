@@ -9,8 +9,13 @@ function L(en,vi){return html.lang==="vi"?vi:en}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 /* each starter deck's partner card */
 var PARTNER={conan:"CT-D01/D01001",heiji:"CT-D02/D02001",kid:"CT-D03/D03001",akai:"CT-D04/D04001",amuro:"CT-D05/D05001",org:"CT-D07/D07001"};
-/* phones get the small pictures (tools/small-cards.py), or the full one if a small one is missing */
-function pic(im){return im?'<img src="Card_List/'+(FX.lite?"small/":"")+im+'.webp" alt="" draggable="false" onerror="'+(FX.lite?"this.onerror=function(){this.remove()};this.src=this.src.replace('/small/','/')":"this.remove()")+'">':""}
+/* The small pictures (300 pixels wide, tools/small-cards.py) are sharp enough for menus, hands and rivals; the full one takes six times
+   the graphics memory, so only a big card on a large, dense screen gets it. If a small one is missing, the full one is used. */
+function pic(im,big){
+  if(!im)return "";
+  var full=big&&!FX.lite&&innerHeight*(window.devicePixelRatio||1)>1500;
+  return '<img src="Card_List/'+(full?"":"small/")+im+'.webp" alt="" draggable="false" onerror="'+(full?"this.remove()":"this.onerror=function(){this.remove()};this.src=this.src.replace('/small/','/')")+'">';
+}
 function phone(){return window.matchMedia("(max-width:640px),(max-width:1100px) and (orientation:portrait)").matches}
 
 /* ---------- the full-screen table and the windows over it ---------- */
@@ -70,7 +75,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur){if(DRA
 function attrs(o){return ' data-a="'+esc(o.a||"")+'" data-u="'+esc(o.u)+'" data-z="'+esc(o.z)+'"'+(o.from?' data-from="'+esc(o.from)+'"':"")+(o.title?' title="'+esc(o.title)+'"':"")}
 /* a character in a Scene. o: u,z,from,a,title,name,im,ap,lp,lv,sleep,fresh,ready,pick,sel,tag */
 function card(o){
-  return '<button type="button" class="slot ch '+(o.sleep?"sleep":"active")+(o.fresh&&!o.sleep?" fresh":"")+(o.ready?" ready":"")+(o.pick?" pickable":"")+(o.sel?" chosen":"")+'" data-s="'+(o.sleep?90:0)+'"'+attrs(o)+'><span class="art"><i class="noart">'+esc(o.name)+"</i>"+pic(o.im)+'</span><span class="plate"><b>'+esc(o.name)+'</b><span class="stat"><span>AP '+o.ap+"</span><span>LP "+o.lp+"</span></span>"+(o.tag?'<span class="s2">'+o.tag+"</span>":"")+"</span></button>";
+  return '<button type="button" class="slot ch '+(o.sleep?"sleep":"active")+(o.fresh&&!o.sleep?" fresh":"")+(o.ready?" ready":"")+(o.pick?" pickable":"")+(o.sel?" chosen":"")+'" data-s="'+(o.sleep?90:0)+'"'+attrs(o)+'><span class="art"><i class="noart">'+esc(o.name)+"</i>"+pic(o.im,o.big)+'</span><span class="plate"><b>'+esc(o.name)+'</b><span class="stat"><span>AP '+o.ap+"</span><span>LP "+o.lp+"</span></span>"+(o.tag?'<span class="s2">'+o.tag+"</span>":"")+"</span></button>";
 }
 /* a card in your hand. o: as above, with i (place), n (hand size), ev (event text), ok, no */
 function handCard(o){

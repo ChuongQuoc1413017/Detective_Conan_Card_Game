@@ -306,8 +306,8 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .fx-accuse p{margin:0;font:700 clamp(1.1rem,2.6vw,1.7rem)/1.2 var(--font-display)}
 .fx-acccards{display:flex;gap:clamp(8px,2vw,22px)}
 .fx-acccards>div{width:clamp(96px,17vw,170px);aspect-ratio:3/4;border-radius:12px;background:linear-gradient(#fbf4e3,#e6d3ae);color:#2a1a10;border:4px solid #a4742f;box-shadow:0 12px 28px rgba(0,0,0,.6);display:grid;place-content:center;justify-items:center;gap:10px;padding:8px;backface-visibility:hidden}
-.fx-acccards i{font-style:normal;font-size:clamp(2.2rem,6vw,4rem);line-height:1}.fx-acccards b{font:800 clamp(.82rem,1.7vw,1.15rem)/1.15 var(--font-display)}
-.fx-acccards .cl-ce{font-size:inherit;width:auto;height:auto}.fx-acccards .cl-pawn{width:clamp(56px,10vw,92px)!important;height:clamp(56px,10vw,92px)!important}
+.fx-acccards>div>i{font-style:normal;font-size:clamp(2.2rem,6vw,4rem);line-height:1}.fx-acccards>div>b{font:800 clamp(.82rem,1.7vw,1.15rem)/1.15 var(--font-display)}
+.fx-acccards>.whole{width:auto;aspect-ratio:auto;border:0;padding:0;background:none;box-shadow:none}.fx-acccards .clc{--w:min(28vw,210px,34dvh)}
 .fx-verdict{position:absolute;left:50%;top:50%;padding:8px 26px;border:9px solid currentColor;border-radius:14px;color:#e23b2e;background:rgba(255,255,255,.93);font:900 clamp(2.2rem,8.5vw,6rem)/1 var(--font-display);text-transform:uppercase;white-space:nowrap}
 .fx-accuse.right .fx-verdict{color:#148a4b}
 .fx-accuse.wrong.told .fx-accbox{filter:grayscale(.9) brightness(.6);transition:filter .3s}
@@ -393,7 +393,7 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .bk{--s:min(calc(var(--cw)*.66),calc((100cqw - var(--cw))/max(1,var(--n) - 1)));position:absolute;top:0;left:calc(var(--i)*var(--s));width:var(--cw);height:var(--ch);border-radius:4px;overflow:hidden;background:#52302a;box-shadow:0 0 0 1px #f3ead9,-2px 2px 5px rgba(0,0,0,.55);font-style:normal}
 .bk::before,.bk img{content:"";position:absolute;left:50%;top:50%;width:var(--ch);height:var(--cw);translate:-50% -50%;rotate:90deg;background:var(--cardback);object-fit:cover;max-width:none}
 .bk.up::before{display:none}.bk.up{box-shadow:0 0 0 2px var(--gold),-2px 2px 6px rgba(0,0,0,.6)}
-.bk:not(.ghost){z-index:1}.bk.ghost{background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.bk.ghost::before{opacity:.1;filter:grayscale(1)}
+.bk:not(.ghost){z-index:1}.bk.ghost{background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.bk.ghost::before{opacity:.08}
 .mat-op .bk{left:auto;right:calc(var(--i)*var(--s));box-shadow:0 0 0 1px #f3ead9,2px 2px 5px rgba(0,0,0,.55)}.mat-op .bk::before,.mat-op .bk img{rotate:-90deg}
 .mat-op .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.mat-op .bk.up{box-shadow:0 0 0 2px var(--gold),2px 2px 6px rgba(0,0,0,.6)}
 .arena .c-evidence .crow{--ch:clamp(24px,5dvh,40px);grid-column:1/-1}
@@ -552,6 +552,9 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 .lite .fxon .slot.ready .art,.lite .fxon .pc.ok .pcin{box-shadow:0 0 0 2px #a5e0ff,0 0 12px 3px rgba(88,196,255,.7)}
 .lite .arena.fxon .c-case .imgbtn,.lite .arena.fxon .c-case .imgbtn::after{animation:none}
 .lite .arena.fxon .c-case .imgbtn::after{opacity:0}
+/* one shadow per card costs a layer each: the frame's own shadow is enough here */
+.lite .arena .slot.ch{filter:none}.lite .arena .slot .art{box-shadow:0 3px 6px rgba(0,0,0,.45)}
+.lite .cl-room.go,.lite .cl-pawn.turn,.lite .cl-now,.lite .mv-dot{animation:none}
 .lite .fx-spark,.lite .fx-orb{box-shadow:none}
 .lite #practice .pile,.lite .arena .bk{box-shadow:0 0 0 1px #f3ead9}
 .lite .arena .bk.ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}

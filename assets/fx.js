@@ -365,7 +365,7 @@ function rift(title,sub){
 function accuse(o){
   if(!on())return Promise.resolve();
   var e=put("fx-accuse "+(o.ok?"right":"wrong")),T=dur(o.ok?4300:3900),done=false;
-  e.innerHTML='<i class="fx-spot"></i><div class="fx-accbox"><div class="fx-accuser">'+o.face+'</div><p><b></b> <span></span></p><div class="fx-acccards">'+o.cards.map(function(c){return '<div><i>'+c.icon+'</i><b></b></div>'}).join("")+'</div></div><div class="fx-verdict"></div>';
+  e.innerHTML='<i class="fx-spot"></i><div class="fx-accbox"><div class="fx-accuser">'+o.face+'</div><p><b></b> <span></span></p><div class="fx-acccards">'+o.cards.map(function(c){return c.card?'<div class="whole">'+c.card+'<b hidden></b></div>':'<div><i>'+c.icon+'</i><b></b></div>'}).join("")+'</div></div><div class="fx-verdict"></div>';
   e.querySelector("p b").textContent=o.name;e.querySelector("p span").textContent=o.says;e.querySelector(".fx-verdict").textContent=o.verdict;
   e.animate([{opacity:0},{opacity:1}],{duration:dur(250)});
   e.querySelector(".fx-accuser").animate([{transform:"scale(.3)",opacity:0},{transform:"scale(1.1)",opacity:1,offset:.7},{transform:"none"}],{duration:dur(420),fill:"both"});

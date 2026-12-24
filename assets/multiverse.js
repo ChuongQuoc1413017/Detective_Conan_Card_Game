@@ -512,7 +512,7 @@ function newGame(opened) {
   $("mvOver").hidden = true; clearUi(); focus = null; K.forget();
   startTurn(true, opened !== true);
 }
-function openTable() { $("mvPlay").classList.remove("idle"); K.enter($("mvPlay"), { pages: pages, onLeave: function () { $("mvPlay").classList.add("idle"); $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); }
+function openTable() { $("mvPlay").classList.remove("idle"); K.enter($("mvPlay"), { pages: pages, onLeave: function () { $("mvPlay").classList.add("idle"); PICS = {}; $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); }
 /* the pages the ☰ menu offers during a game */
 function pages() {
   function part(sel) { return function () { return document.querySelector(sel).outerHTML; }; }
@@ -720,13 +720,13 @@ function tableHtml(T) {
   var me = T.me, op = T.op, vw = T.vw, mine = T.mine, atk = mine && ui.attackFrom !== null, turn = T.isEnd && !G.s.over ? T.mover : -1, n = me.hand.length;
   return '<div class="mat mat-op' + (turn === 1 - vw ? " turn" : "") + '">' + strip(op, 1 - vw, "op", atk && !dryErr("attack", { c: ui.attackFrom, t: "case" })) +
     K.scene(op.scene.map(function (c, j) {
-      return K.card({ u: c.u, z: "s" + (1 - vw), from: "hand" + (1 - vw), a: atk && !dryErr("attack", { c: ui.attackFrom, t: j }) ? "atk:" + j : "look:o" + j, pick: atk && !dryErr("attack", { c: ui.attackFrom, t: j }), title: cardText(c), name: c.n, im: picOf(c, op.key), ap: c.ap, lp: c.lp, sleep: c.st !== "active", fresh: c.fr, tag: tagOf(c) });
+      return K.card({ u: c.u, z: "s" + (1 - vw), from: "hand" + (1 - vw), a: atk && !dryErr("attack", { c: ui.attackFrom, t: j }) ? "atk:" + j : "look:o" + j, pick: atk && !dryErr("attack", { c: ui.attackFrom, t: j }), title: cardText(c), name: c.n, im: picOf(c, op.key), ap: c.ap, lp: c.lp, sleep: c.st !== "active", fresh: c.fr, big: true, tag: tagOf(c) });
     })) + "</div>" +
     '<div class="race"><span class="mv-where" style="--tc:' + SIDE_COL[T.mover] + '">' + lName(focus.l) + " · " + L("Turn ", "Lượt ") + turnOf(focus.p) + "</span>" + '<span class="rcv">' + (T.isEnd ? esc(pName(T.mover)) + L(" to move", " đi") : L("The past", "Quá khứ")) + "</span></div>" +
     '<div class="mat mat-me' + (turn === vw ? " turn" : "") + '">' +
     K.scene(me.scene.map(function (c, i) {
       var sw = mine && ui.switchFor !== null, can = mine && !me.hint && (E.canAct(c) || !dryErr("deduce", { c: i }));
-      return K.card({ u: c.u, z: "s" + vw, a: sw ? "sw:" + i : "look:s" + i, pick: sw, sel: ui.sel === "s" + i || ui.attackFrom === i || ui.travelFrom === i, ready: can && ui.attackFrom === null, title: cardText(c), name: c.n, im: picOf(c, me.key), ap: c.ap, lp: c.lp, sleep: c.st !== "active", fresh: c.fr, tag: tagOf(c) });
+      return K.card({ u: c.u, z: "s" + vw, a: sw ? "sw:" + i : "look:s" + i, pick: sw, sel: ui.sel === "s" + i || ui.attackFrom === i || ui.travelFrom === i, ready: can && ui.attackFrom === null, title: cardText(c), name: c.n, im: picOf(c, me.key), ap: c.ap, lp: c.lp, sleep: c.st !== "active", fresh: c.fr, big: true, tag: tagOf(c) });
     })) + strip(me, vw, "me") +
     K.hand(me.hand.map(function (c, i) {
       var e = mine ? dryErr("play", { h: i }) : "x"; if (e === "full") e = "";
@@ -917,7 +917,7 @@ function mapPic(c, deckKey) {
   if (p === undefined) {
     var f = DECKS[deckKey].cards.find(function (q) { return q.k === c.k; });
     p = PICS[id] = f && f.im && typeof Image === "function" ? new Image() : null;
-    if (p) { p.onload = function () { dirty = true; }; p.src = "Card_List/" + (FX.lite ? "small/" : "") + f.im + ".webp"; }
+    if (p) { p.onload = function () { dirty = true; }; p.src = "Card_List/small/" + f.im + ".webp"; }
   }
   return p && p.complete && p.naturalWidth ? p : null;
 }
@@ -1077,7 +1077,7 @@ function draw(now) {
 
 /* ---------- loop, resize, input ---------- */
 function resize() {
-  var r = cv.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  var r = cv.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2);
   var oldW = VW;
   VW = r.width; VH = r.height; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); dirty = true;
   if (G && oldW && Math.abs(VW - oldW) > 40) { if (ui.travelFrom !== null) fitTrip(); else focusPlayable(false); snapCam(); }
@@ -1088,7 +1088,7 @@ function loop(now) {
     if (Math.abs(camT.x - cam.x) < 0.5 && Math.abs(camT.y - cam.y) < 0.5 && Math.abs(camT.z - cam.z) < 0.002) { cam = { x: camT.x, y: camT.y, z: camT.z }; camT = null; }
     dirty = true;
   }
-  if (dirty) draw(now);
+  if (dirty && VW) draw(now);
   requestAnimationFrame(loop);
 }
 var ptrs = {}, drag = null, pinch = null;
