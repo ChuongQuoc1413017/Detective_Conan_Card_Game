@@ -780,7 +780,7 @@ function newGame() {
   render();
   nextTurn();
 }
-function openTable() { $("clStage").classList.remove("idle"); K.enter($("clStage"), { pages: pages, onLeave: function () { $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+function openTable() { $("clStage").classList.remove("idle"); K.enter($("clStage"), { pages: pages, music: function () { return "manor"; }, onLeave: function () { $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 /* the pages the ☰ menu offers during a game */
 function pages() {
   return [{ l: L("Case log", "Nhật ký vụ án"), h: function () { return '<ol class="cl-log">' + logRows().slice(-80).reverse().map(logLi).join("") + "</ol>"; } },

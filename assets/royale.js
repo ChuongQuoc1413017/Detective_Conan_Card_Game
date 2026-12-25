@@ -426,7 +426,9 @@ $("brBoss").addEventListener("change", menu); $("brLevel").addEventListener("cha
 /* the battle waits while you are away from the table */
 var AWAY = [];
 function sleep(ms) { return new Promise(function (r) { setTimeout(function () { if (K.on()) r(); else AWAY.push(r); }, ms); }); }
-function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, changed: function () { hush(); render(); }, onLeave: function () { hush(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+/* five against five has its own piece; in a story, Kid's chapters keep his theme and the locked inn borrows the manor's waltz */
+function tune() { return G && G.T.length > 3 ? "ultimate" : G && G.tale && { framed: "calm", inn: "manor" }[G.tale.id] || "duel"; }
+function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, music: tune, changed: function () { hush(); render(); }, onLeave: function () { hush(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 function pages() {
   return (G && G.ch !== undefined ? [{ l: L("The story so far", "Câu chuyện đến giờ"), h: function () { var c = G.tale.ch[G.ch]; return "<p><b>" + esc(T(G.tale.title)) + "</b><br>" + esc(T(G.tale.sum)) + "</p><p><b>" + esc(T(c.n)) + "</b></p>" + c.pages.map(function (p) { return "<p>" + esc(T(p)) + "</p>"; }).join(""); } }] : []).concat([{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }]);
@@ -479,11 +481,11 @@ function voice() {
   });
   return PICKED[LANG] = best;
 }
-function speaks() { return canSpeak && FX.settings.voice && FX.settings.sound; }
+function speaks() { return canSpeak && FX.settings.voice && FX.settings.sound && FX.settings.volVoice > 0; }
 function hush() { if (canSpeak) try { speechSynthesis.cancel(); } catch (e) {} }
 function speak(text, now) {
   if (!speaks() || !K.on() || document.hidden) return; var v = voice(); if (!v) return;
-  try { if (speechSynthesis.speaking || speechSynthesis.pending) { if (!now) return; speechSynthesis.cancel(); } var u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.03; u.volume = 0.95; SAID = u; /* kept, or some browsers drop it before it is spoken */ speechSynthesis.speak(u); } catch (e) {}
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) { if (!now) return; speechSynthesis.cancel(); } var u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.03; u.volume = FX.settings.volVoice / 100; SAID = u; /* kept, or some browsers drop it before it is spoken */ speechSynthesis.speak(u); } catch (e) {}
 }
 document.addEventListener("visibilitychange", function () { if (document.hidden) hush(); });
 /* pr: how important it is. A line stays long enough to be read; only a more important one may take its place sooner */

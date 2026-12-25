@@ -33,7 +33,7 @@ function mood(game,sides){
 }
 function tune(){
   if(cur)cur.root.classList.toggle("sol",!!MOOD.first);
-  if(window.ConanMusic)ConanMusic.sync(!!cur,FX.settings,{style:MOOD.first||"calm",tense:MOOD.near});
+  if(window.ConanMusic)ConanMusic.sync(!!cur,FX.settings,{style:MOOD.first||(cur&&cur.o.music?cur.o.music():"calm"),tense:MOOD.near});
 }
 function closeSheet(){if(cur){var s=cur.root.querySelector(".ar-sheet");if(s)s.remove()}}
 function sheet(inner,cls){
@@ -48,11 +48,12 @@ function menu(){
   var S=FX.settings,pages=cur.o.pages?cur.o.pages():[];
   function b(k,v,l){return '<button type="button" class="btn '+(S[k]===v?"":"ghost")+'" data-k="set" data-v="'+k+":"+v+'" aria-pressed="'+(S[k]===v)+'">'+l+"</button>"}
   function mb(v,l){var on=ConanMusic.wanted(S)===v;return '<button type="button" class="btn '+(on?"":"ghost")+'" data-k="set" data-v="music:'+v+'" aria-pressed="'+on+'">'+l+"</button>"}
+  function song(){var n=ConanMusic.title();return ConanMusic.wanted(S)?'<small class="song">♪ '+L(n[0],n[1])+"</small>":""}
   function row(t,x){return '<div class="pbtns"><span class="mono">'+t+"</span>"+x+"</div>"}
   var s=sheet('<b class="ar-h">'+L("Menu","Trình đơn")+'</b><div class="setbox">'+row(L("Animations","Hoạt ảnh"),b("anim",true,L("On","Bật"))+b("anim",false,L("Off","Tắt")))+
-    row(L("Speed","Tốc độ"),b("speed",1.6,L("Slow","Chậm"))+b("speed",1,L("Normal","Vừa"))+b("speed",.55,L("Fast","Nhanh")))+row(L("Sound","Âm thanh"),b("sound",true,L("On","Bật"))+b("sound",false,L("Off","Tắt")))+
-    (window.ConanMusic?row(L("Music","Nhạc nền"),mb(true,L("On","Bật"))+mb(false,L("Off","Tắt"))):"")+
-    (cur.o.voice?row(L("Narrator's voice","Giọng kể"),b("voice",true,L("On","Bật"))+b("voice",false,L("Off","Tắt"))):"")+
+    row(L("Speed","Tốc độ"),b("speed",1.6,L("Slow","Chậm"))+b("speed",1,L("Normal","Vừa"))+b("speed",.55,L("Fast","Nhanh")))+row(L("Sound","Âm thanh"),b("sound",true,L("On","Bật"))+b("sound",false,L("Off","Tắt"))+FX.slider("volSound",L("Sound volume","Âm lượng âm thanh"),!S.sound))+
+    (window.ConanMusic?row(L("Music","Nhạc nền"),mb(true,L("On","Bật"))+mb(false,L("Off","Tắt"))+FX.slider("volMusic",L("Music volume","Âm lượng nhạc nền"),!ConanMusic.wanted(S))+song()):"")+
+    (cur.o.voice?row(L("Narrator's voice","Giọng kể"),b("voice",true,L("On","Bật"))+b("voice",false,L("Off","Tắt"))+FX.slider("volVoice",L("Narrator volume","Âm lượng giọng kể"),!S.voice||!S.sound)):"")+
     '</div><div class="pbtns">'+pages.map(function(p,i){return '<button type="button" class="btn ghost" data-k="page" data-v="'+i+'">'+p.l+"</button>"}).join("")+
     '<button type="button" class="btn ghost" data-k="lang">'+(html.lang==="vi"?"English":"Tiếng Việt")+'</button><button type="button" class="btn" data-k="leave">'+L("Leave the table","Rời bàn chơi")+"</button></div>");
   s.__pages=pages;

@@ -512,7 +512,7 @@ function newGame(opened) {
   $("mvOver").hidden = true; clearUi(); focus = null; K.forget();
   startTurn(true, opened !== true);
 }
-function openTable() { $("mvPlay").classList.remove("idle"); K.enter($("mvPlay"), { pages: pages, onLeave: function () { $("mvPlay").classList.add("idle"); PICS = {}; $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); }
+function openTable() { $("mvPlay").classList.remove("idle"); K.enter($("mvPlay"), { pages: pages, music: function () { return "worlds"; }, onLeave: function () { $("mvPlay").classList.add("idle"); PICS = {}; $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); }
 /* the pages the ☰ menu offers during a game */
 function pages() {
   function part(sel) { return function () { return document.querySelector(sel).outerHTML; }; }

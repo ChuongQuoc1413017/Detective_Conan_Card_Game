@@ -456,7 +456,7 @@ html.arena-on .lens .lk{font:600 .68rem/1.4 var(--font-body);letter-spacing:0;te
 /* ---------- short windows (phones on their side) ---------- */
 @media (max-height:520px) and (min-width:641px){
   .arena{--gap:5px;--side:150px;--act:200px;--handh:27dvh;--piles:70px;--idc:32px}
-  .arena .mono,.arena .w-id .cap2,.arena .slot .s2,.arena .fpips{display:none}
+  .arena .mono,.arena .w-id .cap2,.arena .slot .s2,.arena .fpips{display:none}.arena .setbox .mono{display:inline}
   .w-id{padding:5px}.arena .c-evidence{grid-template-columns:1fr auto}.arena .c-evidence .big{font-size:.9rem;grid-row:1;grid-column:2}.arena .c-evidence .pips{grid-column:1}
   .pile{height:50px}.w-piles{padding:6px;--piles:64px}
   .arena .c-act{padding:7px;gap:5px}.arena .c-act>.pbtns{gap:4px}.arena .c-act>.pbtns .btn{font-size:.74rem;min-height:26px}

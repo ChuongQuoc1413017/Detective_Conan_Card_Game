@@ -7,11 +7,13 @@
 "use strict";
 var KEY="conanFx";
 var reduce=false;try{reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
-var S={anim:true,speed:1,sound:true,music:null,voice:true}; /* music: see assets/music.js */
+/* music: see assets/music.js. The volumes go from 0 to 100; 70 is how loud the site was made, 100 is about 1.7 times that */
+var S={anim:true,speed:1,sound:true,music:null,voice:true,volMusic:70,volSound:70,volVoice:100};
 try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");
   /* before version 2 the defaults were off and got saved along with any other change, so an old "off" that was only the default is dropped */
   if(saved&&!saved.v){delete saved.sound;if(reduce)delete saved.anim}
   if(saved)Object.keys(S).forEach(function(k){if(saved[k]!==undefined)S[k]=saved[k]})}catch(e){}
+["volMusic","volSound","volVoice"].forEach(function(k){var v=S[k];S[k]=typeof v==="number"&&v>=0&&v<=100?v:k==="volVoice"?100:70});
 /* phones, small tablets and devices with little memory: the same effects, drawn with much less (html.lite in arena.css).
    A phone's browser reloads the page when it runs out of graphics memory, which looks like a crash. */
 var LITE=false;try{LITE=(matchMedia("(pointer: coarse)").matches&&Math.min(screen.width,screen.height)<=834)||(navigator.deviceMemory||8)<=3}catch(e){}
@@ -479,19 +481,21 @@ function toast(html){
 }
 
 /* ---------- sounds, made on the fly (no sound files) ---------- */
-var AC=null;
-function ctx(){if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state!=="running"&&!document.hidden)try{AC.resume().catch(function(){})}catch(e){}return AC}
+var AC=null,OUT=null; /* OUT: every effect goes through it; it holds the effects volume */
+/* an even step on the slider sounds like an even step in loudness */
+function gain(k){return Math.pow(S[k]/70,1.5)}
+function ctx(){if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();OUT=AC.createGain();OUT.gain.value=gain("volSound");OUT.connect(AC.destination)}if(AC.state!=="running"&&!document.hidden)try{AC.resume().catch(function(){})}catch(e){}return AC}
 function tone(f,t,len,type,vol,slide){
   var a=ctx();if(!a)return;var o=a.createOscillator(),g=a.createGain(),s=a.currentTime+t;
   o.type=type||"sine";o.frequency.setValueAtTime(f,s);if(slide)o.frequency.exponentialRampToValueAtTime(slide,s+len);
   g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(vol||0.12,s+0.012);g.gain.exponentialRampToValueAtTime(0.0001,s+len);
-  o.connect(g);g.connect(a.destination);o.start(s);o.stop(s+len+0.02);
+  o.connect(g);g.connect(OUT);o.start(s);o.stop(s+len+0.02);
 }
 function noise(t,len,vol,hp){
   var a=ctx();if(!a)return;var n=Math.floor(a.sampleRate*len),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);
   for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
   var s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type="highpass";f.frequency.value=hp||1800;g.gain.value=vol||0.08;
-  s.connect(f);f.connect(g);g.connect(a.destination);s.start(a.currentTime+t);
+  s.connect(f);f.connect(g);g.connect(OUT);s.start(a.currentTime+t);
 }
 var SOUNDS={
   draw:function(){noise(0,0.12,0.05,2600)},
@@ -518,7 +522,22 @@ var SOUNDS={
   slash:function(){noise(0,0.4,0.12,2200);tone(1400,0,0.35,"sawtooth",0.05,180);tone(110,0.3,0.5,"sine",0.14,55)},
   turn:function(){tone(660,0,0.08,"sine",0.05)}
 };
-function sound(name){if(!S.sound||!SOUNDS[name])return;try{SOUNDS[name]()}catch(e){}}
+function sound(name){if(!S.sound||!S.volSound||!SOUNDS[name])return;try{SOUNDS[name]()}catch(e){}}
+
+/* ---------- volume sliders for the settings of every game: they work while you drag, without redrawing the table ---------- */
+var HOLD=false,LATE=null;
+function slider(k,label,off){return '<label class="vol'+(off?" off":"")+'"><input type="range" min="0" max="100" step="5" value="'+S[k]+'" data-vol="'+k+'" aria-label="'+label+'"'+(off?" disabled":"")+'><output>'+S[k]+'%</output></label>'}
+function release(){if(!HOLD)return;HOLD=false;var f=LATE;LATE=null;if(f)setTimeout(f,0)}
+document.addEventListener("pointerdown",function(e){if(e.target.dataset&&e.target.dataset.vol)HOLD=true},true);
+["pointerup","pointercancel"].forEach(function(k){document.addEventListener(k,release,true)});window.addEventListener("blur",release);
+document.addEventListener("input",function(e){
+  var t=e.target,k=t.dataset&&t.dataset.vol;if(!k||!(k in S))return;
+  S[k]=+t.value;if(t.nextElementSibling)t.nextElementSibling.textContent=S[k]+"%";
+  if(k==="volSound"&&OUT)OUT.gain.setTargetAtTime(gain(k),AC.currentTime,0.02);
+  if(k==="volMusic"&&window.ConanMusic)ConanMusic.volume();
+});
+/* let go: remember it, and play an effect so you hear how loud it is now */
+document.addEventListener("change",function(e){var k=e.target.dataset&&e.target.dataset.vol;if(!k)return;save();if(k==="volSound")sound("play")});
 
 /* ---------- foil shine: rare cards tilt toward the pointer and catch a light sweep ---------- */
 function shine(container,selector){
@@ -537,5 +556,7 @@ function shine(container,selector){
   });
 }
 
-window.ConanFX={settings:S,lite:LITE,audio:ctx,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,versus:versus,deal:deal,ability:ability,cutin:cutin,walk:walk,holo:holo,rift:rift,accuse:accuse,fly:fly,deckDone:deckDone,manga:manga,toast:toast,sound:sound,shine:shine};
+window.ConanFX={slider:slider,gain:gain,
+  /* true while a slider is held: a page that redraws itself waits, and draws once when it is let go */
+  holding:function(draw){if(HOLD)LATE=draw;return HOLD},settings:S,lite:LITE,audio:ctx,save:save,on:on,dur:dur,wait:wait,rectOf:rectOf,snap:snap,flip:flip,floatText:floatText,ring:ring,burst:burst,shake:shake,land:land,turn:turn,strike:strike,orbs:orbs,arrow:arrow,banner:banner,clash:clash,celebrate:celebrate,partnerCall:partnerCall,partnerRemoved:partnerRemoved,caseScan:caseScan,caseCrack:caseCrack,caseMoment:caseMoment,versus:versus,deal:deal,ability:ability,cutin:cutin,walk:walk,holo:holo,rift:rift,accuse:accuse,fly:fly,deckDone:deckDone,manga:manga,toast:toast,sound:sound,shine:shine};
 })();

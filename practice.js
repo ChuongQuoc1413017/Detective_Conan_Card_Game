@@ -5041,8 +5041,8 @@ function settingsHTML(){
   function mb(v,l){return '<button class="btn '+(mu===v?'':'ghost')+'" data-a="fxset" data-v="music:'+v+'" aria-pressed="'+(mu===v)+'">'+l+'</button>'}
   return '<div class="note setbox"><b>'+TT("Settings","Cài đặt")+'</b><div class="pbtns"><span class="mono">'+TT("Animations","Hoạt ảnh")+'</span>'+b("anim",true,TT("On","Bật"))+b("anim",false,TT("Off","Tắt"))+'</div>'+
     '<div class="pbtns"><span class="mono">'+TT("Speed","Tốc độ")+'</span>'+b("speed",1.6,TT("Slow","Chậm"))+b("speed",1,TT("Normal","Vừa"))+b("speed",0.55,TT("Fast","Nhanh"))+'</div>'+
-    '<div class="pbtns"><span class="mono">'+TT("Sound","Âm thanh")+'</span>'+b("sound",true,TT("On","Bật"))+b("sound",false,TT("Off","Tắt"))+'</div>'+
-    (window.ConanMusic?'<div class="pbtns"><span class="mono">'+TT("Music","Nhạc nền")+'</span>'+mb(true,TT("On","Bật"))+mb(false,TT("Off","Tắt"))+'</div>':'')+'</div>';
+    '<div class="pbtns"><span class="mono">'+TT("Sound","Âm thanh")+'</span>'+b("sound",true,TT("On","Bật"))+b("sound",false,TT("Off","Tắt"))+FX.slider("volSound",TT("Sound volume","Âm lượng âm thanh"),!S.sound)+'</div>'+
+    (window.ConanMusic?'<div class="pbtns"><span class="mono">'+TT("Music","Nhạc nền")+'</span>'+mb(true,TT("On","Bật"))+mb(false,TT("Off","Tắt"))+FX.slider("volMusic",TT("Music volume","Âm lượng nhạc nền"),!mu)+(G&&mu?'<small class="song">♪ '+TT(ConanMusic.title()[0],ConanMusic.title()[1])+'</small>':'')+'</div>':'')+'</div>';
 }
 var OPPKIND="bot";
 
@@ -5229,10 +5229,12 @@ function puzzleMenu(){
 }
 function findChar(uid){var r=null;G.p.forEach(function(o){o.scene.forEach(function(c){if(c.uid===uid)r=c})});return r}
 function render(){if(SOON){clearTimeout(SOON);SOON=0}if(G&&G.sim)return;
+  if(FX&&FX.holding&&FX.holding(render))return; /* someone is dragging a volume slider */
   /* the game redraws often (for example a new line from the opponent); keep typing in a prompt's search field */
-  var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch"));
+  var ae=document.activeElement,typing=!!(ae&&ae.classList&&ae.classList.contains("psearch")),vol=ae&&ae.dataset&&ae.dataset.vol;
   render0();xlate(root);
   if(window.ConanMusic&&FX)ConanMusic.sync(!!G,FX.settings,matchMusic());
+  if(vol){var vs=root.querySelector('[data-vol="'+vol+'"]');if(vs)vs.focus({preventScroll:true})}
   if(typing){var ps=root.querySelector(".psearch");if(ps){ps.focus();try{ps.setSelectionRange(ps.value.length,ps.value.length)}catch(e){}}}
 }
 /* the table fills the window while a game is open; the rest of the page is hidden (assets/arena.css) */

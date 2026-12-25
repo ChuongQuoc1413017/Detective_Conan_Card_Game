@@ -123,7 +123,7 @@ $("bkSetup").addEventListener("click", function (e) {
 $("bkSetup").addEventListener("change", function (e) { if (e.target.id === "bkLevel") LEVEL = e.target.value; });
 
 /* ---------- the table ---------- */
-function openTable() { $("bkStage").classList.remove("idle"); K.enter($("bkStage"), { pages: pages, changed: function () { if (G) render(); }, onLeave: function () { $("bkStage").classList.add("idle"); page(null); if (timed() || (G && G.over)) G = null; menu(); } }); }
+function openTable() { $("bkStage").classList.remove("idle"); K.enter($("bkStage"), { pages: pages, music: function () { return timed() ? ["past", "present", "future"][era] : "noir"; }, changed: function () { if (G) render(); }, onLeave: function () { $("bkStage").classList.add("idle"); page(null); if (timed() || (G && G.over)) G = null; menu(); } }); }
 function pages() {
   return (timed() ? [{ l: "📓 " + L("Case notebook", "Sổ tay vụ án"), h: function () { return notebook(); } }] : []).concat([{ l: L("Log", "Nhật ký"), h: function () { return '<ol class="br-log">' + G.log.slice().reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("The twist bag", "Túi bất ngờ"), h: bagHtml }, { l: L("How to play", "Cách chơi"), h: function () { return $("bkRules").outerHTML.replace(' id="bkRules"', ""); } }]);
