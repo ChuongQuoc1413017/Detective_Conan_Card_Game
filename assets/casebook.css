@@ -15,12 +15,14 @@
 /* the map: paper with streets; eight by four, turned by a quarter on phones */
 .cb-map{grid-area:map;position:relative;min-height:0;border-radius:14px;overflow:hidden;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));background-color:#e9ddc3;box-shadow:inset 0 0 40px rgba(80,50,20,.35);
   background-image:repeating-linear-gradient(90deg,transparent 0 calc(100%/8 - 5px),#fffaf0 calc(100%/8 - 5px) calc(100%/8)),repeating-linear-gradient(transparent 0 calc(25% - 5px),#fffaf0 calc(25% - 5px) 25%),linear-gradient(115deg,transparent 82%,#9cc3d3 82.500%);background-size:auto}
+/* what changes inside one part never makes the browser lay out or paint the others */
+.cb-map,.cb-desk,.cb-over{contain:layout paint style}.cb-top,.cb-bar{contain:layout style}
 .cb-map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}.cb-map polyline{fill:none;stroke:#b8322a;stroke-width:3;stroke-dasharray:9 7;vector-effect:non-scaling-stroke;opacity:.6}
 .cb-pin{grid-column:calc(var(--x) + 1);grid-row:calc(var(--y) + 1);position:relative;margin:9px 13px 14px 8px;min-width:0;display:grid;align-content:center;justify-items:center;gap:2px;padding:2px;border:1.5px solid rgba(92,58,28,.35);border-radius:10px;background:#fffaf0;color:#2a1c12;cursor:pointer;font:inherit;box-shadow:0 2px 0 rgba(92,58,28,.25)}
 .cb-pin i{font-style:normal;font-size:clamp(1.2rem,3.4dvh,2rem);line-height:1.1}.cb-pin b{font:700 clamp(.68rem,1vw,.9rem)/1.12 var(--font-display);text-align:center;max-width:100%;overflow-wrap:break-word}
 .cb-pin.home{background:#efe0c6}.cb-pin.been{background:#d9ecd6;border-color:#4b8a55}.cb-pin em{position:absolute;right:-5px;top:-5px;min-width:22px;height:22px;border-radius:11px;background:#b8322a;color:#fff;font:800 .8rem/22px var(--font-display);text-align:center}
 .cb-pin:hover{border-color:#8f3b1e}.cb-pin.on{border-color:#b8322a;box-shadow:0 0 0 3px #b8322a}.cb-pin.hint{background:#ffe08a}.fxon .cb-pin.hint,.fxon .cb-clue.hint{animation:cbHint 1s infinite alternate ease-in-out}@keyframes cbHint{to{transform:scale(1.06)}}
-.cb-me{grid-column:calc(var(--x) + 1);grid-row:calc(var(--y) + 1);align-self:end;justify-self:start;z-index:2;font-size:2rem;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+.cb-me{grid-column:calc(var(--x) + 1);grid-row:calc(var(--y) + 1);align-self:end;justify-self:start;z-index:2;font-size:2rem;line-height:1;pointer-events:none}
 .cb-bar{grid-area:bar;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;min-height:72px;padding:9px 12px;border-radius:12px;background:var(--bg)}.cb-bar>p{grid-column:1/-1;margin:0;font-size:.98rem}.cb-bar b{font:800 1.05rem var(--font-display)}.cb-bar div p{margin:2px 0 0;color:#d9e0ea;font-size:.92rem;line-height:1.35}.arena .cb-bar .btn{min-height:46px;padding:8px 18px;font-size:1rem}
 .cb-face{flex:none;display:block;width:46px;height:54px;border-radius:9px;overflow:hidden;background:#f2e6cd}.cb-face img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}.cb-face.em{display:grid;place-items:center}.cb-face i{font-style:normal;font-size:1.700rem}
 
@@ -72,3 +74,7 @@
   .cb-bar{min-height:0;padding:4px 8px}.cb-bar .cb-face,.cb-bar div p{display:none}.cb-bar>p{font-size:.82rem}.cb-bar{grid-template-columns:minmax(0,1fr) auto}.arena .cb-bar .btn{min-height:36px;padding:4px 14px}.arena .cb-text p{font-size:1rem}.cb-flash{bottom:60px}
 }
 @media (max-height:620px) and (orientation:portrait){.cb-pin i{display:none}}
+
+/* phones (html.lite, set in fx.js): no wide soft shadows, and a page over the table really covers it, so the table is not painted below */
+.lite .cb-map,.lite .cb-sheet,.lite .cb-paper,.lite .cb-flash{box-shadow:none}.lite .arena.cb-stage{background:#1c2436}
+.lite .cb-over{background:#0b101b}.lite .cb-stage.covered .cb-table{visibility:hidden}

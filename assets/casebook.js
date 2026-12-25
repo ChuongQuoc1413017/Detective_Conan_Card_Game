@@ -45,7 +45,7 @@ function play() {
 function pages() { return [{ l: L("How to play", "Cách chơi"), h: function () { return $("cbRules").outerHTML.replace(' id="cbRules"', ""); } }]; }
 
 /* ---------- pages over the table: the opening, the questions, the solution ---------- */
-function over(h) { var b = $("cbOver"); b.hidden = !h; put(b, h || ""); if (h) { b.scrollTop = 0; var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
+function over(h) { var b = $("cbOver"); b.hidden = !h; $("cbStage").classList.toggle("covered", !!h); put(b, h || ""); if (h) { b.scrollTop = 0; var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
 function opening(n) {
   ui.page = n; if (n >= C.open.length) { ui.page = -1; over(null); render(); return; }
   over('<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + txt(C.n) + '"><i class="cb-big" aria-hidden="true">' + C.ic + "</i><small>" + txt(E.PAPERS[C.paper].date) + "</small><h3>" + txt(C.n) + "</h3><p>" + txt(C.open[n]) + '</p><div class="cb-dots" aria-hidden="true">' + C.open.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "open:" + (n - 1)) : "") + btn(n < C.open.length - 1 ? L("Next", "Tiếp") + " ▶" : L("Investigate", "Bắt đầu điều tra") + " ▶", "open:" + (n + 1), "gold") + "</div></div>");
@@ -70,8 +70,8 @@ function result(n) {
 
 /* ---------- the map ---------- */
 function mapHtml() {
-  var pts = G.seen.map(function (v) { return E.PLACES[v.k]; }), ks = Object.keys(E.PLACES), P = ui.place && E.PLACES[ui.place];
-  /* the way you have gone; phones turn the map by a quarter, so x and y change places there */
+  var pts = G.seen.slice(-5).map(function (v) { return E.PLACES[v.k]; }), ks = Object.keys(E.PLACES), P = ui.place && E.PLACES[ui.place];
+  /* your last few steps (more would cover the names); phones turn the map by a quarter, so x and y change places there */
   var way = pts.length ? '<polyline points="' + pts.map(function (p) { return K.phone() ? (p.y + .5) * 100 + "," + (p.x + .5) * 100 : (p.x + .5) * 100 + "," + (p.y + .5) * 100; }).join(" ") + '"/>' : "";
   return '<svg viewBox="0 0 ' + (K.phone() ? "400 800" : "800 400") + '" preserveAspectRatio="none" aria-hidden="true">' + way + "</svg>" + ks.map(function (k) {
     var p = E.PLACES[k], b = E.been(G, k), n = G.seen.findIndex(function (v) { return v.k === k; }) + 1;
@@ -105,7 +105,7 @@ function clues() {
 }
 function directory() {
   function row(k) { var p = E.PLACES[k]; return '<li><button type="button" data-a="place:' + k + '" aria-pressed="' + (ui.place === k) + '"><i aria-hidden="true">' + (p.e || "🏠") + "</i><span><b>" + txt(E.name(k)) + (E.been(G, k) ? " ✓" : "") + "</b>" + (p.d ? "<small>" + txt(p.d) + "</small>" : "") + "</span></button></li>"; }
-  var ks = Object.keys(E.PLACES); return "<h3>" + L("Places", "Địa điểm") + '</h3><ul class="cb-dir">' + ks.filter(function (k) { return !E.PLACES[k].who; }).map(row).join("") + "</ul><h3>" + L("People at home", "Nhà riêng") + '</h3><ul class="cb-dir two">' + ks.filter(function (k) { return E.PLACES[k].who; }).sort(function (a, b) { return T(E.name(a)).localeCompare(T(E.name(b))); }).map(row).join("") + "</ul>";
+  var ks = Object.keys(E.PLACES); return "<h3>" + L("Places", "Địa điểm") + '</h3><ul class="cb-dir">' + ks.filter(function (k) { return !E.PLACES[k].who; }).map(row).join("") + "</ul><h3>" + L("People at home", "Nhà riêng") + '</h3><ul class="cb-dir two">' + ks.filter(function (k) { return E.PLACES[k].who; }).sort(function (a, b) { var x = T(E.name(a)), y = T(E.name(b)); return x < y ? -1 : x > y ? 1 : 0; }).map(row).join("") + "</ul>";
 }
 var TABS = [["map", "🗺️", ["Map", "Bản đồ"]], ["book", "📖", ["Story", "Diễn biến"]], ["paper", "📰", ["Paper", "Báo"]], ["clues", "🧩", ["Clues", "Manh mối"]], ["dir", "📇", ["Directory", "Danh bạ"]]];
 function render() {
@@ -114,9 +114,11 @@ function render() {
   $("cbStage").dataset.pane = ui.pane;
   put($("cbTop"), '<button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><b class="cb-name">' + C.ic + " " + txt(C.n) + '</b><span class="cb-lead" title="' + L("Leads used", "Đầu mối đã dùng") + '">👣 <b data-n="leads" data-c="' + n + '">' + n + "</b><small> " + L("leads", "đầu mối") + "</small></span>" +
     '<button type="button" class="cb-help" data-a="help"' + (G.used || G.done ? " disabled" : "") + ' title="' + txt(h.d) + '">' + pic(h.im) + "<span><b>" + txt(h.s) + "</b><small>" + (G.used ? L("used", "đã dùng") : txt(h.n)) + "</small></span></button>" + btn(G.done ? L("The result", "Kết quả") : L("Solve", "Phá án"), "solve", "gold"));
-  put($("cbMap"), mapHtml()); put($("cbBar"), placeBar());
+  /* a phone shows the map or the desk; the hidden one is left alone and drawn when its tab is opened */
+  var one = K.phone(), map = ui.pane === "map";
+  if (!one || map) { put($("cbMap"), mapHtml()); put($("cbBar"), placeBar()); }
   put($("cbTabs"), TABS.map(function (t) { return '<button type="button" class="cb-tab t-' + t[0] + '" data-a="pane:' + t[0] + '" aria-pressed="' + (ui.pane === t[0]) + '"><i aria-hidden="true">' + t[1] + "</i><b>" + T(t[2]) + "</b>" + (t[0] === "clues" ? "<em>" + G.got.length + "</em>" : "") + "</button>"; }).join(""));
-  put($("cbDesk"), ui.pane === "paper" ? paper() : ui.pane === "clues" ? clues() : ui.pane === "dir" ? directory() : book());
+  if (!one || !map) put($("cbDesk"), ui.pane === "paper" ? paper() : ui.pane === "clues" ? clues() : ui.pane === "dir" ? directory() : book());
 }
 function pane(p) { ui.pane = p; ui.msg = null; render(); $("cbDesk").scrollTop = 0; }
 function anim(el, k, ms, o) { if (el && FX.on()) el.animate(k, Object.assign({ duration: FX.dur(ms), easing: "cubic-bezier(.2,.8,.25,1)" }, o)); }
