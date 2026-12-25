@@ -64,7 +64,7 @@ var io=new IntersectionObserver(function(list){
 /* what is on the first screen is simply there, so a page can be read at once; the rest comes in as you reach it */
 function reveal(sel,look){
   $$(sel).forEach(function(el){
-    if(el.__mo||el.closest("#pgame,#school,#mvPlay,#clStage,#brStage,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
+    if(el.__mo||el.closest("#pgame,#school,#mvPlay,#clStage,#brStage,#vrStage,dialog")||(el.parentElement&&el.parentElement.closest(".mo-wait")))return;
     el.__mo=look;
     var r=el.getBoundingClientRect();
     if(!r.height||r.top>=innerHeight*.94){el.classList.add("mo-wait");io.observe(el)}

@@ -1,0 +1,96 @@
+/* The page where you choose a variant (variants.html): five tabs and one stage. Only the chosen scene is on the page's picture, so only
+   that one is drawn and moves; it moves with transform and opacity alone, and rests while it is out of sight (.rest, assets/variants.js). */
+.vr-wide{max-width:1180px}
+.vr-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0;font-weight:700}.vr-ask[hidden]{display:none}
+.vr-ask>div{display:flex;flex-wrap:wrap;gap:6px}.vr-ask .chip,.vr-music .chip{min-height:38px;padding:7px 14px;border-radius:999px;border-width:1px;border-style:solid;font:700 .92rem/1.2 var(--font-body);text-decoration:none;cursor:pointer}.vr-ask .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.vr-ask .vr-dice{background:var(--gold-bg);border-color:var(--gold)}
+.vr-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 0}
+.vr-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:8px 6px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface);color:var(--fg);text-decoration:none;text-align:center;font-family:var(--font-display);transition:transform .16s,opacity .16s;transform:translateY(5px)}
+.vr-tab .ico{line-height:0;color:var(--accent)}.vr-tab .ico svg{width:24px;height:24px}
+.vr-tab:hover{transform:translateY(1px)}
+.vr-tab[aria-selected="true"]{background:#161a2b;color:#fff;border-color:#161a2b;transform:none}.vr-tab[aria-selected="true"] .ico{color:#ffd28f}
+.vr-tab.no:not([aria-selected="true"]){opacity:.42}
+.vr-tab.spot{background:#ffd98a;color:#21140c;transform:translateY(-3px)}.vr-tab.spot .ico{color:#8f3b1e}
+.vr-stage{position:relative;overflow:hidden;border-radius:0 0 18px 18px;background:#161a2b;color:#fff;min-height:510px;box-shadow:0 18px 40px rgba(40,20,8,.28)}.vr-music #vrVol:empty{display:none}
+.js .vr-panel:not(.on){display:none}.js .vr-stage:not(.ready) .vr-panel:first-of-type{display:grid}
+.vr-panel{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:26px;align-items:center;min-height:510px;padding:30px 34px 66px;scroll-margin-top:90px}
+.vr-words{text-shadow:0 1px 3px rgba(0,0,0,.65)}
+.vr-words h2{margin:0;color:#fff;font-size:clamp(1.6rem,3.4vw,2.5rem);line-height:1.1}.vr-words p{margin:10px 0 0;max-width:58ch;line-height:1.5}
+.vr-words .vr-hook{font:700 clamp(1.05rem,1.8vw,1.28rem)/1.35 var(--font-display);color:#ffdf9e}
+.vr-words dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:16px 0 18px}.vr-words dt{font-size:.84rem;color:#d3d9ea}.vr-words dd{margin:0;font-weight:700;line-height:1.3}
+.vr-stage .vr-go{font-size:1.1rem;padding:13px 24px;background:#ffd98a;color:#21140c;border-color:#ffd98a;text-shadow:none}
+.vr-music{position:absolute;right:16px;bottom:14px;z-index:3;display:flex;flex-direction:row-reverse;align-items:center;gap:12px}.vr-music[hidden]{display:none}
+.vr-music .chip{background:rgba(10,12,24,.72);color:#fff;border-color:rgba(255,255,255,.4)}.vr-music .chip[aria-pressed="true"]{background:#ffd98a;color:#21140c;border-color:#ffd98a}
+.vr-music .vol{width:210px;padding:0 10px;border-radius:10px;background:rgba(10,12,24,.72)}.vr-music .vol input{accent-color:#ffd98a}
+.vr-cards{--px:0;--py:0;position:relative;height:340px}
+.vr-cards img{position:absolute;left:50%;top:50%;width:clamp(120px,16vw,196px);height:auto;border-radius:9px;box-shadow:0 14px 30px rgba(0,0,0,.6);transform:translate(-50%,-50%) translate(calc(var(--i)*62% + var(--px)*var(--i)*14px),calc(var(--py)*10px)) rotate(calc(var(--i)*9deg + var(--px)*4deg)) translateY(calc(var(--i)*var(--i)*14px));transition:transform .2s ease-out}
+.vr-cards img:nth-child(2){z-index:1}
+.vr-wipe{position:absolute;inset:-2px -30%;z-index:4;pointer-events:none;background:linear-gradient(100deg,transparent 0 8%,#ffd98a 8% 10%,#0b0d18 10% 90%,#ffd98a 90% 92%,transparent 92%)}
+
+/* ---------- the five scenes ---------- */
+.vr-scene{position:absolute;inset:0;z-index:-1;overflow:hidden}.vr-scene>*{position:absolute}.vr-scene svg{inset:0;width:100%;height:100%}
+/* keeps the words readable on any scene */
+.vr-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,22,.72),rgba(8,10,22,.54) 52%,rgba(8,10,22,.08))}
+.vr-multiverse .vr-scene{background:radial-gradient(circle at 78% 40%,#4d2a86,#1a1440 48%,#0b0d22)}
+.vs-lines path{fill:none;stroke:#7fd4ff;stroke-width:3;stroke-dasharray:640}.vs-lines path:nth-of-type(n+2){stroke:#c79bff}.vs-lines rect{fill:#141a3d;stroke:#7fd4ff;stroke-width:2}
+.vs-jump{fill:#ffe08a;offset-path:path("M60 190H120C190 190 190 90 270 90H330C390 90 390 30 460 30H610")}
+.vr-cluedo .vr-scene{background:linear-gradient(#10203a,#31425a 78%,#1b2433)}
+.vs-moon{width:92px;height:92px;border-radius:50%;right:9%;top:9%;background:radial-gradient(circle at 38% 36%,#fffbe6,#f3dfa2 60%,#d6bb72);box-shadow:0 0 60px 14px rgba(255,236,170,.35)}
+.vs-house path{fill:#0a101d}.vs-house rect{fill:#ffcf6b}.vs-house .door{fill:#4a2415}
+.vs-flash{inset:0;background:#dbe9ff;opacity:0}
+.vs-lens{width:150px;height:150px;right:24%;top:38%;border-radius:50%;border:5px solid #ffd98a;background:radial-gradient(circle,rgba(255,238,190,.34),rgba(255,238,190,.08))}
+.vs-lens::after{content:"";position:absolute;left:84%;top:84%;width:70px;height:12px;border-radius:6px;background:#ffd98a;transform:rotate(45deg);transform-origin:0 50%}
+.vr-royale .vr-scene{background:#160c14}
+.vs-half{inset:0}.vs-half.a{background:linear-gradient(120deg,#123c86,#1c58b8);clip-path:polygon(0 0,74% 0,58% 100%,0 100%)}.vs-half.b{background:linear-gradient(120deg,#8d1717,#3a0a12);clip-path:polygon(74.600% 0,100% 0,100% 100%,58.600% 100%)}
+.vs-beam{top:-10%;width:130px;height:130%;background:linear-gradient(rgba(255,255,255,.34),transparent 85%);clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);transform-origin:50% 0}.vs-beam.x{left:46%;rotate:14deg}.vs-beam.y{left:80%;rotate:-14deg}
+.vs-vs{right:2.5%;top:3%;font:800 clamp(3rem,8vw,6.500rem)/1 var(--font-display);color:#ffd98a;opacity:.9;transform:rotate(-8deg)}
+.vr-beika .vr-scene{background:linear-gradient(#0a1026,#24305a 70%,#3b3a5e)}
+.vs-city path{fill:#080c1a}.vs-city rect{fill:#ffcf6b}
+.vs-rain{inset:-40% -10%;background:repeating-linear-gradient(97deg,transparent 0 21px,rgba(190,215,255,.2) 21px 22px,transparent 22px 47px);-webkit-mask:repeating-linear-gradient(transparent 0 40px,#000 60px 110px,transparent 120px 160px);mask:repeating-linear-gradient(transparent 0 40px,#000 60px 110px,transparent 120px 160px)}
+.vs-rain.far{opacity:.55;scale:.7}
+.vr-scene .vs-crow{inset:auto;width:84px;height:42px;right:22%;top:15%;fill:#05070f}
+.vr-time .vr-scene{background:#14182a}
+.vs-era{top:0;bottom:0;width:34%}.vs-era.p{left:0;background:linear-gradient(#5b3d1d,#2e1d0e)}.vs-era.n{left:33.300%;background:linear-gradient(#1b4b5b,#10252f)}.vs-era.f{left:66.600%;background:linear-gradient(#4b2a8c,#141a4d)}
+.vr-scene .vs-clock{inset:auto;right:5%;top:50%;width:min(46%,440px);height:auto;aspect-ratio:1;translate:0 -50%}
+.vs-clock circle{fill:rgba(10,12,26,.45);stroke:#ffd98a;stroke-width:4}.vs-clock path{stroke:#ffd98a;stroke-width:3;stroke-linecap:round}.vs-clock .h{stroke-width:7}.vs-clock .m{stroke-width:4}.vs-clock .c{fill:#ffd98a}
+
+/* movement: only with the site's animations on (html.mo) */
+@keyframes vsDraw{from{stroke-dashoffset:640}to{stroke-dashoffset:0}}
+@keyframes vsPop{from{opacity:0}to{opacity:1}}
+@keyframes vsJump{0%{offset-distance:0;opacity:0}8%,86%{opacity:1}100%{offset-distance:100%;opacity:0}}
+@keyframes vsLight{0%,44%{opacity:1}48%,76%{opacity:.1}80%,100%{opacity:1}}
+@keyframes vsFlash{0%,90%,94%,100%{opacity:0}91%{opacity:.55}96%{opacity:.35}}
+@keyframes vsLens{0%,100%{transform:translate(0,0)}30%{transform:translate(-120px,40px)}65%{transform:translate(110px,-46px)}}
+@keyframes vsSway{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}
+@keyframes vsVs{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(-8deg) scale(1.09)}}
+@keyframes vsRain{from{transform:translate(0,0)}to{transform:translate(-19.600px,160px)}}
+@keyframes vsCrow{0%{transform:translate(260px,30px)}100%{transform:translate(-900px,-50px)}}
+@keyframes vsFlap{from{scale:1 1}to{scale:1 .45}}
+@keyframes vsTurn{to{transform:rotate(360deg)}}
+@keyframes vsEra{0%,100%{opacity:.55}50%{opacity:1}}
+.mo .vs-lines path{animation:vsDraw 1.300s ease-out backwards}.mo .vs-lines path:nth-of-type(2){animation-delay:.4s}.mo .vs-lines path:nth-of-type(3){animation-delay:.8s}.mo .vs-lines path:nth-of-type(4){animation-delay:1.100s}
+.mo .vs-lines rect{animation:vsPop .3s calc(var(--n)*.14s + .3s) backwards}.mo .vs-jump{animation:vsJump 5s 1.800s infinite ease-in-out backwards}
+.mo .vs-house rect,.mo .vs-city rect{animation:vsLight calc(7s + var(--n)*1.300s) calc(var(--n)*-2.100s) infinite}
+.mo .vs-flash{animation:vsFlash 8s 1s infinite}.mo .vs-lens{animation:vsLens 11s infinite ease-in-out}
+.mo .vs-beam{animation:vsSway 3.600s infinite alternate ease-in-out}.mo .vs-beam.y{animation-duration:4.700s}.mo .vs-vs{animation:vsVs 1.600s infinite ease-in-out}
+.mo .vs-rain{animation:vsRain .8s infinite linear}.mo .vs-rain.far{animation-duration:1.300s}.mo .vs-crow{animation:vsCrow 13s infinite linear,vsFlap .32s infinite alternate ease-in-out}
+.mo .vs-clock .h,.mo .vs-clock .m{transform-origin:100px 100px;animation:vsTurn 60s infinite linear}.mo .vs-clock .m{animation-duration:5s}
+.mo .vs-era{animation:vsEra 6s infinite ease-in-out}.mo .vs-era.n{animation-delay:-4s}.mo .vs-era.f{animation-delay:-2s}
+.vr-stage.rest .vr-scene *{animation-play-state:paused!important}
+/* phones: one curtain of rain, no second beam, to spare the graphics chip */
+html.lite .vs-rain.far,html.lite .vs-beam.y{display:none}
+
+@media (max-width:860px){
+  .vr-panel{grid-template-columns:minmax(0,1fr);gap:6px;padding:16px 18px 70px;align-content:start}.vr-cards{order:-1;height:210px}.vr-cards img{width:118px}
+  .vr-scene::after{background:linear-gradient(rgba(8,10,22,.1),rgba(8,10,22,.76) 220px)}
+  .vr-scene svg:not(.vs-crow):not(.vs-clock){height:250px}.vr-scene .vs-clock{top:112px;width:230px;right:calc(50% - 115px)}.vs-lens{width:100px;height:100px;top:60px}
+  /* the button comes before the details, so it is on the first screen */
+  .vr-words{display:flex;flex-direction:column}.vr-words>p:not(.vr-hook){order:2}.vr-words dl{order:3;margin-bottom:0}.vr-words .vr-go{order:1;margin:14px 0 2px;align-self:start}
+  .vr-tab{flex-direction:column;gap:2px;font-size:.88rem}
+}
+@media (max-width:520px){
+  .vr-tabs{gap:3px}.vr-tab{min-height:60px;padding:7px 1px;font-size:.74rem;line-height:1.1}
+  .vr-words dl{gap:8px 12px;font-size:.92rem}.vr-words .vr-go{align-self:stretch;text-align:center}
+  .vr-panel{padding-bottom:14px}.vr-music{position:static;flex-direction:column;gap:8px;padding:0 18px 18px}.vr-music #vrVol{align-self:stretch}.vr-music .vol{width:auto;max-width:none}
+}
+

@@ -189,7 +189,7 @@ nav.top{padding:6px 16px 13px}
 body{padding-bottom:0;display:flex;flex-direction:column}
 main.wrap{width:100%;flex:1 0 auto;box-sizing:border-box}
 footer.site{flex:none;margin:20px calc(50% - 50vw) 0;padding:30px max(16px,calc((100vw - 1060px)/2)) 22px}
-.footcols{gap:10px 26px;grid-template-columns:1.3fr 1fr 1fr 1fr}
+.footcols{gap:10px 26px;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}
 footer.site p{margin:0 0 4px;font-size:.84rem;line-height:1.4}
 footer.site .footname{font-size:1.02rem}
 .footcols h2{font-size:.86rem;margin:0 0 3px}
@@ -450,3 +450,15 @@ html:not(.mo) .dr-dark{opacity:.8}.solved .dr-dark{opacity:0!important}
 
 /* very narrow phones */
 @media (max-width:340px){nav.top .wrap{gap:5px}nav.top .brand img{width:88px;height:33px}nav.top .langsw{padding-left:0}nav.top .langsw button{padding:6px 7px}nav.top .menubtn{padding:6px 8px;font-size:.88rem}.cc .btn{padding-left:4px;padding-right:4px;font-size:.72rem}}
+
+/* ---------- variants: the lit tab on their own pages, the way back, and the card on the home page ---------- */
+nav.top .navlinks a.here{color:#ffc98a;box-shadow:inset 0 -2px 0 #ffc98a;border-radius:0}
+@media (max-width:860px){nav.top.open .navlinks a.here{box-shadow:none;border-radius:8px;background:var(--surface2)}}
+.vr-back{display:inline-block;margin:8px 0 -6px;padding:4px 0;font-weight:700}
+.vr-home{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;align-items:center;margin:10px 0;padding:18px 22px;border-radius:14px;overflow:hidden;color:#fff;text-decoration:none;background:linear-gradient(110deg,#4b2a8c,#1b3f66 45%,#6d1a22)}
+.vr-home>span:last-child{display:grid;gap:8px;justify-items:start}.vr-home b{font:800 1.4rem/1.2 var(--font-display)}
+.vr-home .btn{font-style:normal}.tiles.one{grid-template-columns:minmax(0,1fr)}
+.vr-homefan{position:relative;height:150px}.vr-homefan img{position:absolute;left:50%;top:8px;width:96px;height:auto;border-radius:6px;box-shadow:0 8px 18px rgba(0,0,0,.5);transform:translateX(-50%) translateX(calc(var(--i)*52px)) rotate(calc(var(--i)*7deg)) translateY(calc(var(--i)*var(--i)*4px));transition:transform .25s}
+.mo .vr-home:hover img,.mo .vr-home:focus-visible img{transform:translateX(-50%) translateX(calc(var(--i)*66px)) rotate(calc(var(--i)*9deg)) translateY(calc(var(--i)*var(--i)*3px - 6px))}
+@media (max-width:640px){.vr-home{grid-template-columns:minmax(0,1fr);padding:14px 16px}.vr-homefan{height:128px}.vr-homefan img{width:84px}}
+@media (min-width:861px) and (max-width:1000px){nav.top .wrap{gap:6px}nav.top a.brand{margin-right:2px}nav.top .navlinks a,.navbtn{padding:8px 7px;font-size:.92rem}.navbtn::after{margin-left:6px}}

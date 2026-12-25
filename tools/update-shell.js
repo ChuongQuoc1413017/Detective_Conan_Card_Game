@@ -16,24 +16,28 @@ const PAGES = {
   "quiz.html": ["Quiz", "Đố vui", "Test what you remember of the Detective Conan Card Game rules, one question at a time."],
   "words.html": ["Glossary", "Từ điển", "Detective Conan Card Game terms explained, with the Japanese words printed on the cards."],
   "detective.html": ["Detective School", "Trường thám tử", "Five short courses on observation, body language, staying safe, learning and creativity, with activities and certificates."],
+  "variants.html": ["Variants", "Biến thể", "Five free games made from Detective Conan cards: time travel, a Cluedo whodunit, a boss battle and two investigation campaigns. Compare them and pick one."],
   "multiverse.html": ["Multiverse", "Đa vũ trụ", "An unofficial variant of the Detective Conan Card Game with time travel and branching timelines."],
   "cluedo.html": ["Cluedo Edition", "Phiên bản Cluedo", "An unofficial four-player variant that mixes the Detective Conan Card Game with a whodunit."],
   "royale.html": ["Battle Royale", "Battle Royale", "An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team."],
   "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan."],
   "about.html": ["About", "Giới thiệu", "Who made this unofficial Detective Conan Card Game guide, how to get in touch, and credits."]
 };
+const VARIANTS = ["multiverse.html", "cluedo.html", "royale.html", "beika.html"];
 const GROUPS = [
   { t: ["Learn", "Học luật"], p: ["course.html", "board.html", "turn.html", "actions.html", "demo.html", "quiz.html"] },
-  { p: ["practice.html"] }, { p: ["deck.html"] }, { p: ["strategy.html"] }, { p: ["words.html"] },
-  { t: ["More", "Thêm"], p: ["detective.html", "multiverse.html", "cluedo.html", "royale.html", "beika.html", "about.html"] }
+  { p: ["practice.html"] },
+  /* one tab for all of them: it leads to the page that describes the variants, and stays lit on their own pages */
+  { p: ["variants.html"], under: VARIANTS }, { p: ["deck.html"] }, { p: ["strategy.html"] }, { p: ["words.html"] },
+  { t: ["More", "Thêm"], p: ["detective.html", "about.html"] }
 ];
 const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">';
 const SITE = "https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/";
 const esc = s => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-const link = (f, cur) => `<a href="${f}"${f === cur ? ' aria-current="page"' : ""} data-vi="${PAGES[f][1]}">${PAGES[f][0]}</a>`;
+const link = (f, cur, here) => `<a href="${f}"${f === cur ? ' aria-current="page"' : here ? ' class="here"' : ""} data-vi="${PAGES[f][1]}">${PAGES[f][0]}</a>`;
 
 function nav(cur) {
-  const items = GROUPS.map((g, i) => !g.t ? link(g.p[0], cur) :
+  const items = GROUPS.map((g, i) => !g.t ? link(g.p[0], cur, (g.under || []).includes(cur)) :
     `<div class="navgrp${g.p.includes(cur) ? " here" : ""}"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm${i}" data-vi="${g.t[1]}">${g.t[0]}</button><div class="navmenu" id="navm${i}">${g.p.map(f => link(f, cur)).join("")}</div></div>`).join("\n");
   return `<nav class="top" aria-label="Main"><div class="wrap">
 <a class="brand" href="index.html"><img src="logo.jpeg" alt="Detective Conan Card Game guide, home"></a>
@@ -51,7 +55,8 @@ function footer() {
     <div class="footabout"><p class="footname">Conan TCG Primer</p><p data-vi="Hướng dẫn không chính thức cho trò chơi bài Thám tử lừng danh Conan, tạo bởi Quoc Chuong Nguyen.">An unofficial guide to the Detective Conan Trading Card Game, made by Quoc Chuong Nguyen.</p><p><a href="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game" target="_blank" rel="noopener" data-vi="Mã nguồn trên GitHub">Source code on GitHub</a></p></div>
     ${col("Learn", "Học luật", GROUPS[0].p, BOOK)}
     ${col("Play and build", "Chơi và xếp bài", ["practice.html", "deck.html", "strategy.html", "words.html"])}
-    ${col("More", "Thêm", GROUPS[5].p)}
+    ${col("Variants", "Biến thể", ["variants.html"].concat(VARIANTS))}
+    ${col("More", "Thêm", GROUPS[GROUPS.length - 1].p)}
   </div>
   <p class="legal" data-vi="Tài liệu học dựa trên &lt;a href=&quot;rule_manual_vi.pdf&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Sách luật chính thức (bản dịch tiếng Việt)&lt;/a&gt; bản 2.7. Trang này không do chủ sở hữu bản quyền làm ra hay bảo trợ. Chữ trên từng lá bài có thể thay đổi luật chung ở đây; sách luật và các phán quyết chính thức luôn được ưu tiên.">A study aid based on the <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.7. It is not made or endorsed by the rights holders. Card text can override the general rules here, and the official manual and rulings take priority.</p>
 </footer>`;
