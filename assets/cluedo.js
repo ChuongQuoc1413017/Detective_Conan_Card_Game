@@ -726,7 +726,7 @@ var ERR = {
 };
 function errText(e) { var x = ERR[e] || [e, e]; return L(x[0], x[1]); }
 
-var FX = window.ConanFX, K = window.ArenaKit;
+var FX = window.ConanFX, K = window.ArenaKit, SY = window.ConanScenery;
 function noUi() { return { attackFrom: null, switchFor: null, sel: null }; }
 var G = null, ui = noUi(), notes = {};
 var HUMAN = 0;
@@ -784,10 +784,12 @@ function newGame() {
   G = { s: st, busy: false, pending: null, seen: 0 };
   notes = {}; ui = noUi(); showResolve = null;
   closeModal(); $("clOver").hidden = true;
-  render();
-  nextTurn();
+  render(); if (!FX.on()) { nextTurn(); return; }
+  /* the case file is opened first; nobody moves before that */
+  var me = G; G.busy = true; render(); SY.file({ title: L("The Crystal Moon", "Viên Trăng Pha Lê"), sub: L("Who? With which trick? Where?", "Ai? Mánh gì? Ở đâu?"), ic: "🌕", stamp: L("Open", "Chưa phá") });
+  setTimeout(function () { if (G === me) nextTurn(); }, FX.dur(1500));
 }
-function openTable() { $("clStage").classList.remove("idle"); K.enter($("clStage"), { pages: pages, music: function () { return "manor"; }, onLeave: function () { $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+function openTable() { $("clStage").classList.remove("idle"); SY.set($("clStage"), "town"); K.enter($("clStage"), { pages: pages, music: function () { return "manor"; }, onLeave: function () { SY.clear(); $("clStage").classList.add("idle"); $("clResume").hidden = !G || !!G.s.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 /* the pages the ☰ menu offers during a game */
 function pages() {
   return [{ l: L("Case log", "Nhật ký vụ án"), h: function () { return '<ol class="cl-log">' + logRows().slice(-80).reverse().map(logLi).join("") + "</ol>"; } },
@@ -939,6 +941,7 @@ document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$
 function reveal(j, card) {
   openModal('<h3>🤫 ' + esc(seatName(j)) + L(" shows you…", " cho bạn xem…") + '</h3><div class="cl-reveal">' + clueCard(card) + "</div><p>" +
     L("So it is <b>not</b> in the case file. Your notebook is updated.", "Vậy lá này <b>không</b> nằm trong hồ sơ vụ án. Sổ tay đã được cập nhật.") + '</p><div class="cl-mbar"><button type="button" class="cl-b go" data-m="close">OK</button></div>');
+  SY.reveal($("clModal").querySelector(".cl-reveal .clc"));
 }
 function catName(id) { return [L("Suspect", "Nghi phạm"), L("Trick", "Mánh khóe"), L("Place", "Địa điểm")][E.cat(id)]; }
 
@@ -989,13 +992,13 @@ function renderBoard() {
     var pawns = "";
     for (var pi = 0; pi < 4; pi++) if (st.pos[pi] === cell) pawns += '<span class="cl-pw" data-u="w' + pi + '" data-z="b">' + face(st.P[pi].key, "sm" + (st.turn === pi ? " turn" : ""), SEAT_COL[pi], pLabel(pi)) + "</span>";
     var mark = hq ? "" : noteMark(E.placeAt(cell));
-    h += '<div class="cl-room' + (hq ? " hq" : "") + (go ? " go" : "") + (cell === here ? " here" : "") + '" data-room="' + cell + '" title="' + esc(hq ? L("Accuse here", "Buộc tội ở đây") : R.d[li()]) + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
+    h += '<div class="cl-room' + (hq ? " hq" : " r-" + CLUE_ART[6 + E.GRID[cell]]) + (go ? " go" : "") + (cell === here ? " here" : "") + '" data-room="' + cell + '" title="' + esc(hq ? L("Accuse here", "Buộc tội ở đây") : R.d[li()]) + '"' + (go ? ' role="button" tabindex="0" data-move="' + cell + '" aria-label="' + esc(L("Move to ", "Đi tới ") + (hq ? L("Police HQ", "Sở cảnh sát") : R.n[li()])) + '"' : "") + ">" +
       '<div class="cl-rt"><span class="cl-re">' + (hq ? "🚓" : R.e) + "</span><b>" + (hq ? L("Police HQ", "Sở cảnh sát") : esc(R.n[li()])) + "</b>" + mark + "</div>" +
       '<p class="cl-rs">' + (hq ? L("📣 accuse", "📣 buộc tội") : esc(R.s[li()])) + "</p>" +
       (hq ? '<div class="cl-env" title="' + esc(L("Case file: 1 suspect, 1 trick, 1 place", "Hồ sơ vụ án: 1 nghi phạm, 1 mánh, 1 địa điểm")) + '">✉️ ❓❓❓</div>' : "") +
       '<div class="cl-pawns">' + pawns + "</div></div>";
   }
-  $("clBoard").innerHTML = h;
+  K.put($("clBoard"), h); /* only what has changed: the pictures of the rooms stay */
 }
 function cluesHtml() {
   return '<p>' + L("You hold these, so they are not in the case file.", "Bạn giữ các lá này, nên chúng không nằm trong hồ sơ vụ án.") + '</p><div class="cl-reveal">' + G.s.P[HUMAN].clues.map(function (c) {
@@ -1088,6 +1091,9 @@ function render() {
   if (!G) return;
   K.mood(G, G.s.P.map(function (P, pi) { return { sol: P.ph === "solution", near: !G.s.over && P.lv - P.ev.length <= 1, mine: pi === HUMAN }; }));
   K.redraw($("clTable"), "table", function () { [1, 2, 3].forEach(renderRival); renderBoard(); renderMe(); });
+  /* whoever has moved leaves footprints on the board */
+  if (G.at && K.on()) G.s.pos.forEach(function (c, i) { if (G.at[i] !== c) SY.walk($("clBoard").querySelector('[data-room="' + G.at[i] + '"]'), $("clBoard").querySelector('[data-room="' + c + '"]')); });
+  G.at = G.s.pos.slice();
   renderActs(); renderNotes(); renderLog(); renderSheet();
   $("clStatus").textContent = statusText();
   var t = G.s.turn; $("clTurn").innerHTML = face(G.s.P[t].key, "xs", SEAT_COL[t], pLabel(t)) + " " + esc(t === HUMAN ? L("Your turn", "Lượt của bạn") : seatName(t)) + " · " + L("Round ", "Vòng ") + G.s.round;
@@ -1112,7 +1118,7 @@ function finish() {
   box.querySelector("p").innerHTML = esc((me ? L("You won ", "Bạn thắng ") : seatName(o.w) + L(" won ", " thắng ")) + why + ".") + "<br>" + L("The case file held:", "Hồ sơ vụ án gồm:") +
     '<span class="cl-reveal">' + cf.map(function (c) { return clueCard(c); }).join("") + "</span>";
   box.hidden = false; $("clFlash").hidden = true;
-  if (K.on()) FX.sound(me ? "win" : "lose");
+  if (K.on()) { FX.sound(me ? "win" : "lose"); SY.stamp(box.querySelector(".cl-overbox"), me ? L("Case closed", "Đã phá án") : L("Too late", "Quá muộn"), me ? "good" : "sad"); }
 }
 var flashT = null;
 function flash(msg, good) { var f = $("clFlash"); f.textContent = msg; f.className = "cl-flash" + (good ? " ok" : ""); f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, 3200); }
@@ -1193,6 +1199,7 @@ var DECK_COLOR = { conan: ["Blue deck", "Bộ bài xanh dương"], org: ["Black 
   kid: ["White deck", "Bộ bài trắng"], akai: ["Red deck", "Bộ bài đỏ"], amuro: ["Yellow deck", "Bộ bài vàng"] };
 function renderPicks() {
   var k = $("clDeck").value, nm = E.SUS[k].n[li()];
+  SY.hero($("clHero"), "town", L("Beika Town · four detectives, one thief", "Phố Beika · bốn thám tử, một tên trộm"), L("The Crystal Moon is gone!", "Viên Trăng Pha Lê đã biến mất!"));
   $("clPicks").innerHTML = K.tiles(Object.keys(DECKS).map(function (q) { return { k: q, name: E.SUS[q].n[li()], color: DECKS[q].color }; }), k);
   $("clAbout").className = "pm-about dk-" + DECKS[k].color;
   $("clAbout").innerHTML = "<p><b>" + esc(nm) + "</b> · " + esc(L(DECK_COLOR[k][0], DECK_COLOR[k][1])) + "</p><p>" + L("You play this character's deck, and they are also one of the suspects. The three bots take three of the others.", "Bạn chơi bộ bài của nhân vật này, và họ cũng là một nghi phạm. Ba bot lấy ba nhân vật khác.") + "</p>";

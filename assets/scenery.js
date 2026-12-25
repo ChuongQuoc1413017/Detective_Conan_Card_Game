@@ -1,4 +1,4 @@
-/* Living backdrops and story effects for Beika After Dark, One Case in Three Times and the Beika Casebook.
+/* Living backdrops and story effects for all variants: Multiverse, Cluedo, Battle Royale, Beika After Dark, One Case in Three Times and the Casebook.
    Every picture is drawn here (no files to load). Only transform and opacity are animated, so the graphics chip does all the work;
    phones get half as many moving parts, and with Animations off everything stands still.
    ConanScenery.set(box, name): puts the scenery behind what is in the box. The rest are short effects; each cleans up after itself. */
@@ -29,6 +29,12 @@ function lotus(x, y, s) { var d = ""; [-1.25, -.65, 0, .65, 1.25].forEach(functi
 /* n little things that move by themselves, each with its own place, speed and delay */
 function bits(n, seed, html) { var r = dice(seed), h = ""; if (LITE) n = Math.ceil(n / 2); for (var i = 0; i < n; i++) h += '<i style="--x:' + (r() * 100).toFixed(1) + "%;--y:" + (r() * 100).toFixed(1) + "%;--s:" + (.5 + r()).toFixed(2) + ";--t:" + (7 + r() * 9).toFixed(1) + "s;--d:-" + (r() * 16).toFixed(1) + 's">' + (html || "") + "</i>"; return '<div class="sy-bits">' + h + "</div>"; }
 
+/* people in a row, seen from behind */
+function crowd(seed, step, y) { var r = dice(seed), d = "", x = -20; while (x < W + 20) { var s = step * (.8 + r() * .4), t = y - r() * 16; d += "M" + (x - s * .55).toFixed(0) + " " + H + "V" + (t + s * .8).toFixed(0) + "q" + (s * .55).toFixed(0) + " " + (-s * .5).toFixed(0) + " " + (s * 1.1).toFixed(0) + " 0V" + H + "zM" + (x - s * .27).toFixed(0) + " " + t.toFixed(0) + "a" + (s * .27).toFixed(1) + " " + (s * .32).toFixed(1) + " 0 1 0 " + (s * .54).toFixed(1) + " 0a" + (s * .27).toFixed(1) + " " + (s * .32).toFixed(1) + " 0 1 0 " + (-s * .54).toFixed(1) + " 0z"; x += s * (.9 + r() * .4); } return path(d); }
+/* two arms of stars */
+function galaxy() { var r = dice(77), d = "", i, k; for (k = 0; k < 2; k++) for (i = 0; i < 260; i++) { var a = i * .021 + k * 3.1416, q = 10 + i * .68, j = 10 + i * .13; d += "M" + (200 + Math.cos(a) * q + (r() - .5) * j).toFixed(1) + " " + (200 + Math.sin(a) * q + (r() - .5) * j).toFixed(1) + "h.1"; } return '<svg class="sy-galaxy" viewBox="0 0 400 400">' + path(d) + "</svg>"; }
+/* a phantom thief on his glider crosses the sky now and then */
+var GLIDER = '<svg class="sy-glider" viewBox="0 0 120 60"><path d="M0 26 60 4l60 22-46 4-14-9-14 9z"/><path class="kid" d="M56 22h8l3 24-7 8-7-8z"/></svg>';
 var ORB = '<b class="sy-orb"></b>';
 var PLACES = {
   /* Beika after dark: the moon, crows, a city that does not sleep */
@@ -39,6 +45,17 @@ var PLACES = {
   present: function () { return ORB + bits(12, 9) + svg("far", town(23, 40, 70, 165, 0, 4)) + '<div class="sy-tram"></div>' + svg("near", town(41, 70, 26, 64, 0, 2)); },
   /* ten years from now: a grid, a ring and drones */
   future: function () { return '<div class="sy-ring"></div>' + svg("far", town(37, 44, 60, 175, 0, 3)) + '<div class="sy-grid"></div>' + bits(8, 13) + '<div class="sy-scan"></div>'; },
+  /* the town on the Cluedo board: the Crystal Moon above it, and searchlights that look for a thief */
+  town: function () { return ORB + bits(12, 31) + '<div class="sy-search"></div><div class="sy-search two"></div>' + GLIDER + svg("far", town(43, 36, 50, 120, 1, 3)) + svg("near", town(47, 60, 24, 66, 1, 3)); },
+  /* the Multiverse: a galaxy, and sparks that travel along the timelines */
+  cosmos: function () { return '<div class="sy-nebula"></div>' + galaxy() + '<svg class="sy-threads" viewBox="0 0 800 400" preserveAspectRatio="none">' + path("M-10 210C160 210 220 120 380 120S640 60 810 60M-10 210H810M-10 210C200 210 260 300 420 300S680 350 810 350") + "</svg>" + bits(22, 53) + '<u class="sy-comet"></u><u class="sy-comet two"></u>'; },
+  /* the six scenes of Battle Royale */
+  moon: function () { return ORB + bits(14, 61) + GLIDER + '<div class="sy-cloud"></div>' + svg("near", town(67, 54, 30, 104, 1, 3)); },
+  locked: function () { return '<div class="sy-candle"></div><div class="sy-candle two"></div>' + svg("near", path("M0 " + H + "v-34h800v34zM300 186V34q0 -12 12 -12h176q12 0 12 12v152z") + path("M322 52h70v52h-70zM408 52h70v52h-70zM322 118h70v54h-70zM408 118h70v54h-70z", ' class="panel"') + '<circle class="lit" cx="484" cy="112" r="5"/>' + path("M481 122l-2 14h10l-2 -14z", ' class="lit"')) + bits(10, 71); },
+  crowd: function () { return svg("far", town(73, 44, 90, 185, 0, 5)) + '<div class="sy-lamps"></div>' + svg("row2", crowd(79, 44, 158)) + svg("row1", crowd(83, 62, 176)); },
+  storm: function () { return '<div class="sy-flash"></div><div class="sy-cloud"></div>' + svg("far", town(89, 40, 60, 140, 0, 2)) + svg("near", town(97, 60, 26, 70, 1, 2)) + bits(26, 8); },
+  ball: function () { return '<div class="sy-chandelier"><svg viewBox="0 0 200 130">' + path("M97 0h6v46h-6zM30 74q70 40 140 0l-6 16q-64 34 -128 0zM60 52q40 22 80 0l-5 12q-35 16 -70 0z") + path("M34 58h7v18h-7zM66 66h7v18h-7zM97 70h7v18h-7zM128 66h7v18h-7zM160 58h7v18h-7z", ' class="lit"') + "</svg></div>" + '<div class="sy-drape"></div><div class="sy-drape right"></div>' + bits(18, 101) + svg("row1", crowd(103, 58, 182)); },
+  chase: function () { return ORB + svg("far", town(107, 40, 60, 160, 0, 4)) + '<div class="sy-police"></div><div class="sy-rail"></div><div class="sy-road"></div>'; },
   beika: function () { return bits(12, 21); },
   kyoto: function () { return ORB + svg("far", hills(3, 3, 70, 120)) + svg("near", pagoda(620, 120) + town(13, 60, 24, 50, 1, 2) + path("M130 " + H + "v-84h9v84zM205 " + H + "v-84h9v84zM112 128q60 -14 120 0l4 -13q-64 -14 -128 0zM126 150h92v-7h-92z")) + bits(18, 5); },
   london: function () { return ORB + svg("far", town(19, 38, 50, 105, 1, 2)) + svg("near", path("M596 " + H + "V84h-5V74h7L618 22l20 52h7v10h-5V" + H + "z") + '<circle class="lit" cx="618" cy="98" r="12"/>' + town(31, 58, 26, 60, 1, 3)) + '<div class="sy-fog"></div><div class="sy-fog two"></div>' + bits(6, 2); },
@@ -56,6 +73,11 @@ function set(box, name, m) {
 
 /* the Animations switch counts at once, also in a menu that is not drawn again */
 document.addEventListener("click", function () { setTimeout(function () { var off = !FX.on(); document.querySelectorAll(".sy").forEach(function (e) { e.classList.toggle("still", off); }); }, 0); });
+
+/* the window above a start menu: the scene, and two lines under it */
+function hero(box, name, small, big) {
+  if (!box) return; set(box, name); var c = box.querySelector(".sy-cap"); if (!c) { c = document.createElement("div"); c.className = "sy-cap"; c.innerHTML = "<small></small><b></b>"; box.appendChild(c); } c.firstChild.textContent = small; c.lastChild.textContent = big;
+}
 
 /* ---------- short effects ---------- */
 function put(cls, html) { var l = document.getElementById("fxlayer"); if (!l) { l = document.createElement("div"); l.id = "fxlayer"; l.setAttribute("aria-hidden", "true"); document.body.appendChild(l); } var e = document.createElement("div"); e.className = cls; e.innerHTML = html || ""; l.appendChild(e); return e; }
@@ -93,8 +115,16 @@ function walk(a, b) {
   if (!FX.on()) return; var p = FX.rectOf(a), q = FX.rectOf(b); if (!p || !q) return; var x = p.x + p.w / 2, y = p.y + p.h / 2, dx = q.x + q.w / 2 - x, dy = q.y + q.h / 2 - y, L = Math.hypot(dx, dy), n = Math.min(LITE ? 7 : 12, Math.floor(L / 34)), g = Math.atan2(dy, dx);
   for (var i = 1; i <= n; i++) { var k = i / (n + 1), o = (i % 2 ? 1 : -1) * 7, e = put("sy-foot"); e.style.cssText = "left:" + (x + dx * k - Math.sin(g) * o) + "px;top:" + (y + dy * k + Math.cos(g) * o) + "px;rotate:" + (g * 57.3 + 90) + "deg"; run(e, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: .9, transform: "none", offset: .15 }, { opacity: .9, offset: .6 }, { opacity: 0, transform: "none" }], 1100, { delay: FX.dur(i * 55) }).onfinish = (function (e) { return function () { e.remove(); }; })(e); }
 }
+/* the scene of the battle changes: three bands sweep over the table and say where you are now */
+function sweep(o) {
+  if (!FX.on()) return; var old = document.querySelector(".sy-sweep"); if (old) old.remove(); var e = put("sy-sweep", "<i></i><i></i><i></i><b><u>" + esc(o.ic) + "</u>" + esc(o.title) + "</b>"), b = e.lastChild;
+  e.querySelectorAll("i").forEach(function (x, n) { run(x, [{ transform: "translateX(-130%) skewX(-18deg)" }, { transform: "translateX(0) skewX(-18deg)", offset: .36 }, { transform: "translateX(0) skewX(-18deg)", offset: .6 }, { transform: "translateX(130%) skewX(-18deg)" }], 1050, { delay: FX.dur(n * 60), easing: "ease-in-out" }); });
+  run(b, [{ transform: "translateX(-40px) scale(.9)", opacity: 0 }, { transform: "none", opacity: 1, offset: .35 }, { transform: "none", opacity: 1, offset: .65 }, { transform: "translateX(50px)", opacity: 0 }], 1100); FX.sound("swoosh"); gone(e, 1260);
+}
+/* a stamp over something that is about to be drawn again */
+function mark(r, text, cls) { if (!FX.on() || !r) return; var e = put("sy-mark", '<span class="sy-stamp ' + (cls || "") + '">' + esc(text) + "</span>"); e.style.cssText = "left:" + (r.x + r.w / 2) + "px;top:" + (r.y + r.h / 2) + "px"; run(e, [{ transform: "scale(3)", opacity: 0 }, { transform: "scale(.94)", opacity: 1, offset: .22 }, { transform: "none", opacity: 1, offset: .75 }, { transform: "none", opacity: 0 }], 1500, { easing: "ease-in" }); gone(e, 1550); }
 /* a rubber stamp comes down on something */
-function stamp(box, text, cls) { if (!box) return; var e = document.createElement("span"); e.className = "sy-stamp " + (cls || ""); e.setAttribute("aria-hidden", "true"); e.textContent = text; box.appendChild(e); if (FX.on()) { run(e, [{ transform: "rotate(-11deg) scale(3.4)", opacity: 0 }, { transform: "rotate(-11deg) scale(.94)", opacity: 1, offset: .7 }, { transform: "rotate(-11deg) scale(1)", opacity: 1 }], 420, { delay: FX.dur(500), easing: "ease-in" }); setTimeout(function () { FX.sound("clash"); if (box.isConnected) FX.shake(box); }, FX.dur(800)); } }
+function stamp(box, text, cls) { if (!box) return; var was = box.querySelector(":scope > .sy-stamp"); if (was) was.remove(); var e = document.createElement("span"); e.className = "sy-stamp " + (cls || ""); e.setAttribute("aria-hidden", "true"); e.textContent = text; box.appendChild(e); if (FX.on()) { run(e, [{ transform: "rotate(-11deg) scale(3.4)", opacity: 0 }, { transform: "rotate(-11deg) scale(.94)", opacity: 1, offset: .7 }, { transform: "rotate(-11deg) scale(1)", opacity: 1 }], 420, { delay: FX.dur(500), easing: "ease-in" }); setTimeout(function () { FX.sound("clash"); if (box.isConnected) FX.shake(box); }, FX.dur(800)); } }
 /* a number counts up to what it is */
 function count(e, to) { if (!e || !FX.on() || to < 1) return; var t0 = performance.now(), T = FX.dur(900); e.textContent = 0; (function tick(t) { var k = Math.min(1, Math.max(0, (t - t0) / T)); if (!e.isConnected) return; e.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); })(t0); setTimeout(function () { e.textContent = to; }, T + 120); }
 /* the lines of a text come one sentence after another, as if somebody were telling it */
@@ -105,5 +135,5 @@ function reveal(e) { if (e && FX.on()) run(e, [{ transform: "perspective(700px) 
 /* whoever leaves the table takes the effects along */
 function clear() { var l = document.getElementById("fxlayer"); if (l) l.querySelectorAll(":scope > [class^='sy-']").forEach(function (e) { e.remove(); }); }
 
-window.ConanScenery = { set: set, clear: clear, file: file, clock: clock, feathers: feathers, string: string, walk: walk, stamp: stamp, count: count, tell: tell, reveal: reveal, names: Object.keys(PLACES) };
+window.ConanScenery = { hero: hero, sweep: sweep, mark: mark, set: set, clear: clear, file: file, clock: clock, feathers: feathers, string: string, walk: walk, stamp: stamp, count: count, tell: tell, reveal: reveal, names: Object.keys(PLACES) };
 })();

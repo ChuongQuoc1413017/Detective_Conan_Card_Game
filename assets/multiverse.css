@@ -125,3 +125,6 @@
   #mvBtns .btn,#mvBtns .btn:last-child{font-size:.92rem;min-height:46px}.mv-send .btn{min-height:44px;font-size:1rem}
   .arena .mvp .act-scroll,.arena .mv-status{font-size:1rem}
 }
+
+/* the galaxy shines through the map and between the panels */
+.arena .mv-stage{background:rgba(5,8,30,.3)}.mv-card-over{position:relative}.fxon .slot.ready .art{animation:none}

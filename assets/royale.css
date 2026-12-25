@@ -164,3 +164,5 @@ html[lang=vi] .cs-head small{font-family:'Nunito',sans-serif;font-size:.64rem}
 .br-menu .pm-seg button{min-height:36px}
 /* the list of stories is long: Play stays in view */
 @media (min-width:861px){.br-menu .pm-go{position:sticky;bottom:10px;z-index:3}.br-menu .pm-play{box-shadow:0 6px 18px rgba(40,20,8,.4)}}
+
+.br-overbox{position:relative}.arena .br-table .c-scene{background:rgba(8,12,34,.5)}

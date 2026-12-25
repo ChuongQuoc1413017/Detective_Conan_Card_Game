@@ -338,7 +338,9 @@ var LANG = (function () { try { var s = localStorage.getItem("conanLang"); if (s
 function L(en, vi) { return LANG === "vi" ? vi : en; }
 function T(p) { return p[LANG === "vi" ? 1 : 0]; }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
-var $ = function (id) { return document.getElementById(id); }, FX = window.ConanFX, K = window.ArenaKit;
+var $ = function (id) { return document.getElementById(id); }, FX = window.ConanFX, K = window.ArenaKit, SY = window.ConanScenery;
+/* the scenes of a battle as living backdrops */
+var SKY = { night: "moon", locked: "locked", crowd: "crowd", storm: "storm", masks: "ball", chase: "chase" };
 var ERR = {
   noev: ["Not enough evidence yet.", "Chưa đủ chứng cứ."], shifted: ["You already changed the scene this round.", "Bạn đã đổi hiện trường trong vòng này rồi."], out: ["This detective is out.", "Thám tử này đã bị loại."],
   used: ["This method was already used this round.", "Ngón nghề này đã dùng trong vòng này."], stunned: ["Stunned: no moves this round.", "Đang bị choáng: không thể hành động vòng này."], circ: ["The circumstance isn't right for this method.", "Chưa đúng hoàn cảnh để dùng ngón nghề này."],
@@ -390,6 +392,7 @@ function need() { return MODE === "story" ? (told().five ? 5 : 3) : $("brLevel")
 function menu() {
   var st = told(), N = need(), ult = N === 5; $("brUlt").hidden = $("brUlt").disabled = !!st; if (st && $("brLevel").value === "ultimate") $("brLevel").value = "normal";
   if (TEAM.length > N) TEAM.length = N;
+  if (st) SY.hero($("brHero"), SKY[st.scene] || "moon", STORIES[SI].ic + " " + T(STORIES[SI].title) + " · " + L("Chapter ", "Chương ") + (CH + 1), T(st.n)); else SY.hero($("brHero"), MODE === "gang" ? "chase" : "ball", L("Detectives Club", "Câu lạc bộ Thám tử"), MODE === "gang" ? L("Three criminals, one city", "Ba tội phạm, một thành phố") : L("Bring down the super boss", "Hạ gục siêu trùm"));
   $("brPickH").textContent = ult ? L("Choose five detectives", "Chọn năm thám tử") : L("Choose three detectives", "Chọn ba thám tử");
   $("brChap").hidden = !st;
   /* the stories, one under the other; the chosen one is open: its summary, then its chapters */
@@ -432,7 +435,7 @@ var AWAY = [];
 function sleep(ms) { return new Promise(function (r) { setTimeout(function () { if (K.on()) r(); else AWAY.push(r); }, ms); }); }
 /* five against five has its own piece; in a story, Kid's chapters keep his theme and the locked inn borrows the manor's waltz */
 function tune() { return G && G.T.length > 3 ? "ultimate" : G && G.tale && { framed: "calm", inn: "manor" }[G.tale.id] || "duel"; }
-function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, music: tune, changed: function () { hush(); render(); }, onLeave: function () { hush(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, music: tune, changed: function () { hush(); render(); }, onLeave: function () { hush(); SY.clear(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 function pages() {
   return (G && G.ch !== undefined ? [{ l: L("The story so far", "Câu chuyện đến giờ"), h: function () { var c = G.tale.ch[G.ch]; return "<p><b>" + esc(T(G.tale.title)) + "</b><br>" + esc(T(G.tale.sum)) + "</p><p><b>" + esc(T(c.n)) + "</b></p>" + c.pages.map(function (p) { return "<p>" + esc(T(p)) + "</p>"; }).join(""); } }] : []).concat([{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }]);
@@ -445,10 +448,11 @@ function newGame() {
   var v = $("brBoss").value, b = v === "random" ? E.BOSSES[Math.floor(Math.random() * 3)] : v, o = E.BOSSES.filter(function (k) { return k !== b; });
   var ch = told(), f = need() === 5 ? E.five(ch ? ch.lead : b, ch ? ch.aide : o[Math.floor(Math.random() * 2)]) : ch ? ch.foes : MODE === "gang" ? E.GANG : [b];
   G = E.newGame(TEAM, f, $("brLevel").value, 0, ch ? { scene: ch.scene, net: ch.net, hp: ch.hp } : null); G.fx.length = 0; G.low = {}; if (ch) { G.ch = CH; G.tale = STORIES[SI]; } busy = foeTurn = hurry = false; ui = { sel: "d0", ask: null }; $("brOver").hidden = true; line = null; render();
-  if (ch) pageUp(0); else opening();
+  if (ch) { pageUp(0); SY.file({ title: T(ch.n), sub: T(G.tale.title), ic: G.tale.ic, stamp: L("Chapter ", "Chương ") + (G.ch + 1) }); }
+  else if (!FX.on()) opening(); else { var me = G; SY.file({ title: L("Battle Royale", "Battle Royale"), sub: G.F.map(function (x) { return T(E.FOE[x.k].n); }).join(", "), ic: "⚔️", stamp: $("brLevel").selectedOptions[0].textContent }); setTimeout(function () { if (G === me && K.on()) opening(); }, FX.dur(1700)); }
 }
 function opening() {
-  var s = E.SCENES[G.scene]; FX.banner(L("Round 1", "Vòng 1"), s.e + " " + T(s.n), "me");
+  var s = E.SCENES[G.scene]; SY.sweep({ ic: s.e, title: T(s.n) });
   say(SAY.start[G.T.length > 3 ? "five" : G.F.length > 1 ? (G.F[0].boss ? G.F[0].k : G.F.length > 2 ? "gang" : "pair") : G.F[0].k], 2); render();
 }
 /* with ten cards on the table the villains move quicker, and "Speed up" plays the rest of their moves without waiting */
@@ -525,6 +529,8 @@ async function show(me) {
     else if (x.t === "deduce") { FX.sound("clash"); await FX.cutin({ side: "me", color: "#c99700", img: pic(E.DET[G.T[E.alive(G)[0]].k].im), name: L("There is only one truth!", "Sự thật luôn chỉ có một!"), gain: "", label: L("DEDUCTION", "SUY LUẬN CHUNG") }); }
     if (G !== me) return false;
   }
+  /* another scene: the bands sweep over the table, and behind them the place changes */
+  if (list.some(function (x) { return x.t === "scene"; }) && K.on() && FX.on()) { var P = E.SCENES[G.scene]; SY.sweep({ ic: P.e, title: (foeTurn ? L("Round ", "Vòng ") + G.round + (G.round >= G.net ? " 🕸️" : "") + " · " : "") + T(P.n) }); await pause(400); if (G !== me) return false; }
   render(); tell(list.filter(function (x) { return !early(x); }));
   list.forEach(function (x, n) {
     var t = null, o = null, cls = "bad";
@@ -533,7 +539,7 @@ async function show(me) {
     else if (x.t === "stun" || x.t === "skip") { o = el("f" + x.f); t = "💫"; cls = "good"; } else if (x.t === "stund") { o = el("d" + x.i); t = "💫"; } else if (x.t === "charge") { o = el("f" + x.f); t = "🎯"; }
     else if (x.t === "steal") { o = el("f" + x.f); t = "−" + x.n + " 🔎"; } else if (x.t === "guard") { o = el("d" + x.i); t = "🛡️"; cls = "good"; }
     if (o && t && K.on()) setTimeout(function () { FX.floatText(FX.rectOf(o.isConnected ? o : null) || null, t, cls); }, n * 90);
-    if (x.t === "ko" && K.on()) { var r = FX.rectOf(el(x.i !== undefined ? "d" + x.i : "f" + x.f)); FX.burst(r, "ko"); FX.sound("remove"); }
+    if (x.t === "ko" && K.on()) { var r = FX.rectOf(el(x.i !== undefined ? "d" + x.i : "f" + x.f)); FX.burst(r, "ko"); FX.sound("remove"); if (x.f !== undefined && x.i === undefined) SY.mark(r, L("Caught!", "Bị bắt!"), "good"); else SY.mark(r, L("Out", "Bị loại"), "bad"); }
     if (x.t === "heal") FX.sound("play"); if (x.t === "guard") FX.sound("guard");
   });
   /* Cases solved together share one announcement, and so do crimes */
@@ -566,7 +572,7 @@ async function endRound() {
   E.nextRound(G); if (!(await show(me))) return; busy = foeTurn = hurry = false;
   if (G.over) return finish();
   if (ui.sel.charAt(0) === "d" && G.T[+ui.sel.slice(1)].hp <= 0) ui.sel = "d" + E.alive(G)[0];
-  render(); if (K.on()) FX.banner(L("Round ", "Vòng ") + G.round, (G.by ? "🌀 " + esc(T(E.FOE[G.by].n)) + ": " : "") + E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n) + (G.round >= G.net ? " · 🕸️" : ""), "me");
+  render(); if (K.on() && G.by) FX.banner(L("Round ", "Vòng ") + G.round, (G.by ? "🌀 " + esc(T(E.FOE[G.by].n)) + ": " : "") + E.SCENES[G.scene].e + " " + T(E.SCENES[G.scene].n) + (G.round >= G.net ? " · 🕸️" : ""), "me");
 }
 function finish() {
   busy = foeTurn = hurry = false; ui.ask = null; render();
@@ -612,6 +618,7 @@ function render() {
   if (!G) return;
   var st = G, S = E.SCENES[st.scene], O = st.opts.map(function (k) { return E.SCENES[k]; }), dc = E.can(st, 0, "deduce"), sc = E.can(st, 0, "shift"), F = E.foes(st);
   K.mood(G, [{ sol: st.T.some(function (d) { return d.solved; }), mine: true, near: !st.over && F.length === 1 && st.F[F[0]].hp * 4 <= st.F[F[0]].max }, { sol: st.F.some(function (f) { return f.solved; }), mine: false, near: false }]);
+  if (K.on()) SY.set($("brStage"), SKY[st.scene] || "moon");
   K.redraw($("brTable"), "royale", function () {
     put($("brFoes"), K.scene(st.F.map(function (f, j) { return slot("f", j, f, E.FOE[f.k]); })));
     put($("brTeam"), K.scene(st.T.map(function (d, i) { return slot("d", i, d, E.DET[d.k]); })));

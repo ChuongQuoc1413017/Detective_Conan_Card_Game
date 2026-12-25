@@ -461,7 +461,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = E; retur
 if (typeof document === "undefined" || !document.getElementById("mvStage")) return;
 
 /* ============================== PAGE UI ============================== */
-var DECKS = window.MV_DECKS, FX = window.ConanFX, K = window.ArenaKit;
+var DECKS = window.MV_DECKS, FX = window.ConanFX, K = window.ArenaKit, SY = window.ConanScenery;
 var LANG = (function () { try { var s = localStorage.getItem("conanLang"); if (s === "vi" || s === "en") return s; } catch (e) {} return String(navigator.language || "en").toLowerCase().indexOf("vi") === 0 ? "vi" : "en"; })();
 function L(en, vi) { return LANG === "vi" ? vi : en; }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
@@ -510,9 +510,11 @@ function newGame(opened) {
   var f = $("mvFirst").value, first = f === "me" ? 0 : f === "them" ? 1 : Math.floor(Math.random() * 2);
   G = { s: E.newGame(DECKS, mine, theirs, first), mode: mode, human: 0, level: $("mvLevel").value, undo: [], moves: [], prevMoves: [], log: [], busy: false, branched: false };
   $("mvOver").hidden = true; clearUi(); focus = null; K.forget();
-  startTurn(true, opened !== true);
+  if (opened === true || !FX.on()) { startTurn(true, opened !== true); return; }
+  /* the case file is opened first; nobody moves before that */
+  var me = G; startTurn(true, false); SY.file({ title: L("Detective of the Multiverse", "Thám tử Đa vũ trụ"), sub: deckName(mine) + " – " + deckName(theirs), ic: "🌌", stamp: "L0" }); setTimeout(function () { if (G === me) startTurn(true, true); }, FX.dur(1500));
 }
-function openTable() { $("mvPlay").classList.remove("idle"); K.enter($("mvPlay"), { pages: pages, music: function () { return "worlds"; }, onLeave: function () { $("mvPlay").classList.add("idle"); PICS = {}; $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); }
+function openTable() { $("mvPlay").classList.remove("idle"); SY.set($("mvPlay"), "cosmos"); K.enter($("mvPlay"), { pages: pages, music: function () { return "worlds"; }, onLeave: function () { SY.clear(); $("mvPlay").classList.add("idle"); PICS = {}; $("mvResume").hidden = !G || !!G.s.over; setTimeout(resize, 0); } }); resize(); wake(); }
 /* the pages the ☰ menu offers during a game */
 function pages() {
   function part(sel) { return function () { return document.querySelector(sel).outerHTML; }; }
@@ -651,7 +653,7 @@ function finish() {
   box.querySelector("h3").textContent = title; box.querySelector("p").textContent = text; box.hidden = false;
   focus = { l: o.l, p: o.p }; focusBoard(o.l, o.p);
   render();
-  if (K.on()) FX.sound(meWon ? "win" : "lose");
+  if (K.on()) { FX.sound(meWon ? "win" : "lose"); SY.stamp(box.querySelector(".mv-card-over"), meWon ? L("Case closed", "Đã phá án") : L("Too late", "Quá muộn"), meWon ? "good" : "sad"); }
 }
 
 /* turns an engine log code into words */
@@ -881,15 +883,9 @@ function pickBoard(sx, sy) {
 }
 
 /* ---------- drawing ---------- */
-/* the map hangs on the same blue brick wall as the tables; each table is a dark mat with police tape */
-var BRICK = null, TAPE = null;
+/* the map floats in front of the galaxy (assets/scenery.js), so only the tables are painted here; each is a dark mat with police tape */
+var TAPE = null;
 function pattern(w, h, paint) { var c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")); return ctx.createPattern(c, "repeat"); }
-function bricks() {
-  return pattern(88, 44, function (g) {
-    g.fillStyle = "rgba(255,255,255,.012)"; g.fillRect(24, 3, 62, 18); g.fillRect(0, 25, 65, 17);
-    g.strokeStyle = "rgba(3,12,36,.6)"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 1); g.lineTo(88, 1); g.moveTo(0, 23); g.lineTo(88, 23); g.moveTo(22, 0); g.lineTo(22, 22); g.moveTo(66, 22); g.lineTo(66, 44); g.stroke();
-  });
-}
 function tapes() {
   return pattern(16, 16, function (g) {
     g.fillStyle = "#14130c"; g.fillRect(0, 0, 16, 16); g.fillStyle = "#a3891d";
@@ -969,12 +965,8 @@ function drawSide(b, pi, top, x, y) {
 function draw(now) {
   dirty = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (!BRICK) { BRICK = bricks(); TAPE = tapes(); }
-  var bg = ctx.createRadialGradient(VW * 0.5, VH * 0.5, 0, VW * 0.5, VH * 0.5, Math.max(VW, VH) * 0.75), dark = $("mvPlay").classList.contains("sol");
-  bg.addColorStop(0, dark ? "#0b1c46" : "#153c86"); bg.addColorStop(1, dark ? "#050c22" : "#0a1f4d");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
-  var wx = ((-cam.x * cam.z * 0.12) % 88 + 88) % 88 - 88, wy = ((-cam.y * cam.z * 0.12) % 44 + 44) % 44 - 44;
-  ctx.save(); ctx.translate(wx, wy); ctx.fillStyle = BRICK; ctx.fillRect(0, 0, VW + 88, VH + 44); ctx.restore();
+  if (!TAPE) TAPE = tapes();
+  ctx.clearRect(0, 0, VW, VH);
   ctx.globalAlpha = 1;
   if (!G) return;
   var st = G.s, z = cam.z, vw = viewer(), l, k;
@@ -1082,7 +1074,11 @@ function resize() {
   VW = r.width; VH = r.height; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); dirty = true;
   if (G && oldW && Math.abs(VW - oldW) > 40) { if (ui.travelFrom !== null) fitTrip(); else focusPlayable(false); snapCam(); }
 }
+/* it runs only while the table is open */
+var awake = false;
+function wake() { if (!awake) { awake = true; requestAnimationFrame(loop); } }
 function loop(now) {
+  if (!K.on()) { awake = false; return; }
   if (camT) {
     cam.x += (camT.x - cam.x) * 0.18; cam.y += (camT.y - cam.y) * 0.18; cam.z += (camT.z - cam.z) * 0.18;
     if (Math.abs(camT.x - cam.x) < 0.5 && Math.abs(camT.y - cam.y) < 0.5 && Math.abs(camT.z - cam.z) < 0.002) { cam = { x: camT.x, y: camT.y, z: camT.z }; camT = null; }
@@ -1166,6 +1162,7 @@ var DECK_ABOUT = { conan: ["Blue. Fast Swift and Assault attackers and many Cut-
   heiji: ["Green. Heiji, Kazuha and the Osaka police.", "Xanh lá. Heiji, Kazuha và cảnh sát Osaka."], kid: ["White. Kid, Makoto and Hakuba.", "Trắng. Kid, Makoto và Hakuba."], akai: ["Red. Akai and the FBI.", "Đỏ. Akai và FBI."], amuro: ["Yellow. Amuro, Public Security and the Tokyo police.", "Vàng. Amuro, Công an và cảnh sát Tokyo."] };
 function menu() {
   var k = $("mvDeck").value, duo = $("mvMode").value === "duo";
+  SY.hero($("mvHero"), "cosmos", L("Every table is a moment in time", "Mỗi bàn chơi là một khoảnh khắc thời gian"), L("Change the past, open a new timeline", "Đổi quá khứ, mở dòng thời gian mới"));
   $("mvPicks").innerHTML = K.tiles(Object.keys(DECKS).map(function (q) { return { k: q, name: deckName(q), color: DECKS[q].color }; }), k);
   $("mvAbout").className = "pm-about dk-" + DECKS[k].color;
   $("mvAbout").innerHTML = "<p><b>" + esc(deckName(k)) + "</b> · " + L("Partner", "Cộng sự") + ": " + esc(DECKS[k].partner.n) + "</p><p>" + esc(L(DECK_ABOUT[k][0], DECK_ABOUT[k][1])) + "</p>";
@@ -1192,7 +1189,6 @@ fillDeckSelects(); $("mvDeck").value = "conan"; $("mvOpp").value = "random"; men
 if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener("resize", resize);
 resize();
 newGame(true);
-requestAnimationFrame(loop);
 /* for checking from the browser console: MV.game() is the live game, MV.redraw() draws once and returns the time it took in ms */
 window.MV = { E: E, game: function () { return G; }, redraw: function () { var t0 = performance.now(); draw(); return performance.now() - t0; } };
 })();
