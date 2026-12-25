@@ -120,4 +120,9 @@ for (const S of STORIES) {
   });
   console.log("story " + S.id + ":", p.join(" ")); assert(p[0] > p[p.length - 1] - 5, S.id + " should get harder");
 }
+/* health that villains lose to a counter after your turn counts for Sato's Case as well */
+{
+  const st = E.newGame(["sato", "sera", "ran"], ["rum"], "normal", 9); st.F[0].plan = [{ t: "hit", i: 2, n: 1 }]; st.lost = 10; st.counter = 1; st.scene = "crowd"; st.F[0].al = 0;
+  E.endTurn(st); while (E.foeStep(st)); E.nextRound(st); assert(E.DET.sato.solve(st, 0)[0] >= 12); assert(!st.T[0].solved); E.endTurn(st); assert(st.T[0].solved);
+}
 console.log("Battle Royale: all checks passed.");

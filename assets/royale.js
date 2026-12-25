@@ -70,13 +70,13 @@ var E = (function () {
       s: ["Sera has Protected twice.", "Sera đã Bảo vệ 2 lần."], w: ["When Sera Protects, she also hits a villain for 2.", "Khi Bảo vệ, Sera còn đánh một kẻ xấu 2 sát thương."], solve: function (st, i) { return [st.T[i].shielded, 2]; },
       go: function (st, i) { st.counter = i; } },
     amuro: { n: ["Rei Furuya", "Rei Furuya"], im: "CT-D05/D05002", col: "yellow", hp: 10, at: 3, wit: 2, in: ["masks", "crowd"], aim: "foe",
-      m: ["Triple face", "Ba khuôn mặt"], c: ["At a Masquerade or in a Crowded street", "Trong Vũ hội hóa trang hoặc Phố đông"], d: ["A villain's next attack hits itself instead.", "Đòn kế tiếp của một kẻ xấu quay lại đánh chính nó."],
+      m: ["Triple face", "Ba khuôn mặt"], c: ["At a Masquerade or in a Crowded street", "Trong Vũ hội hóa trang hoặc Phố đông"], d: ["A villain's next attack this round hits itself instead.", "Đòn kế tiếp trong vòng này của một kẻ xấu quay lại đánh chính nó."],
       s: ["Investigate, Confront and Protect in one round.", "Trong một vòng có đủ Điều tra, Đối đầu và Bảo vệ."], w: ["Rei acts twice each round.", "Rei hành động hai lần mỗi vòng."], solve: function (st, i) { return [Math.max(st.T[i].trio, Object.keys(st.kinds).length), 3]; },
       go: function (st, i, t) { st.F[t].turned = 1; } },
     sato: { n: ["Miwako Sato", "Miwako Sato"], im: "CT-D05/D05012", col: "yellow", hp: 12, at: 3, wit: 2, aim: "", in: ["chase"],
       when: function (st) { return st.F.some(function (f) { return f.hp > 0 && f.stun; }); },
       m: ["All units, move in!", "Toàn đội, tiến vào!"], c: ["In a Car chase, or when a villain is stunned", "Trong Rượt đuổi, hoặc khi một kẻ xấu bị choáng"], d: ["Hit every villain for 2.", "Đánh mọi kẻ xấu 2 sát thương."],
-      s: ["Villains lose 12 health in one round.", "Kẻ xấu mất 12 máu trong một vòng."], w: ["Every detective Confronts 1 harder.", "Mọi thám tử Đối đầu mạnh hơn 1."], solve: function (st) { return [st.lost, 12]; },
+      s: ["Villains lose 12 health in one round.", "Kẻ xấu mất 12 máu trong một vòng."], w: ["Every detective Confronts 1 harder.", "Mọi thám tử Đối đầu mạnh hơn 1."], solve: function (st, i) { return [Math.max(st.lost, st.T[i].best || 0), 12]; },
       go: function (st, i) { st.F.forEach(function (f, j) { if (f.hp > 0) hitFoe(st, j, 2, i); }); } }
   };
 
@@ -233,7 +233,10 @@ var E = (function () {
       st.ev -= cost(st); st.F[t].open = 1; fx(st, { t: "deduce", f: t });
       say(st, "🔎 The team lays out its Deduction: " + fn(st, t, 0) + "'s alibi breaks!", "🔎 Cả đội trình bày Suy luận chung: chứng cứ ngoại phạm của " + fn(st, t, 1) + " sụp đổ!"); hitFoe(st, t, RULES.deduceDmg); return "";
     }
-    if (a === "shift") { st.ev -= shiftCost(st); st.shifted = 1; st.scene = st.opts.splice(t ? 1 : 0, 1)[0]; st.by = ""; offer(st); st.seen[st.scene] = 1; fx(st, { t: "scene" }); say(st, "The scene changes: " + SCENES[st.scene].n[0] + ".", "Đổi hiện trường: " + SCENES[st.scene].n[1] + "."); return ""; }
+    if (a === "shift") { st.ev -= shiftCost(st); st.shifted = 1; st.scene = st.opts.splice(t ? 1 : 0, 1)[0]; st.by = "";
+      /* a boss that wanted to drag you here picks another place */
+      st.F.forEach(function (f) { f.plan.forEach(function (p) { if (p.t === "drag" && p.k === st.scene) p.k = suits(st); }); });
+      offer(st); st.seen[st.scene] = 1; fx(st, { t: "scene" }); say(st, "The scene changes: " + SCENES[st.scene].n[0] + ".", "Đổi hiện trường: " + SCENES[st.scene].n[1] + "."); return ""; }
     var d = st.T[i], K = DET[d.k];
     if (a === "method") { d.used = 1; d.uses++; fx(st, { t: "method", i: i }); say(st, "✨ " + K.n[0] + ": " + K.m[0] + "!", "✨ " + K.n[1] + ": " + K.m[1] + "!", d.k); K.go(st, i, t); return ""; }
     d.left--; st.kinds[a] = 1;
@@ -264,14 +267,14 @@ var E = (function () {
     var x; while (st.q && st.q.length && !st.over) {
       x = st.q.shift(); var f = st.F[x.j], p = x.p; if (f.hp <= 0) continue;
       if (f.stun) { f.stun = 0; f.skip = 1; f.charged = 0; fx(st, { t: "skip", f: x.j }); say(st, fn(st, x.j, 0) + " is stunned and loses a move.", fn(st, x.j, 1) + " bị choáng và mất một nước đi."); return x; }
-      if (p.t === "drag") { st.forced = p.k; st.by = f.k; fx(st, { t: "drag", f: x.j, k: p.k }); say(st, "🌀 " + fn(st, x.j, 0) + " drags the battle to another scene: " + SCENES[p.k].n[0] + ".", "🌀 " + fn(st, x.j, 1) + " kéo trận đấu sang hiện trường khác: " + SCENES[p.k].n[1] + "."); alive(st).forEach(function (i) { if (!st.over) hitDet(st, i, p.n, x.j); }); return x; }
+      if (p.t === "drag") { st.forced = p.k; st.by = f.k; fx(st, { t: "drag", f: x.j, k: p.k }); say(st, "🌀 " + fn(st, x.j, 0) + " drags the battle to another scene: " + SCENES[p.k].n[0] + ".", "🌀 " + fn(st, x.j, 1) + " kéo trận đấu sang hiện trường khác: " + SCENES[p.k].n[1] + "."); alive(st).forEach(function (i) { if (!st.over && f.hp > 0) hitDet(st, i, p.n, x.j); }); return x; }
       if (p.t === "charge") { f.charged = 1; fx(st, { t: "charge", f: x.j }); say(st, fn(st, x.j, 0) + " takes careful aim…", fn(st, x.j, 1) + " đang ngắm kỹ…"); return x; }
       if (p.t === "steal") { var n = Math.min(st.ev, eff(st, p)); st.ev -= n; f.stole += n; fx(st, { t: "steal", f: x.j, n: n }); say(st, fn(st, x.j, 0) + " steals " + n + " evidence.", fn(st, x.j, 1) + " đánh cắp " + n + " chứng cứ."); return x; }
       if (p.t === "blast" && st.scene === "storm") { fx(st, { t: "wide", f: x.j }); say(st, fn(st, x.j, 0) + "'s aimed shot misses in the storm.", "Phát bắn đã ngắm của " + fn(st, x.j, 1) + " trượt trong giông bão."); return x; }
       if (f.turned) { f.turned = 0; fx(st, { t: "turned", f: x.j }); say(st, fn(st, x.j, 0) + "'s attack is turned against them!", "Đòn của " + fn(st, x.j, 1) + " quay lại chính mình!"); hitFoe(st, x.j, p.n + 1, undefined, true); return x; }
       var list = p.t === "sweep" ? alive(st) : [st.T[p.i] && st.T[p.i].hp > 0 ? p.i : target(st, x.j)];
       fx(st, { t: "attack", f: x.j, i: list[0], all: p.t === "sweep" });
-      list.forEach(function (i) { if (st.over || i < 0) return; var got = hitDet(st, i, p.n, x.j); var d = st.T[i]; if (p.t === "stun" && got && d.hp > 0 && !(d.k === "makoto" && d.solved)) { d.stun = 2; f.stuns++; fx(st, { t: "stund", i: i }); say(st, dn(st, i, 0) + " is stunned.", dn(st, i, 1) + " bị choáng."); } });
+      list.forEach(function (i) { if (st.over || i < 0 || f.hp <= 0) return; /* caught by a counter: the attack stops */ var got = hitDet(st, i, p.n, x.j); var d = st.T[i]; if (p.t === "stun" && got && d.hp > 0 && !(d.k === "makoto" && d.solved)) { d.stun = 2; f.stuns++; fx(st, { t: "stund", i: i }); say(st, dn(st, i, 0) + " is stunned.", dn(st, i, 1) + " bị choáng."); } });
       return x;
     }
     return false;
@@ -288,6 +291,7 @@ var E = (function () {
     }
     if (solved(st, "haibara")) alive(st).forEach(function (i) { heal(st, i, 1); });
     st.F.forEach(function (f) { if (f.hp > 0 && f.k === "vermouth" && f.solved) f.hp = Math.min(f.max, f.hp + 2); f.calm = -1; f.open = 0; f.turned = 0; });
+    st.T.forEach(function (d) { d.best = Math.max(d.best || 0, st.lost); }); /* what counters did in the villains' part of the round counts too */
     st.round++; st.lost = 0; st.smoke = 0; st.counter = -1; st.missed = 0; st.shifted = 0; st.kinds = {};
     st.T.forEach(function (d) { d.left = d.k === "amuro" && d.solved ? 2 : 1; d.used = 0; d.guard = 0; if (d.stun) d.stun--; });
     /* where the boss dragged the battle, or the first scene on offer */

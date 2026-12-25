@@ -178,8 +178,10 @@ function handCard(c, i, zone, q) {
     (zone === "hand" && X.c !== undefined ? '<em class="bk-cost">' + X.c + "</em>" : "") + (zone === "hand" ? '<span class="bk-ic">' + icons(c.c) + "</span>" : '<span class="bk-ic">' + (c.n !== undefined ? "×" + c.n : "") + (c.hp ? " ❤️" + c.hp : "") + (c.nv ? " 💙" + c.nv : "") + "</span>") + "<b>" + T(X.n) + "</b></button>";
 }
 function foeCard(f) { var F = D.FOE[f.k]; return '<button type="button" class="bk-c k-foe' + (sel && sel.k === "foe" && sel.v === f.id ? " on" : "") + '" data-a="foe:' + f.id + '" aria-label="' + esc(T(F.n)) + '"><span class="bk-art">' + (F.im ? pic(F.im) : "<i>" + F.e + "</i>") + '</span><span class="bk-ic">❤️' + f.hp + (f.tired ? " 💫" : "") + "</span><b>" + T(F.n) + "</b></button>"; }
+/* the chapter is in the campaign already and its result lies over a table that is not there any more */
+function closed() { return timed() && (!X || !X.w); }
 function render() {
-  if (!G) return; var S = E.cs(G), A = E.act(G), P = S.plan[G.plan], d = G.T[me], last = G.act === S.acts.length - 1, g = E.goal(G), need = E.needs(G), way = A.or || A;
+  if (!G || closed()) return; var S = E.cs(G), A = E.act(G), P = S.plan[G.plan], d = G.T[me], last = G.act === S.acts.length - 1, g = E.goal(G), need = E.needs(G), way = A.or || A;
   var q = G.ask && G.ask.t === "test" ? G.ask : null, swap = G.swap && !d.swapped;
   K.mood(G, [{ sol: last, mine: true, near: false }, { sol: G.plan === S.plan.length - 1, mine: false, near: P.d - G.doom < 3 }]);
   K.redraw($("bkTable"), "beika" + (timed() ? era : "") + me, function () {
@@ -283,7 +285,7 @@ async function showToken(t) {
 }
 async function after() {
   if (timed()) { X.w.st.forEach(function (s) { if (s !== G) s.fx = []; }); feed = X.w.news.splice(0); }
-  var list = G.fx.splice(0), tk = list.filter(function (x) { return x.t === "token"; }); sel = null; com = []; keep();
+  var list = G.fx.splice(0), tk = list.filter(function (x) { return x.t === "token"; }); sel = null; com = []; if (G.over && !timed()) book(); keep();
   busy = true; buttons(null, false); for (var n = 0; n < tk.length; n++) await showToken(tk[n]); busy = false; if (!G) return;
   if (G.ask && G.ask.i !== undefined && !G.T[G.ask.i].out) me = G.ask.i; if (G.T[me].out && !G.over) me = E.alive(G)[0];
   render(); if (!K.on()) return;
@@ -300,10 +302,11 @@ async function after() {
 }
 function doMove(a, x, y) { if (busy) return; var e = timed() ? TE.move(X, era, me, a, x, y) : E.move(G, me, a, x, y); if (e) { flash(errText(e)); return; } after(); }
 function reply(o) { if (busy || !G.ask) return; page(null); if (timed()) TE.answer(X, era, o); else E.answer(G, o); after(); }
-/* the case is written into the campaign once, then the result can be looked at again */
+/* the case is written into the campaign once and before anything is shown, so leaving or closing the page now can't lose it */
+function book() { if (done === G) return; E.finish(C, G); done = G; }
 function result(now) {
   if (timed()) { timeResult(now); return; }
-  if (!done) { E.finish(C, G); done = G; keep(); FX.sound(G.over.won ? "win" : "lose"); }
+  if (done !== G) { book(); keep(); } if (now) FX.sound(G.over.won ? "win" : "lose");
   var S = E.cs(G), o = G.over, end = C.cs >= D.CASES.length, fin = end ? E.ending(C) : null; if (fin) foundEnd(fin.id);
   var why = o.why === "out" ? L("No detective could go on.", "Không còn thám tử nào có thể tiếp tục.") : o.why === "time" && !o.won ? L("The plan was completed.", "Kế hoạch đã hoàn tất.") : "";
   setTimeout(function () { if (G !== done || !K.on()) return; sheet({ pic: '<span class="bk-face em huge">' + (o.won ? "🏆" : "🌫️") + "</span>", top: T(S.n), n: o.won ? L("Case solved!", "Phá được vụ án!") : L("The case slips away", "Vụ án tuột khỏi tay"), t: (why ? why + " " : "") + T(o.won ? S.win : S.safe && G.act > 1 ? S.safe : S.lose), more: '<p class="bk-xp">+' + o.xp + " ⭐ " + L("experience for everyone", "kinh nghiệm cho mỗi người") + "</p>" + (end ? '<div class="bk-fin"><small>' + fin.ic + " " + mood(fin.mood) + "</small><b>" + T(fin.n) + "</b><p>" + T(fin.t) + "</p></div>" : ""), b: btn(end ? L("Finish the campaign", "Kết thúc chiến dịch") : L("Prepare for the next case ▶", "Chuẩn bị cho vụ sau ▶"), "leave", "", "gold") + btn(L("Look at the table", "Xem bàn chơi"), "shut") }); }, now && FX.on() ? FX.dur(700) : 0);
@@ -330,6 +333,7 @@ function hint() {
 }
 $("bkStage").addEventListener("click", function (e) {
   var b = e.target.closest("[data-a]"); if (!b || !G || b.closest(".ar-sheet")) return; if (b.getAttribute("aria-disabled") === "true") { if (b.title) flash(b.title); return; }
+  if (closed() && b.dataset.a !== "leave") return;
   var p = b.dataset.a.split(":"), a = p[0], v = p[1], num = function (x) { return x === undefined ? x : /^\d+$/.test(x) ? +x : x; };
   if (a === "intro") { if (+v < E.cs(G).pages.length) intro(+v); else { page(null); render(); } return; }
   if (a === "chapter") { chapter(); return; } if (a === "era") { if (busy || (G.ask && G.ask.t === "test") || +v === era) { if (+v === era && G.over) page(null); return; } toEra(+v); return; }

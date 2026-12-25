@@ -118,4 +118,9 @@ const tr = {}; for (const lvl of ["easy", "normal", "hard"]) for (const [size, t
   if (X.res.slice(0, 5).every(r => r.won.every(Boolean))) assert.strictEqual(TM.SUSPECTS.filter((z, k) => TE.fits(X, k)).length, 1, "every trace found: only one is left"); assert.strictEqual(TE.name(X, TE.guess(X)), ""); assert(TE.ending(X)); }
   tr[lvl + size] = Math.round(100 * won / all); }
 console.log("  three times, groups that win: " + JSON.stringify(tr)); assert(tr.easy6 >= tr.normal6 && tr.normal6 > tr.hard6 && tr.easy3 > tr.hard3 && tr.hard3 > 40);
+/* beating the culprit decides the case: the card that Conan's 💡 would draw can't take the victory away again */
+{
+  const C = E.campaign(["conan"], "normal", 5), st = E.start(C), d = st.T[0]; st.swap = 0; st.act = 2; st.F = []; const f = E.H.spawn(st, "culprit", d.at); f.hp = 1; st.bag = ["star"]; d.hp = 1; d.deck.push({ u: "w", c: "wears" });
+  assert.strictEqual(E.move(st, 0, "fight", f.id), ""); st.ask.diff = 0; E.answer(st, {}); assert(!d.out && st.ask && st.ask.t === "pick", "only the decision is left"); E.answer(st, { n: 0 }); assert(st.over.won);
+}
 console.log("Beika After Dark: all checks passed.");

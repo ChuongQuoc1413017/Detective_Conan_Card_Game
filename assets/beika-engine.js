@@ -161,6 +161,8 @@ function makeTest(st, i, a, x, u) {
 }
 function answer(st, o) {
   var q = st.ask; if (!q || st.over) return "none"; o = o || {};
+  /* time cracked while this question was open, and its detective is out */
+  if (q.i !== undefined && st.T[q.i].out) { st.ask = null; run(st); return ""; }
   if (q.t === "ok") { st.ask = null; if (q.enc) { D.TROUBLE[q.enc].go(st, q.i, H); } run(st); return ""; }
   if (q.t === "pick") { var p = q.o[o.n]; if (!p) return "pick"; st.ask = null; st.picked = p.mark; end(st, true); return ""; }
   if (o.back) { if (q.why.k === "enc") return "must"; st.ask = null; return ""; }
@@ -174,6 +176,8 @@ function answer(st, o) {
   st.last = { i: q.i, tok: t, v: v, sum: sum, diff: q.diff, ok: ok, sk: q.sk, k: w.k };
   var S = D.SK[q.sk]; log(st, name(st, q.i)[0] + ": " + S.n[0] + " " + sum + " against " + q.diff + (ok ? ", passed." : ", failed."), name(st, q.i)[1] + ": " + S.n[1] + " " + sum + " đấu với " + q.diff + (ok ? ", thành công." : ", thất bại."), ok ? "good" : "bad");
   if (ok) pass(st, q, by, com); else if (w.k === "enc") D.TROUBLE[w.enc].fail(st, q.i, H, by);
+  /* the culprit is beaten and only the decision is left: nothing else can happen any more */
+  if (st.ask) { run(st); return ""; }
   if (!st.over && !d.out) { if (t === "star") { var g = D.DET[d.k].star.go; if (g) g(st, q.i, H); } else if (!ok && cs(st).tok[t] && cs(st).tok[t].fail) cs(st).tok[t].fail(st, q.i, H); }
   if (ok) com.forEach(function (c) { if (D.CARDS[c.c].win === "draw") H.draw(st, q.i, 1); });
   run(st); return "";
@@ -239,7 +243,7 @@ function move(st, i, a, x, y) {
     if (W.a === "move" && y === undefined) return "far"; if (W.act) { d.left--; provoke(st, i); if (d.out || st.over) { run(st); return ""; } }
     var hurt = worst(st, i); spend(d, x);
     if (W.a === "move") go(st, i, y, W.any ? "fly" : ""); if (W.a === "clue") H.clue(st, i, 1); if (W.a === "cash") H.cash(st, i, 1); if (W.a === "heal" && hurt) H.heal(st, st.T.indexOf(hurt), W.hp, W.nv);
-    if (W.a === "dodge") H.dodge(st, y === undefined ? held(st, i)[0] || foes(st, d.at)[0] : foe(st, y));
+    if (W.a === "dodge") H.dodge(st, y === undefined ? held(st, i)[0] || foes(st, d.at).filter(function (g) { return !g.tired; })[0] : foe(st, y));
     run(st); return "";
   }
   if (a === "quick") {

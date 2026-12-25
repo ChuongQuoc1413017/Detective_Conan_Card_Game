@@ -345,7 +345,7 @@ var E = (function () {
   function snipeTarget(st, pi) {
     /* ties go to a random rival, so no seat is picked on more often than another */
     var best = null, ties = 0;
-    for (var o = 0; o < 4; o++) if (o !== pi) st.P[o].scene.forEach(function (x) {
+    for (var o = 0; o < 4; o++) if (o !== pi && !st.P[o].out) st.P[o].scene.forEach(function (x) {
       if (x.ap > 6000) return;
       if (!best || x.ap > best.c.ap) { best = { o: o, c: x }; ties = 1; }
       else if (x.ap === best.c.ap && Math.random() < 1 / ++ties) best = { o: o, c: x };
@@ -355,6 +355,8 @@ var E = (function () {
   function act(st, pi, name, a, dry) {
     if (st.over) return "over";
     if (pi !== st.turn) return "notturn";
+    /* a deck that ran out ends the card game for its player at once; walking, suggesting and accusing go on until the end of the turn */
+    if (st.P[pi].out && name !== "move" && name !== "accuse") return "out";
     var err = A[name](st, pi, a || {}, !!dry);
     if (!dry && !err) checkOver(st);
     return err;
@@ -368,12 +370,16 @@ var E = (function () {
   function endTurn(st) {
     if (st.over) return "over";
     var P = st.P[st.turn]; P.buff = 0; P.ride = false; P.leads = 0;
-    var n = st.turn, wrapped = false;
-    for (var k = 0; k < 4; k++) { n = (n + 1) % 4; if (n === st.first) wrapped = true; if (!st.P[n].out) break; }
-    if (wrapped) st.round++;
-    st.turn = n;
-    autoPhase(st, n, false);
-    checkOver(st);
+    var n = st.turn;
+    /* somebody whose deck runs out in their Auto phase is out, so the turn passes on */
+    do {
+      var wrapped = false;
+      for (var k = 0; k < 4; k++) { n = (n + 1) % 4; if (n === st.first) wrapped = true; if (!st.P[n].out) break; }
+      if (wrapped) st.round++;
+      st.turn = n;
+      autoPhase(st, n, false);
+      checkOver(st);
+    } while (!st.over && st.P[n].out);
     return "";
   }
 
@@ -710,6 +716,7 @@ var ERR = {
   notsol: ["Your case is still in its case phase: Assist with " + E.RULES.solFile + " FILE cards first.", "Vụ án vẫn ở giai đoạn vụ án: hãy Hỗ trợ khi có " + E.RULES.solFile + " lá FILE trước."],
   fewev: ["Not enough evidence yet.", "Chưa đủ chứng cứ."], over: ["The game is over.", "Ván đã kết thúc."], notturn: ["It is not your turn.", "Chưa đến lượt bạn."],
   moved: ["You already moved this turn.", "Bạn đã di chuyển trong lượt này."], far: ["You can only move to a room next to yours.", "Chỉ đi được tới phòng kề bên."],
+  out: ["Your deck ran out, so you are out of the card game. You still show clue cards.", "Bộ bài của bạn đã hết nên bạn rời phần chơi bài. Bạn vẫn đưa lá manh mối."],
   accused: ["You made a wrong accusation, so you can't suggest or accuse any more.", "Bạn đã buộc tội sai nên không được đưa giả thuyết hay buộc tội nữa."],
   nothq: ["Accusations are made at the 🚓 Police HQ in the middle of the board.", "Chỉ buộc tội được ở 🚓 Sở cảnh sát giữa bàn."],
   athq: ["You can't suggest at the Police HQ: it is not a place in the mystery.", "Không đưa giả thuyết ở Sở cảnh sát: nơi này không nằm trong bí ẩn."],
@@ -775,7 +782,7 @@ function newGame() {
   var f = $("clFirst").value, first = f === "me" ? 0 : Math.floor(Math.random() * 4), lv = $("clLevel").value;
   var st = E.newGame(DECKS, [mine, rest[0], rest[1], rest[2]], first, [null, lv, lv, lv]);
   G = { s: st, busy: false, pending: null, seen: 0 };
-  notes = {}; ui = noUi();
+  notes = {}; ui = noUi(); showResolve = null;
   closeModal(); $("clOver").hidden = true;
   render();
   nextTurn();

@@ -23,7 +23,8 @@ const ALL = [
   ["Cluedo Edition", "cluedo.js", [full ? "1000" : "200"]],
   ["Battle Royale", "royale.js", [full ? "2200" : "440"]],
   ["Beika After Dark", "beika.js", [full ? "600" : "120"]],
-  ["The Beika Casebook", "casebook.js", []]
+  ["The Beika Casebook", "casebook.js", []],
+  ["Random moves in every variant", "random.js", [full ? "200" : "30"]]
 ];
 
 /* a misspelt name must not look like a passed test */
