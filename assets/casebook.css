@@ -1,4 +1,8 @@
 /* The Beika Casebook: a map beside a desk; on phones one tab at a time. The frame around it is assets/arena.css. */
+/* the few looks it shares with Battle Royale's page, copied so that this page need not load royale.css */
+.br-h{margin:16px 0 8px;font-size:1.2rem}.pagehead+.br-menu{margin-top:10px}.br-menu .pm-art{position:relative}
+.br-rules{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}.br-rules h3{margin:0 0 3px;font-size:1rem}.br-rules p{margin:0;font-size:.86rem;line-height:1.42}
+@media (min-width:861px){.br-menu .pm-go{position:sticky;bottom:10px;z-index:3}.br-menu .pm-play{box-shadow:0 6px 18px rgba(40,20,8,.4)}}
 .cb-cases{display:grid;gap:8px}.cb-case{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);text-align:left;font:inherit;cursor:pointer}
 .cb-case>i{font-size:2.200rem;font-style:normal;text-align:center}.cb-case>span{display:grid;gap:2px}.cb-case b{font:800 1.15rem/1.2 var(--font-display)}.cb-case small{color:var(--muted);font-weight:700}.cb-case em{font-style:normal;font-weight:700;color:var(--good);font-size:.88rem}
 .cb-case[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent);background:var(--gold-bg)}
@@ -78,3 +82,10 @@
 /* phones (html.lite, set in fx.js): no wide soft shadows, and a page over the table really covers it, so the table is not painted below */
 .lite .cb-map,.lite .cb-sheet,.lite .cb-paper,.lite .cb-flash{box-shadow:none}.lite .arena.cb-stage{background:#1c2436}
 .lite .cb-over{background:#0b101b}.lite .cb-stage.covered .cb-table{visibility:hidden}
+
+/* the endings */
+.cb-dots4{display:flex;gap:7px;margin-top:3px}.cb-dots4 i{font-style:normal;font-size:1.15rem;line-height:1.2}.cb-dots4 i:not(.on),.cb-endlist li:not(.on) i{filter:grayscale(1);opacity:.32}
+.cb-endlist{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.cb-endlist li{display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.08)}.cb-endlist i{font-style:normal;font-size:1.700rem}.cb-endlist span{display:grid;line-height:1.3}.cb-endlist small{color:#d3dbe8;font-weight:600}.cb-endlist .on{background:#2c4a63}
+.cb-end{border-top:6px solid #ffd98a}.cb-end.e-good{border-color:#7be3a8}.cb-end.e-sad{border-color:#8fb7e6}.cb-end.e-bad{border-color:#d2574a;background:#201d29}.cb-end .cb-big{display:block;font-size:3.400rem;margin-bottom:6px}
+.lite .cb-dots4 i,.lite .cb-endlist i{filter:none!important}
+.cb-sheet .cb-gap{display:block;margin-top:18px}

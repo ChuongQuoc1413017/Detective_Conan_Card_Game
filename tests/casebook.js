@@ -34,6 +34,16 @@ for (const C of E.CASES) {
   const all = E.start(C.id, "conan"); Object.keys(E.PLACES).forEach(k => E.visit(all, k)); assert(ck.every(c => C.clues[c].con || all.got.includes(c)), w); assert.strictEqual(E.finish(all, C.q.map(() => 0)).total, 0);
 }
 
+/* four endings for each case, and the answers that lead to them */
+for (const C of E.CASES) {
+  assert.deepStrictEqual(Object.keys(C.fin), E.ENDS.map(e => e.id), C.id); Object.entries(C.fin).forEach(([k, f]) => { two(f.n, C.id + k); two(f.t, C.id + k); }); assert(C.q[C.key] && !C.q[C.key].bonus, C.id);
+  const end = a => { const s = E.start(C.id, "conan"); E.finish(s, a); return E.ending(s).id; }, right = C.q.map(() => 0), seen = {};
+  /* every combination of right and wrong answers has exactly the ending that it should */
+  for (let m = 0; m < 64; m++) { const a = right.map((x, i) => m >> i & 1), main = C.q.every((q, i) => q.bonus || !a[i]), want = !m ? "best" : main ? "good" : !a[C.key] ? "sad" : "bad"; assert.strictEqual(end(a), want, C.id + " " + a); seen[want] = 1; }
+  assert.strictEqual(Object.keys(seen).length, 4);
+}
+E.ENDS.forEach(e => { two(e.n); two(e.d); });
+
 /* rules */
 const C = E.CASES[0], P = C.path; let st = E.start(C.id, "conan");
 assert.strictEqual(E.visit(st, "nowhere"), null); assert.strictEqual(E.visit(st, "suzuki").hit, 0); assert.strictEqual(E.visit(st, "suzuki"), null, "a second visit is not a lead"); assert.strictEqual(E.leads(st), 1);
@@ -49,5 +59,5 @@ st = E.start(C.id, "haibara"); assert.deepStrictEqual(E.help(st).mark, ["s_umbre
 st = E.start(C.id, "kid"); E.visit(st, P[3]); assert.strictEqual(E.finish(st, [0, 0, 0, 0, 1, 1]).total, 90); st = E.start(C.id, "kid"); assert.strictEqual(E.finish(st, [1, 1, 1, 1, 1, 1]).total, 0);
 st = JSON.parse(JSON.stringify(E.start(C.id, "kid"))); assert(E.visit(st, "post").c.length, "survives saving");
 assert.strictEqual(E.rank(110)[0], E.RANKS[0][1][0]); assert.strictEqual(E.rank(0)[0], E.RANKS[E.RANKS.length - 1][1][0]);
-const words = E.CASES.reduce((s, c) => s + [...c.open, ...c.end, ...Object.values(c.at).map(a => a.t)].reduce((n, p) => n + p[0].split(/\s+/).length, 0), 0);
-console.log(`The Beika Casebook: ${E.CASES.length} cases, ${E.CASES.reduce((s, c) => s + Object.keys(c.at).length, 0)} written visits, about ${words} words of story. All checks passed.`);
+const words = E.CASES.reduce((s, c) => s + [...c.open, ...c.end, ...Object.values(c.fin).map(f => f.t), ...Object.values(c.at).map(a => a.t)].reduce((n, p) => n + p[0].split(/\s+/).length, 0), 0);
+console.log(`The Beika Casebook: ${E.CASES.length} cases with ${E.ENDS.length} endings each, ${E.CASES.reduce((s, c) => s + Object.keys(c.at).length, 0)} written visits, about ${words} words of story. All checks passed.`);

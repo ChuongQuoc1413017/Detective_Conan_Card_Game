@@ -15,20 +15,25 @@ function btn(l, a, cls, off) { return '<button type="button" class="btn ' + (cls
 var M = { v: 1, pick: E.CASES[0].id, helper: "conan", open: {}, best: {} };
 try { var o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1 && E.def(o.pick) && E.HELPERS[o.helper]) { M = o; Object.keys(M.open).forEach(function (k) { if (!E.def(k)) delete M.open[k]; }); } } catch (e) {}
 function keep() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {} }
+if (!M.ends) M.ends = {};
 var G = null, C = null, ui = {};
+/* the four endings of a case, those you have found in color; long: with what the others ask for */
+function ends(id, long) {
+  var have = M.ends[id] || []; return E.ENDS.map(function (e) { var on = have.indexOf(e.id) > -1, t = on ? txt(E.def(id).fin[e.id].n) : long ? txt(e.d) : "???"; return long ? '<li class="' + (on ? "on" : "") + '"><i aria-hidden="true">' + e.ic + "</i><span><b>" + txt(e.n) + "</b><small>" + t + "</small></span></li>" : '<i class="' + (on ? "on" : "") + '" title="' + txt(e.n) + ": " + t + '">' + e.ic + "</i>"; }).join("");
+}
 function fresh() { ui = { pane: "book", page: 0, view: -1, sel: null, place: null, issue: C.paper, news: [], ans: [], hint: null, last: null }; }
 
 /* ---------- the menu ---------- */
 function menu() {
   var c = E.def(M.pick), st = M.open[c.id], b = M.best[c.id], h = E.HELPERS[M.helper];
   put($("cbSetup"), '<div class="panel pm-pick"><div class="pm-head"><h2>' + L("Choose a case", "Chọn vụ án") + '</h2></div><div class="cb-cases" role="group">' + E.CASES.map(function (x) {
-    return '<button type="button" class="cb-case" data-m="case:' + x.id + '" aria-pressed="' + (x.id === c.id) + '"><i aria-hidden="true">' + x.ic + "</i><span><small>" + txt(E.PAPERS[x.paper].date) + " · " + L("Difficulty ", "Độ khó ") + "★".repeat(x.lvl) + "☆".repeat(5 - x.lvl) + "</small><b>" + txt(x.n) + "</b><span>" + txt(x.sum) + "</span>" +
+    return '<button type="button" class="cb-case" data-m="case:' + x.id + '" aria-pressed="' + (x.id === c.id) + '"><i aria-hidden="true">' + x.ic + "</i><span><small>" + txt(E.PAPERS[x.paper].date) + " · " + L("Difficulty ", "Độ khó ") + "★".repeat(x.lvl) + "☆".repeat(5 - x.lvl) + "</small><b>" + txt(x.n) + "</b><span>" + txt(x.sum) + "</span>" + (M.ends[x.id] || M.best[x.id] !== undefined ? '<span class="cb-dots4" role="img" aria-label="' + L("Endings found: ", "Kết thúc đã tìm thấy: ") + (M.ends[x.id] || []).length + '/4">' + ends(x.id) + "</span>" : "") +
       (M.best[x.id] !== undefined ? "<em>🏅 " + L("Best score: ", "Điểm cao nhất: ") + M.best[x.id] + "</em>" : "") + (M.open[x.id] ? "<em>📖 " + L("Open", "Đang điều tra") + "</em>" : "") + "</span></button>";
   }).join("") + '</div></div><div class="panel pm-opp"><h2>' + L("Who comes with you?", "Ai đi cùng bạn?") + '</h2><div class="pm-tiles six" role="group">' + Object.keys(E.HELPERS).map(function (k) {
     var x = E.HELPERS[k]; return '<button type="button" class="pm-tile" data-m="helper:' + k + '" aria-pressed="' + (k === (st ? st.helper : M.helper)) + '"' + (st ? " disabled" : "") + '><span class="pm-art">' + pic(x.im) + "</span><b>" + txt(x.n) + "</b></button>";
   }).join("") + "</div>" + (function () { var x = st ? E.HELPERS[st.helper] : h; return '<p class="why"><b>' + txt(x.s) + "</b> (" + L("once", "một lần") + "): " + txt(x.d) + "</p>"; })() +
     '<div class="pm-go">' + '<button type="button" class="btn pm-play" data-m="play">' + (st ? L("Continue the case", "Tiếp tục vụ án") : L("Open the case", "Mở vụ án")) + "</button>" + (st ? '<button type="button" class="btn ghost" data-m="reset">' + (ui.sure ? L("Really start again?", "Chắc chắn làm lại?") : L("Start again", "Làm lại từ đầu")) + "</button>" : "") + "</div>" +
-    (b !== undefined && !st ? '<p class="why">' + L("You know how this one ends, but you can still try to need fewer leads.", "Bạn đã biết kết thúc, nhưng vẫn có thể thử lại với ít đầu mối hơn.") + "</p>" : "") + "</div>");
+    (b !== undefined && !st ? '<p class="why">' + L("You know the truth now, but there are four endings, and perhaps you can do it with fewer leads.", "Bạn đã biết sự thật, nhưng vụ này có bốn kết thúc, và có thể bạn cần ít đầu mối hơn.") + "</p>" : "") + "</div>");
 }
 $("cbSetup").addEventListener("click", function (e) {
   var b = e.target.closest("[data-m]"); if (!b || b.disabled) return; var p = b.dataset.m.split(":"), sure = ui.sure; ui.sure = false;
@@ -58,14 +63,22 @@ function questions() {
     return '<fieldset class="cb-q"><legend>' + (q.bonus ? "<em>" + L("Extra", "Phụ") + " +" + E.PTS.bonus + "</em> " : "<em>+" + E.PTS.main + "</em> ") + txt(q.q) + "</legend>" + E.order(C.id, i).map(function (n) { var x = out.indexOf(n) > -1; return '<button type="button" class="cb-o' + (x ? " gone" : "") + '" data-a="ans:' + i + ":" + n + '" aria-pressed="' + (ui.ans[i] === n) + '"' + (x ? " disabled" : "") + ">" + txt(q.o[n]) + "</button>"; }).join("") + (aim ? '<button type="button" class="chip" data-a="akai:' + i + '">🎯 ' + txt(E.HELPERS.akai.s) + "</button>" : "") + "</fieldset>";
   }).join("") + '<div class="pbtns cb-foot">' + btn(L("Keep investigating", "Điều tra tiếp"), "shut") + btn(left ? L("Still to answer: ", "Còn phải trả lời: ") + left : L("This is my conclusion", "Đây là kết luận của tôi"), "finish", "gold", left) + "</div></div>");
 }
+/* what follows the answers: the truth and what became of everybody. If the case was solved, the truth comes first; if not, you see what your
+   mistake leads to and then what really happened */
 function result(n) {
-  var s = E.score(G), last = C.end.length;
-  if (n < last) { over('<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + L("The solution", "Lời giải") + '">' + face(E.HELPERS.conan) + "<small>" + L("The solution", "Lời giải") + " " + (n + 1) + "/" + last + "</small><h3>" + txt(C.n) + "</h3><p>" + txt(C.end[n]) + '</p><div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "res:" + (n - 1)) : "") + btn((n < last - 1 ? L("Next", "Tiếp") : L("Your score", "Điểm của bạn")) + " ▶", "res:" + (n + 1), "gold") + "</div></div>"); $("cbOver").querySelector(".gold").focus({ preventScroll: true }); return; }
+  var s = E.score(G), e = E.ending(G), f = C.fin[e.id], won = s.main, last = C.end.length + 1, at = won ? last - 1 : 0, k = won ? n : n - 1;
+  ui.res = Math.min(n, last);
+  if (n < last) {
+    over((n === at ? '<div class="cb-sheet cb-end e-' + e.id + '" role="dialog" aria-modal="true" aria-label="' + txt(f.n) + '"><i class="cb-big" aria-hidden="true">' + e.ic + "</i><small>" + L("Ending: ", "Kết thúc: ") + txt(e.n) + "</small><h3>" + txt(f.n) + "</h3><p>" + txt(f.t) + "</p>" :
+      '<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + L("The solution", "Lời giải") + '">' + face(E.HELPERS.conan) + "<small>" + (won ? L("The solution", "Lời giải") : L("What really happened", "Sự thật là")) + " " + (k + 1) + "/" + C.end.length + "</small><h3>" + txt(C.n) + "</h3><p>" + txt(C.end[k]) + "</p>") +
+      '<div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "res:" + (n - 1)) : "") + btn((n < last - 1 ? L("Next", "Tiếp") : L("Your score", "Điểm của bạn")) + " ▶", "res:" + (n + 1), "gold") + "</div></div>");
+    $("cbOver").querySelector(".gold").focus({ preventScroll: true }); return;
+  }
   function row(a, b) { return "<tr><td>" + a + "</td><td>" + (b > 0 ? "+" : "") + b + "</td></tr>"; }
   over('<div class="cb-sheet wide" role="dialog" aria-modal="true" aria-label="' + L("Your score", "Điểm của bạn") + '"><div class="cb-score"><b data-n="score">' + s.total + "</b><span><small>" + L("Your score", "Điểm của bạn") + "</small><strong>" + txt(E.rank(s.total)) + "</strong></span></div><table>" + row(L("Right answers: ", "Trả lời đúng: ") + s.right + "/" + s.of, s.pts) +
     row(L("Leads: you ", "Đầu mối: bạn ") + E.leads(G) + ", Conan " + C.path.length, s.walk) + (s.miss ? row(L("Clues that did not fit", "Ghép sai manh mối"), s.miss) : "") + "</table>" +
     '<ul class="cb-ans">' + C.q.map(function (q, i) { var ok = G.ans[i] === 0; return "<li class=\"" + (ok ? "ok" : "no") + '"><b>' + (ok ? "✓" : "✗") + "</b><span>" + txt(q.q) + "<strong>" + txt(q.o[0]) + "</strong><small>" + q.why.map(function (w) { var c = E.clue(G, w); return c.e + " " + txt(c.n); }).join(" · ") + "</small></span></li>"; }).join("") + "</ul>" +
-    '<div class="cb-route"><small>' + L("Conan's leads", "Đường đi của Conan") + "</small>" + C.path.map(function (k) { return "<span" + (E.been(G, k) ? ' class="on"' : "") + ">" + (E.PLACES[k].e || "🏠") + " " + txt(E.name(k)) + "</span>"; }).join("<i>→</i>") + '</div><div class="pbtns">' + btn("◀ " + L("The solution", "Lời giải"), "res:0") + btn(L("Back to the cases", "Về danh sách vụ án"), "home", "gold") + "</div></div>");
+    '<div class="cb-route"><small>' + L("Conan's leads", "Đường đi của Conan") + "</small>" + C.path.map(function (k) { return "<span" + (E.been(G, k) ? ' class="on"' : "") + ">" + (E.PLACES[k].e || "🏠") + " " + txt(E.name(k)) + "</span>"; }).join("<i>→</i>") + '</div><small class="cb-gap">' + L("Endings found: ", "Kết thúc đã tìm thấy: ") + (M.ends[C.id] || []).length + '/4</small><ul class="cb-endlist">' + ends(C.id, 1) + '</ul><div class="pbtns">' + btn("◀ " + L("The solution", "Lời giải"), "res:0") + btn(L("Back to the cases", "Về danh sách vụ án"), "home", "gold") + "</div></div>");
 }
 
 /* ---------- the map ---------- */
@@ -110,7 +123,8 @@ function directory() {
 var TABS = [["map", "🗺️", ["Map", "Bản đồ"]], ["book", "📖", ["Story", "Diễn biến"]], ["paper", "📰", ["Paper", "Báo"]], ["clues", "🧩", ["Clues", "Manh mối"]], ["dir", "📇", ["Directory", "Danh bạ"]]];
 function render() {
   if (!G) return; var h = E.HELPERS[G.helper], n = E.leads(G);
-  K.mood(G, [{ sol: !$("cbOver").hidden && !!ui.solving, mine: true, near: false }]);
+  /* the finale is heroic, unless the culprit gets away (another object, so that the music may turn once more) */
+  var open = !$("cbOver").hidden; K.mood(G.done ? C.fin : G, [{ sol: open && (G.done || !!ui.solving), mine: !G.done || E.ending(G).id !== "bad", near: false }]);
   $("cbStage").dataset.pane = ui.pane;
   put($("cbTop"), '<button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><b class="cb-name">' + C.ic + " " + txt(C.n) + '</b><span class="cb-lead" title="' + L("Leads used", "Đầu mối đã dùng") + '">👣 <b data-n="leads" data-c="' + n + '">' + n + "</b><small> " + L("leads", "đầu mối") + "</small></span>" +
     '<button type="button" class="cb-help" data-a="help"' + (G.used || G.done ? " disabled" : "") + ' title="' + txt(h.d) + '">' + pic(h.im) + "<span><b>" + txt(h.s) + "</b><small>" + (G.used ? L("used", "đã dùng") : txt(h.n)) + "</small></span></button>" + btn(G.done ? L("The result", "Kết quả") : L("Solve", "Phá án"), "solve", "gold"));
@@ -159,14 +173,14 @@ $("cbStage").addEventListener("click", function (e) {
   else if (a === "pane") { if (v === "book" && ui.view < 0 && G.seen.length) ui.view = G.seen.length - 1; pane(v); } else if (a === "issue") { ui.issue = +v; pane("paper"); }
   else if (a === "cut") { E.cut(G, v); keep(); FX.sound("draw"); render(); } else if (a === "clue") tapClue(v); else if (a === "see") { pane("clues"); pop('[data-u="' + v + '"]'); }
   else if (a === "help") skill(); else if (a === "open") opening(+v);
-  else if (a === "solve") { if (G.done) result(C.end.length); else { ui.solving = true; questions(); } render(); } else if (a === "shut") { ui.solving = false; over(null); render(); }
+  else if (a === "solve") { if (G.done) result(C.end.length + 1); else { ui.solving = true; questions(); } render(); } else if (a === "shut") { ui.solving = false; over(null); render(); }
   else if (a === "ans" || a === "akai") { if (a === "ans") ui.ans[+v] = +p[2]; else if (E.help(G, +v)) { keep(); FX.sound("slash"); if (G.out.indexOf(ui.ans[+v], 1) > 0) delete ui.ans[+v]; } var y = $("cbOver").scrollTop; questions(); $("cbOver").scrollTop = y; var q = $("cbOver").querySelector('[data-a="' + b.dataset.a + '"]'); if (q) q.focus({ preventScroll: true }); }
-  else if (a === "finish") { var s = E.finish(G, ui.ans), id = C.id; M.best[id] = Math.max(M.best[id] || 0, s.total); keep(); result(0); render(); FX.sound(s.main ? "win" : "lose"); if (FX.on()) FX.banner(s.main ? L("Case Solved!", "Phá án!") : L("The truth was different", "Sự thật lại khác"), s.right + "/" + s.of, s.main ? "win" : "op"); }
-  else if (a === "res") { result(+v); if (+v >= C.end.length) anim($("cbOver").querySelector(".cb-score b"), [{ transform: "scale(3)", opacity: 0 }, { transform: "none", opacity: 1 }], 520); }
+  else if (a === "finish") { var s = E.finish(G, ui.ans), id = C.id, en = E.ending(G).id, l = M.ends[id] || (M.ends[id] = []); if (l.indexOf(en) < 0) l.push(en); M.best[id] = Math.max(M.best[id] || 0, s.total); keep(); result(0); render(); FX.sound(s.main ? "win" : "lose"); if (FX.on()) FX.banner(s.main ? L("Case Solved!", "Phá án!") : en === "sad" ? L("Not the whole truth", "Chưa hết sự thật") : L("The truth was different", "Sự thật lại khác"), s.right + "/" + s.of, s.main ? "win" : "op"); }
+  else if (a === "res") { result(+v); if (+v > C.end.length) anim($("cbOver").querySelector(".cb-score b"), [{ transform: "scale(3)", opacity: 0 }, { transform: "none", opacity: 1 }], 520); }
   else if (a === "home") { delete M.open[C.id]; var next = E.CASES[E.CASES.indexOf(C) + 1]; if (next && M.best[next.id] === undefined) M.pick = next.id; keep(); K.leave(); }
 });
 document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !G || !K.on()) return; if (!$("cbOver").hidden) { if (ui.page < 0 && !G.done) { ui.solving = false; over(null); render(); } } else if (ui.sel) { ui.sel = null; render(); } });
 var turned = K.phone(); window.addEventListener("resize", function () { if (K.phone() !== turned) { turned = K.phone(); if (G) render(); } });
-document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cbOver").hidden) { if (ui.page > -1) opening(ui.page); else if (!G.done) questions(); else result(C.end.length); } });
+document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cbOver").hidden) { if (ui.page > -1) opening(ui.page); else if (!G.done) questions(); else result(ui.res); } });
 menu();
 })();
