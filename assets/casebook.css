@@ -39,7 +39,7 @@
 .cb-big{font-size:2.800rem;font-style:normal;line-height:1}
 .cb-found,.cb-log,.cb-issues{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}.cb-found{grid-column:1/-1}.cb-found small{flex-basis:100%;font-weight:700}.cb-log{padding-top:14px;border-top:1px dashed #c9b28c}.cb-issues{margin:0 0 12px}
 .cb-stage .chip,.cb-desk .chip{min-height:38px;padding:6px 12px;border:1px solid #c3a87d;border-radius:99px;background:#fffaf0;color:#2a1c12;font:700 .9rem/1.2 var(--font-body);text-decoration:none;cursor:pointer}.cb-stage .chip[aria-pressed="true"]{background:#8f3b1e;color:#fff;border-color:#8f3b1e}.cb-stage .chip:disabled{opacity:.65;cursor:default}.cb-found .chip{background:#ffe9b0}
-.cb-paper{padding:14px 16px;background:#fdfbf4;box-shadow:0 2px 10px rgba(60,35,15,.2);columns:2 230px;column-gap:22px}.cb-paper header{column-span:all;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;margin-bottom:12px;padding-bottom:6px;border-bottom:3px double #2a1c12}.cb-paper header b{font:800 1.5rem/1.1 Georgia,"Times New Roman",serif}
+.cb-paper{padding:14px 16px;background:#fdfbf4;box-shadow:0 2px 10px rgba(60,35,15,.2);columns:2 230px;column-gap:22px}.cb-paper header{position:static;padding:0;margin:0;background:none;column-span:all;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;margin-bottom:12px;padding-bottom:6px;border-bottom:3px double #2a1c12}.cb-paper header b{font:800 1.5rem/1.1 Georgia,"Times New Roman",serif}
 .cb-paper article{break-inside:avoid;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #d8cbb0}.cb-paper h4{margin:0 0 4px;font:800 1.08rem/1.2 Georgia,"Times New Roman",serif;color:inherit}.arena .cb-paper p{margin:0 0 8px;font-size:.98rem;line-height:1.5;color:var(--ink)}.cb-paper .cut{background:repeating-linear-gradient(90deg,#b59472 0 6px,transparent 6px 11px) 0 100%/100% 2px no-repeat}
 .arena .cb-tip{margin:0 0 12px;font-size:.98rem;line-height:1.45;color:var(--ink)}.cb-tip .ok{color:#1d6b43}.cb-tip .no{color:#a92a20}
 .cb-clues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.cb-clue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;align-content:start;align-items:center;padding:10px 12px;border:2px solid #d3bb91;border-top:7px solid #1f5fbf;border-radius:10px;background:#fffdf8;color:#2a1c12;text-align:left;font:inherit;cursor:pointer;transition:transform .12s}
@@ -89,3 +89,8 @@
 .cb-end{border-top:6px solid #ffd98a}.cb-end.e-good{border-color:#7be3a8}.cb-end.e-sad{border-color:#8fb7e6}.cb-end.e-bad{border-color:#d2574a;background:#201d29}.cb-end .cb-big{display:block;font-size:3.400rem;margin-bottom:6px}
 .lite .cb-dots4 i,.lite .cb-endlist i{filter:none!important}
 .cb-sheet .cb-gap{display:block;margin-top:18px}
+/* the list of cases: two columns on a large screen; on a phone only the chosen case tells its story */
+@media (min-width:861px){.cb-cases{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-case{grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:start}.cb-case .cb-sum{font-size:.92rem;line-height:1.4}}
+@media (max-width:860px){.cb-case:not([aria-pressed="true"]) .cb-sum{display:none}.cb-cases{gap:6px}.cb-case{padding:9px 12px}}
+/* newspapers: the newest first; on a phone they lie in one row that you can push aside */
+@media (max-width:640px){.cb-issues{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 10px;padding:0 14px 4px;scrollbar-width:none}.cb-issues .chip{flex:none}.cb-paper header b{font-size:1.3rem}}

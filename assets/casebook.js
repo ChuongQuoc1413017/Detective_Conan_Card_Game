@@ -1,4 +1,4 @@
-/* The Beika Casebook: the page. The cases and the rules are in casebook-data.js, the full-screen frame in arena-kit.js.
+/* The Beika Casebook: the page. The rules are in casebook-data.js, the stories in casebook-cases.js, the full-screen frame in arena-kit.js.
    On a large screen the map lies beside the desk (story, newspaper, clues, directory); on a phone each is a tab. */
 (function () {
 "use strict";
@@ -19,7 +19,7 @@ if (!M.ends) M.ends = {};
 var G = null, C = null, ui = {};
 /* the four endings of a case, those you have found in color; long: with what the others ask for */
 function ends(id, long) {
-  var have = M.ends[id] || []; return E.ENDS.map(function (e) { var on = have.indexOf(e.id) > -1, t = on ? txt(E.def(id).fin[e.id].n) : long ? txt(e.d) : "???"; return long ? '<li class="' + (on ? "on" : "") + '"><i aria-hidden="true">' + e.ic + "</i><span><b>" + txt(e.n) + "</b><small>" + t + "</small></span></li>" : '<i class="' + (on ? "on" : "") + '" title="' + txt(e.n) + ": " + t + '">' + e.ic + "</i>"; }).join("");
+  var have = M.ends[id] || []; return E.ENDS.map(function (e) { var on = have.indexOf(e.id) > -1, t = on && E.def(id).fin ? txt(E.def(id).fin[e.id].n) : long ? txt(e.d) : "???"; return long ? '<li class="' + (on ? "on" : "") + '"><i aria-hidden="true">' + e.ic + "</i><span><b>" + txt(e.n) + "</b><small>" + t + "</small></span></li>" : '<i class="' + (on ? "on" : "") + '" title="' + txt(e.n) + ": " + t + '">' + e.ic + "</i>"; }).join("");
 }
 function fresh() { ui = { pane: "book", page: 0, view: -1, sel: null, place: null, issue: C.paper, news: [], ans: [], hint: null, last: null }; }
 
@@ -27,22 +27,26 @@ function fresh() { ui = { pane: "book", page: 0, view: -1, sel: null, place: nul
 function menu() {
   var c = E.def(M.pick), st = M.open[c.id], b = M.best[c.id], h = E.HELPERS[M.helper];
   put($("cbSetup"), '<div class="panel pm-pick"><div class="pm-head"><h2>' + L("Choose a case", "Chọn vụ án") + '</h2></div><div class="cb-cases" role="group">' + E.CASES.map(function (x) {
-    return '<button type="button" class="cb-case" data-m="case:' + x.id + '" aria-pressed="' + (x.id === c.id) + '"><i aria-hidden="true">' + x.ic + "</i><span><small>" + txt(E.PAPERS[x.paper].date) + " · " + L("Difficulty ", "Độ khó ") + "★".repeat(x.lvl) + "☆".repeat(5 - x.lvl) + "</small><b>" + txt(x.n) + "</b><span>" + txt(x.sum) + "</span>" + (M.ends[x.id] || M.best[x.id] !== undefined ? '<span class="cb-dots4" role="img" aria-label="' + L("Endings found: ", "Kết thúc đã tìm thấy: ") + (M.ends[x.id] || []).length + '/4">' + ends(x.id) + "</span>" : "") +
+    return '<button type="button" class="cb-case" data-m="case:' + x.id + '" aria-pressed="' + (x.id === c.id) + '"><i aria-hidden="true">' + x.ic + "</i><span><small>" + txt(E.PAPERS[x.paper].date) + ' · <span role="img" aria-label="' + L("Difficulty ", "Độ khó ") + x.lvl + '/5">' + "★".repeat(x.lvl) + "☆".repeat(5 - x.lvl) + "</span></small><b>" + txt(x.n) + "</b><span class=\"cb-sum\">" + txt(x.sum) + "</span>" + (M.ends[x.id] || M.best[x.id] !== undefined ? '<span class="cb-dots4" role="img" aria-label="' + L("Endings found: ", "Kết thúc đã tìm thấy: ") + (M.ends[x.id] || []).length + '/4">' + ends(x.id) + "</span>" : "") +
       (M.best[x.id] !== undefined ? "<em>🏅 " + L("Best score: ", "Điểm cao nhất: ") + M.best[x.id] + "</em>" : "") + (M.open[x.id] ? "<em>📖 " + L("Open", "Đang điều tra") + "</em>" : "") + "</span></button>";
   }).join("") + '</div></div><div class="panel pm-opp"><h2>' + L("Who comes with you?", "Ai đi cùng bạn?") + '</h2><div class="pm-tiles six" role="group">' + Object.keys(E.HELPERS).map(function (k) {
     var x = E.HELPERS[k]; return '<button type="button" class="pm-tile" data-m="helper:' + k + '" aria-pressed="' + (k === (st ? st.helper : M.helper)) + '"' + (st ? " disabled" : "") + '><span class="pm-art">' + pic(x.im) + "</span><b>" + txt(x.n) + "</b></button>";
   }).join("") + "</div>" + (function () { var x = st ? E.HELPERS[st.helper] : h; return '<p class="why"><b>' + txt(x.s) + "</b> (" + L("once", "một lần") + "): " + txt(x.d) + "</p>"; })() +
-    '<div class="pm-go">' + '<button type="button" class="btn pm-play" data-m="play">' + (st ? L("Continue the case", "Tiếp tục vụ án") : L("Open the case", "Mở vụ án")) + "</button>" + (st ? '<button type="button" class="btn ghost" data-m="reset">' + (ui.sure ? L("Really start again?", "Chắc chắn làm lại?") : L("Start again", "Làm lại từ đầu")) + "</button>" : "") + "</div>" +
+    '<div class="pm-go">' + '<button type="button" class="btn pm-play" data-m="play">' + (st ? L("Continue the case", "Tiếp tục vụ án") : L("Open the case", "Mở vụ án")) + "</button>" + (st ? '<button type="button" class="btn ghost" data-m="reset">' + (ui.sure ? L("Really start again?", "Chắc chắn làm lại?") : L("Start again", "Làm lại từ đầu")) + "</button>" : "") + "</div>" + (ui.note ? '<p class="why" role="status">' + ui.note + "</p>" : "") +
     (b !== undefined && !st ? '<p class="why">' + L("You know the truth now, but there are four endings, and perhaps you can do it with fewer leads.", "Bạn đã biết sự thật, nhưng vụ này có bốn kết thúc, và có thể bạn cần ít đầu mối hơn.") + "</p>" : "") + "</div>");
 }
 $("cbSetup").addEventListener("click", function (e) {
-  var b = e.target.closest("[data-m]"); if (!b || b.disabled) return; var p = b.dataset.m.split(":"), sure = ui.sure; ui.sure = false;
+  var b = e.target.closest("[data-m]"); if (!b || b.disabled) return; var p = b.dataset.m.split(":"), sure = ui.sure; ui.sure = false; ui.note = "";
   if (p[0] === "case") M.pick = p[1]; if (p[0] === "helper") M.helper = p[1];
   if (p[0] === "reset") { if (sure) delete M.open[M.pick]; else ui.sure = true; }
   keep(); if (p[0] === "play") play(); else menu();
 });
+/* the stories load after this file; if somebody is quicker than they are, the case opens as soon as they are here */
+var early = false;
+window.addEventListener("load", function () { if (early && !G) { ui.note = ""; play(); } });
 function play() {
-  C = E.def(M.pick); G = M.open[C.id]; var isNew = !G; if (isNew) G = M.open[C.id] = E.start(C.id, M.helper); fresh(); if (!isNew) { ui.page = -1; ui.view = G.seen.length - 1; }
+  C = E.def(M.pick); if (!C.open) { early = document.readyState !== "complete"; ui.note = early ? L("Opening the case…", "Đang mở vụ án…") : L("The case could not be loaded. Please reload the page.", "Không tải được vụ án. Hãy tải lại trang."); menu(); return; }
+  early = false; G = M.open[C.id]; var isNew = !G; if (isNew) G = M.open[C.id] = E.start(C.id, M.helper); fresh(); if (!isNew) { ui.page = -1; ui.view = G.seen.length - 1; }
   keep(); K.forget(); $("cbStage").classList.remove("idle"); $("cbOver").hidden = true;
   K.enter($("cbStage"), { pages: pages, music: function () { return "casebook"; }, changed: function () { if (G) render(); }, onLeave: function () { $("cbStage").classList.add("idle"); G = null; over(null); menu(); $("cbSetup").scrollIntoView({ block: "start" }); } });
   put($("cbSetup"), ""); render(); if (isNew) opening(0);
@@ -108,7 +112,7 @@ function book() {
 }
 function paper() {
   var l = E.papers(G), p = l[ui.issue];
-  return (l.length > 1 ? '<div class="cb-issues" role="group">' + l.map(function (x, i) { return '<button type="button" class="chip" data-a="issue:' + i + '" aria-pressed="' + (i === ui.issue) + '">' + txt(x.date) + "</button>"; }).join("") + "</div>" : "") + '<div class="cb-paper"><header><b>' + L("The Beika Morning Post", "Nhật báo Beika") + "</b><small>" + txt(p.date) + "</small></header>" + p.a.map(function (a) {
+  return (l.length > 1 ? '<div class="cb-issues" role="group">' + l.map(function (x, i) { return '<button type="button" class="chip" data-a="issue:' + i + '" aria-pressed="' + (i === ui.issue) + '">' + txt(x.date) + "</button>"; }).reverse().join("") + "</div>" : "") + '<div class="cb-paper"><header><b>' + L("The Beika Morning Post", "Nhật báo Beika") + "</b><small>" + txt(p.date) + "</small></header>" + p.a.map(function (a) {
     var have = G.got.indexOf(a.id) > -1; return "<article" + (have ? ' class="cut"' : "") + "><h4>" + txt(a.h) + "</h4><p>" + txt(a.t) + '</p><button type="button" class="chip" data-a="cut:' + a.id + '"' + (have || G.done ? " disabled" : "") + ">" + (have ? "✓ " + L("Cut out", "Đã cắt") : "✂️ " + L("Cut out", "Cắt lại")) + "</button></article>";
   }).join("") + "</div>";
 }
