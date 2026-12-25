@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Beika Casebook · Conan TCG</title>
+<!-- details --><meta name="description" content="An unofficial open-ended detective game: five original cases, a map, a directory and a newspaper. Follow leads, join clues and try to beat Conan.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Beika Casebook · Conan TCG">
+<meta property="og:description" content="An unofficial open-ended detective game: five original cases, a map, a directory and a newspaper. Follow leads, join clues and try to beat Conan.">
+<meta property="og:site_name" content="Conan TCG Primer">
+<meta property="og:url" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/casebook.html">
+<meta property="og:image" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/casebook.html"><!-- /details -->
+<link rel="icon" href="logo.jpeg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#21140c">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/motion.css">
+<link rel="stylesheet" href="assets/pro.css">
+<link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="assets/arena.css">
+<link rel="stylesheet" href="assets/royale.css">
+<link rel="stylesheet" href="assets/casebook.css">
+</head>
+<body data-title="The Beika Casebook · Conan TCG" data-title-vi="Sổ vụ án Beika · Conan TCG">
+<a class="skip" href="#main" data-vi="Đến nội dung chính">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+<a class="brand" href="index.html"><img src="logo.jpeg" alt="Detective Conan Card Game guide, home"></a>
+<div class="navlinks">
+<div class="navgrp"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm0" data-vi="Học luật">Learn</button><div class="navmenu" id="navm0"><a href="course.html" data-vi="Khóa học video">Video course</a><a href="board.html" data-vi="Bàn và lá bài">Table and cards</a><a href="turn.html" data-vi="Lượt chơi">A turn</a><a href="actions.html" data-vi="Hành động">Moves</a><a href="demo.html" data-vi="Ván mẫu">Demo match</a><a href="quiz.html" data-vi="Đố vui">Quiz</a></div></div>
+<a href="practice.html" data-vi="Chơi">Play</a>
+<a href="variants.html" class="here" data-vi="Biến thể">Variants</a>
+<a href="deck.html" data-vi="Xếp bộ bài">Deck builder</a>
+<a href="strategy.html" data-vi="Chiến thuật">Strategy</a>
+<a href="words.html" data-vi="Từ điển">Glossary</a>
+<div class="navgrp"><button type="button" class="navbtn" aria-expanded="false" aria-controls="navm6" data-vi="Thêm">More</button><div class="navmenu" id="navm6"><a href="detective.html" data-vi="Trường thám tử">Detective School</a><a href="about.html" data-vi="Giới thiệu">About</a></div></div>
+</div>
+<div class="langsw" data-langsw role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="vi" aria-pressed="false">VI</button></div>
+</div></nav>
+<main id="main" tabindex="-1" class="wrap br-wide">
+<a class="vr-back" href="variants.html#casebook" data-vi="← Tất cả biến thể">← All variants</a>
+<div class="pagehead"><h1 data-vi="Sổ vụ án Beika">The Beika Casebook</h1><p data-vi="Năm vụ án mở, bản đồ Beika với 32 cánh cửa, và tờ báo buổi sáng. <b>Không ai bảo bạn phải đi đâu.</b> Hãy theo đầu mối, ghép manh mối, và trả lời câu hỏi khi đã chắc chắn. Liệu bạn có cần ít đầu mối hơn <b>Conan</b>?">Five open cases, a map of Beika with 32 doors, and the morning paper. <b>Nobody tells you where to go.</b> Follow leads, join clues, and answer the questions when you are sure. Can you do it with fewer leads than <b>Conan</b>?</p></div>
+<div class="pmenu br-menu" id="cbSetup"></div>
+
+<div class="cb-stage idle" id="cbStage">
+  <div class="cb-table">
+    <div class="cb-top" id="cbTop"></div>
+    <section class="cb-map" id="cbMap" aria-label="Map"></section>
+    <section class="cb-bar" id="cbBar" aria-live="polite"></section>
+    <div class="cb-tabs" id="cbTabs"></div>
+    <section class="cb-desk" id="cbDesk" tabindex="-1" aria-label="Notebook"></section>
+  </div>
+  <div class="cb-over" id="cbOver" hidden></div>
+  <div class="cb-flash" id="cbFlash" role="status" hidden></div>
+</div>
+
+<h2 class="br-h" data-vi="Cách chơi">How to play</h2>
+<div class="br-rules" id="cbRules">
+  <div class="panel"><h3 data-vi="1. Theo đầu mối">1. Follow leads</h3><p data-vi="Không ai bảo bạn phải đi đâu. Hãy đọc lời mọi người, rồi chọn một nơi trên <b>bản đồ</b> hoặc trong <b>danh bạ</b>. Mỗi nơi mới tốn <b>một đầu mối</b>, kể cả khi ở đó chẳng ai biết gì.">Nobody tells you where to go. Read what people say, then choose a place on the <b>map</b> or in the <b>directory</b>. Each new place costs <b>one lead</b>, even if nobody there knows anything.</p></div>
+  <div class="panel"><h3 data-vi="2. Đọc báo">2. Read the paper</h3><p data-vi="<b>Tờ báo</b> miễn phí. Phần lớn bài viết không liên quan, nhưng vài bài lại quyết định tất cả. Hãy cắt lại những gì bạn muốn giữ. Báo cũ vẫn ở trên bàn: biết đâu sẽ cần đến.">The <b>newspaper</b> is free. Most articles mean nothing for your case, but some mean everything. Cut out what you want to keep. Older papers stay on the table: they may matter again.</p></div>
+  <div class="panel"><h3 data-vi="3. Ghép manh mối">3. Join clues</h3><p data-vi="Chạm hai <b>manh mối</b> khớp nhau để rút ra suy luận. Ghép sai bị trừ 2 điểm. Trong hai vụ khó nhất, một suy luận còn ghép tiếp được với manh mối khác.">Tap two <b>clues</b> that belong together and you draw a conclusion. A pair that does not fit costs 2 points. In the two hardest cases a conclusion can be joined with another clue.</p></div>
+  <div class="panel"><h3 data-vi="4. Nhờ cộng sự">4. Ask your partner</h3><p data-vi="Thám tử đi cùng bạn có <b>một kỹ năng</b>, dùng một lần trong mỗi vụ.">The detective at your side has <b>one skill</b>, to be used once in each case.</p></div>
+  <div class="panel"><h3 data-vi="5. Phá án">5. Solve it</h3><p data-vi="Bấm <b>Phá án</b> bất cứ lúc nào bạn nghĩ mình đã biết sự thật. Bốn câu hỏi chính được 20 điểm mỗi câu, hai câu phụ được 10. Bạn chỉ trả lời một lần.">Press <b>Solve</b> whenever you think that you know the truth. Four main questions give 20 points each, two extra ones give 10. You can answer only once.</p></div>
+  <div class="panel"><h3 data-vi="6. So tài với Conan">6. Against Conan</h3><p data-vi="Conan cần <b>bốn đầu mối</b> cho ba vụ đầu, năm cho vụ thứ tư và sáu cho vụ cuối. Mỗi đầu mối nhiều hơn bị trừ 5 điểm. Trả lời đúng mọi câu chính với ít đầu mối hơn, mỗi đầu mối tiết kiệm được cộng 5.">Conan needs <b>four leads</b> for the first three cases, five for the fourth and six for the last. Each lead more than his costs 5 points. Answer all the main questions with fewer leads and you gain 5 for each.</p></div>
+</div>
+<p class="note bonusnote" data-vi="<b>Ý tưởng từ đâu?</b> Từ thể loại trò chơi phá án mở, đặc biệt là <i>Sherlock Holmes: Consulting Detective</i> (Space Cowboys): bản đồ, danh bạ, tờ báo, và điểm số so với bậc thầy. Các vụ án, lời văn và luật ở đây là nguyên bản. Đây là trò chơi do người hâm mộ làm, không liên quan đến sản phẩm đó và không dùng chữ trên lá bài."><b>Where does the idea come from?</b> From open-ended detective games, above all <i>Sherlock Holmes: Consulting Detective</i> (Space Cowboys): a map, a directory, a newspaper, and a score against the master. The cases, the texts and the rules here are original. This is a fan-made game and not connected with that product. It uses no card text.</p>
+<div class="pager"><a class="btn ghost" href="variants.html#casebook" data-vi="← Tất cả biến thể">← All variants</a><a class="btn next" href="practice.html" data-vi="Chơi bản thường →">Play the normal game →</a></div>
+</main>
+<footer class="site">
+  <div class="footcols">
+    <div class="footabout"><p class="footname">Conan TCG Primer</p><p data-vi="Hướng dẫn không chính thức cho trò chơi bài Thám tử lừng danh Conan, tạo bởi Quoc Chuong Nguyen.">An unofficial guide to the Detective Conan Trading Card Game, made by Quoc Chuong Nguyen.</p><p><a href="https://github.com/ChuongQuoc1413017/Detective_Conan_Card_Game" target="_blank" rel="noopener" data-vi="Mã nguồn trên GitHub">Source code on GitHub</a></p></div>
+    <div><h2 data-vi="Học luật">Learn</h2><ul><li><a href="course.html" data-vi="Khóa học video">Video course</a></li><li><a href="board.html" data-vi="Bàn và lá bài">Table and cards</a></li><li><a href="turn.html" data-vi="Lượt chơi">A turn</a></li><li><a href="actions.html" data-vi="Hành động">Moves</a></li><li><a href="demo.html" data-vi="Ván mẫu">Demo match</a></li><li><a href="quiz.html" data-vi="Đố vui">Quiz</a></li><li><a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" data-vi-href="rule_manual_vi.pdf" target="_blank" rel="noopener" data-vi="Sách luật tiếng Việt (PDF)">Official rule book (Japanese PDF)</a></li></ul></div>
+    <div><h2 data-vi="Chơi và xếp bài">Play and build</h2><ul><li><a href="practice.html" data-vi="Chơi">Play</a></li><li><a href="deck.html" data-vi="Xếp bộ bài">Deck builder</a></li><li><a href="strategy.html" data-vi="Chiến thuật">Strategy</a></li><li><a href="words.html" data-vi="Từ điển">Glossary</a></li></ul></div>
+    <div><h2 data-vi="Biến thể">Variants</h2><ul><li><a href="variants.html" data-vi="Biến thể">Variants</a></li><li><a href="multiverse.html" data-vi="Đa vũ trụ">Multiverse</a></li><li><a href="cluedo.html" data-vi="Phiên bản Cluedo">Cluedo Edition</a></li><li><a href="royale.html" data-vi="Battle Royale">Battle Royale</a></li><li><a href="beika.html" data-vi="Beika sau nửa đêm">Beika After Dark</a></li><li><a href="casebook.html" data-vi="Sổ vụ án Beika">Beika Casebook</a></li></ul></div>
+    <div><h2 data-vi="Thêm">More</h2><ul><li><a href="detective.html" data-vi="Trường thám tử">Detective School</a></li><li><a href="about.html" data-vi="Giới thiệu">About</a></li></ul></div>
+  </div>
+  <p class="legal" data-vi="Tài liệu học dựa trên &lt;a href=&quot;rule_manual_vi.pdf&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Sách luật chính thức (bản dịch tiếng Việt)&lt;/a&gt; bản 2.7. Trang này không do chủ sở hữu bản quyền làm ra hay bảo trợ. Chữ trên từng lá bài có thể thay đổi luật chung ở đây; sách luật và các phán quyết chính thức luôn được ưu tiên.">A study aid based on the <a href="https://www.takaratomy.co.jp/products/conan-cardgame/pdf/rule/rule_manual.pdf" target="_blank" rel="noopener">Official Rule Manual</a> Ver.2.7. It is not made or endorsed by the rights holders. Card text can override the general rules here, and the official manual and rulings take priority.</p>
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/motion.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/music.js"></script>
+<script src="assets/arena-kit.js"></script>
+<script src="assets/casebook-data.js"></script>
+<script src="assets/casebook.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-/* The page where you choose a variant (variants.html). Without this file all five are simply listed under each other.
+/* The page where you choose a variant (variants.html). Without this file all six are simply listed under each other.
    Tabs change the stage, a wish ("Solve a mystery") dims the variants that do not fit, "Surprise me" lets a light run over the tabs,
    and the button at the bottom plays the music of the variant on show (assets/music.js). */
 (function () {

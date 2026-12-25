@@ -1,4 +1,4 @@
-/* Background music for the games: eleven original pieces written for this site. The Play page:
+/* Background music for the games: twelve original pieces written for this site. The Play page:
    "Moonlit Heist" plays from the start: D minor, swing, a short intro, then A A B A twice (vibraphone first, then a reed).
    When a case enters its solution phase the music changes: "One Truth" (heroic) if you got there first, "The Net Closes"
    (threatening) if the opponent did. The other games start with a piece of their own (below: "the pieces of the other games")
@@ -281,13 +281,29 @@ function futureBar(c,out,n,t){
   if(k%8===0)I.crash(c,out,t,0.08);
   return t+4*B;
 }
+/* "The Open Casebook" (The Beika Casebook): somebody thinking aloud. Plucked strings on tiptoe, a questioning reed, room to read */
+var CASEB=[
+  [38,[57,62,65],[[1,1,69],[2,1,70],[3,3,69]]],[38,[57,62,65],[[1,1,69],[2,1,70],[3,2,74],[6,2,69]]],[43,[58,62,67],[[1,1,70],[2,1,72],[3,3,70]]],[45,[57,61,64],[[0,2,69],[2,2,73],[4,3,76]]],
+  [34,[58,62,65],[[1,1,77],[2,1,76],[3,3,74]]],[41,[57,60,65],[[1,1,72],[2,1,74],[3,3,69]]],[40,[58,62,67],[[0,2,70],[2,2,67],[4,2,64]]],[45,[57,61,64],[[0,6,69]]],
+  [43,[58,62,67],[[0,4,74],[4,2,70],[6,2,67]]],[36,[58,60,64],[[0,4,72],[4,2,70],[6,2,64]]],[41,[57,60,65],[[0,4,69],[4,2,72],[6,2,77]]],[34,[58,62,65],[[0,6,74]]],
+  [40,[58,62,67],[[1,1,67],[2,1,70],[3,2,76],[5,2,74]]],[45,[57,61,64],[[0,2,73],[2,2,69],[4,3,64]]],[38,[57,62,65],[[0,6,62]]],[38,[57,62,65],[]]];
+function casebBar(c,out,n,t){
+  var B=60/96,e=B/2,k=n%16,b=CASEB[k],r=deep(b[0]),second=n%32>15,i;
+  [[0,r],[2,r+7],[4,r+12],[6,r+7]].forEach(function(x){koto(c,out,t+x[0]*e,x[1],0.13);I.bass(c,out,t+x[0]*e,x[1],e,0.09)});
+  [1,3,5,7].forEach(function(x,i){box(c,out,t+x*e,b[1][i%3]+12,0.035)});
+  for(i=0;i<4;i++)I.noise(c,out,t+i*B,i%2?0.07:0.03,0.02,"bandpass",i%2?2400:1500);
+  sing(c,out,t,e,b,second?0:-12,function(c,o,t,m,len){if(second)I.vibe(c,o,t,m,len);else I.reed(c,o,t,m,len)});
+  if(k>7)I.strings(c,out,t,b[1][1],B*3.8,true,0.035);
+  if(k===15)[74,77,81,86].forEach(function(m,i){box(c,out,t+(2+i/2)*B,m,0.12)});
+  return t+4*B;
+}
 /* what each piece is called */
 var TITLE={calm:["Moonlit Heist","Phi vụ dưới trăng"],hero:["One Truth","Một sự thật"],danger:["The Net Closes","Vòng vây khép lại"],manor:["The Locked Manor","Dinh thự khóa kín"],
   worlds:["Between Worlds","Giữa các thế giới"],duel:["Masters of Deduction","Bậc thầy suy luận"],ultimate:["Five Against Five","Năm đấu năm"],noir:["Beika After Dark","Beika khi đêm xuống"],
-  past:["One Case, Three Times: Past","Một vụ án, ba thời đại: Quá khứ"],present:["One Case, Three Times: Present","Một vụ án, ba thời đại: Hiện tại"],future:["One Case, Three Times: Future","Một vụ án, ba thời đại: Tương lai"]};
-var PLAY={calm:calmBar,hero:heroBar,danger:dangerBar,manor:manorBar,worlds:worldsBar,duel:duelBar,ultimate:fiveBar,noir:noirBar,past:pastBar,present:presentBar,future:futureBar};
+  past:["One Case, Three Times: Past","Một vụ án, ba thời đại: Quá khứ"],present:["One Case, Three Times: Present","Một vụ án, ba thời đại: Hiện tại"],future:["One Case, Three Times: Future","Một vụ án, ba thời đại: Tương lai"],casebook:["The Open Casebook","Cuốn sổ vụ án"]};
+var PLAY={calm:calmBar,hero:heroBar,danger:dangerBar,manor:manorBar,worlds:worldsBar,duel:duelBar,ultimate:fiveBar,noir:noirBar,past:pastBar,present:presentBar,future:futureBar,casebook:casebBar};
 /* evens out how loud the pieces are next to each other */
-var LEVEL={manor:1.05,worlds:1.45,noir:1.15,past:2.1,future:2};
+var LEVEL={manor:1.05,worlds:1.45,noir:1.15,past:2.1,future:2,casebook:1.4};
 function hard(s){return s==="hero"||s==="danger"}
 function era(s){return s==="past"||s==="present"||s==="future"}
 

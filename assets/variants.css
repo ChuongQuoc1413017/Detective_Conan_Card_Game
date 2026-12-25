@@ -1,10 +1,10 @@
-/* The page where you choose a variant (variants.html): five tabs and one stage. Only the chosen scene is on the page's picture, so only
+/* The page where you choose a variant (variants.html): six tabs and one stage. Only the chosen scene is on the page's picture, so only
    that one is drawn and moves; it moves with transform and opacity alone, and rests while it is out of sight (.rest, assets/variants.js). */
 .vr-wide{max-width:1180px}
 .vr-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0;font-weight:700}.vr-ask[hidden]{display:none}
 .vr-ask>div{display:flex;flex-wrap:wrap;gap:6px}.vr-ask .chip,.vr-music .chip{min-height:38px;padding:7px 14px;border-radius:999px;border-width:1px;border-style:solid;font:700 .92rem/1.2 var(--font-body);text-decoration:none;cursor:pointer}.vr-ask .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .vr-ask .vr-dice{background:var(--gold-bg);border-color:var(--gold)}
-.vr-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 0}
+.vr-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0 0}
 .vr-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:8px 6px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface);color:var(--fg);text-decoration:none;text-align:center;font-family:var(--font-display);transition:transform .16s,opacity .16s;transform:translateY(5px)}
 .vr-tab .ico{line-height:0;color:var(--accent)}.vr-tab .ico svg{width:24px;height:24px}
 .vr-tab:hover{transform:translateY(1px)}
@@ -27,7 +27,7 @@
 .vr-cards img:nth-child(2){z-index:1}
 .vr-wipe{position:absolute;inset:-2px -30%;z-index:4;pointer-events:none;background:linear-gradient(100deg,transparent 0 8%,#ffd98a 8% 10%,#0b0d18 10% 90%,#ffd98a 90% 92%,transparent 92%)}
 
-/* ---------- the five scenes ---------- */
+/* ---------- the six scenes ---------- */
 .vr-scene{position:absolute;inset:0;z-index:-1;overflow:hidden}.vr-scene>*{position:absolute}.vr-scene svg{inset:0;width:100%;height:100%}
 /* keeps the words readable on any scene */
 .vr-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,22,.72),rgba(8,10,22,.54) 52%,rgba(8,10,22,.08))}
@@ -54,6 +54,8 @@
 .vr-scene .vs-clock{inset:auto;right:5%;top:50%;width:min(46%,440px);height:auto;aspect-ratio:1;translate:0 -50%}
 .vs-clock circle{fill:rgba(10,12,26,.45);stroke:#ffd98a;stroke-width:4}.vs-clock path{stroke:#ffd98a;stroke-width:3;stroke-linecap:round}.vs-clock .h{stroke-width:7}.vs-clock .m{stroke-width:4}.vs-clock .c{fill:#ffd98a}
 
+.vr-casebook .vr-scene{background:#3a2c1c}.vs-map .r{fill:none;stroke:#7d6443;stroke-width:9}.vs-map .w{fill:none;stroke:#ff7a5c;stroke-width:4;stroke-dasharray:640}.vs-map circle{fill:#ffd98a;stroke:#3a2c1c;stroke-width:3}
+
 /* movement: only with the site's animations on (html.mo) */
 @keyframes vsDraw{from{stroke-dashoffset:640}to{stroke-dashoffset:0}}
 @keyframes vsPop{from{opacity:0}to{opacity:1}}
@@ -72,6 +74,7 @@
 .mo .vs-lines rect{animation:vsPop .3s calc(var(--n)*.14s + .3s) backwards}.mo .vs-jump{animation:vsJump 5s 1.800s infinite ease-in-out backwards}
 .mo .vs-house rect,.mo .vs-city rect{animation:vsLight calc(7s + var(--n)*1.300s) calc(var(--n)*-2.100s) infinite}
 .mo .vs-flash{animation:vsFlash 8s 1s infinite}.mo .vs-lens{animation:vsLens 11s infinite ease-in-out}
+.mo .vs-map .w{animation:vsDraw 3s .3s ease-in-out backwards}.mo .vs-map circle{animation:vsPop .3s calc(var(--n)*.6s + .3s) backwards}
 .mo .vs-beam{animation:vsSway 3.600s infinite alternate ease-in-out}.mo .vs-beam.y{animation-duration:4.700s}.mo .vs-vs{animation:vsVs 1.600s infinite ease-in-out}
 .mo .vs-rain{animation:vsRain .8s infinite linear}.mo .vs-rain.far{animation-duration:1.300s}.mo .vs-crow{animation:vsCrow 13s infinite linear,vsFlap .32s infinite alternate ease-in-out}
 .mo .vs-clock .h,.mo .vs-clock .m{transform-origin:100px 100px;animation:vsTurn 60s infinite linear}.mo .vs-clock .m{animation-duration:5s}
@@ -89,7 +92,7 @@ html.lite .vs-rain.far,html.lite .vs-beam.y{display:none}
   .vr-tab{flex-direction:column;gap:2px;font-size:.88rem}
 }
 @media (max-width:520px){
-  .vr-tabs{gap:3px}.vr-tab{min-height:60px;padding:7px 1px;font-size:.74rem;line-height:1.1}
+  .vr-tabs{gap:3px;grid-template-columns:repeat(3,minmax(0,1fr))}.vr-tab{min-height:52px;padding:6px 2px;font-size:.84rem;line-height:1.1}.vr-tab:nth-child(-n+3){border-bottom:1px solid var(--line);border-radius:12px}
   .vr-words dl{gap:8px 12px;font-size:.92rem}.vr-words .vr-go{align-self:stretch;text-align:center}
   .vr-panel{padding-bottom:14px}.vr-music{position:static;flex-direction:column;gap:8px;padding:0 18px 18px}.vr-music #vrVol{align-self:stretch}.vr-music .vol{width:auto;max-width:none}
 }
