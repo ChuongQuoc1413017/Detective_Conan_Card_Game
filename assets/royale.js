@@ -435,7 +435,7 @@ var AWAY = [];
 function sleep(ms) { return new Promise(function (r) { setTimeout(function () { if (K.on()) r(); else AWAY.push(r); }, ms); }); }
 /* five against five has its own piece; in a story, Kid's chapters keep his theme and the locked inn borrows the manor's waltz */
 function tune() { return G && G.T.length > 3 ? "ultimate" : G && G.tale && { framed: "calm", inn: "manor" }[G.tale.id] || "duel"; }
-function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, voice: true, music: tune, changed: function () { hush(); render(); }, onLeave: function () { hush(); SY.clear(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
+function openTable() { $("brStage").classList.remove("idle"); K.enter($("brStage"), { pages: pages, music: tune, changed: render, onLeave: function () { SY.clear(); $("brStage").classList.add("idle"); menu(); $("brResume").hidden = !G || !!G.over; } }); AWAY.splice(0).forEach(function (r) { r(); }); }
 function pages() {
   return (G && G.ch !== undefined ? [{ l: L("The story so far", "Câu chuyện đến giờ"), h: function () { var c = G.tale.ch[G.ch]; return "<p><b>" + esc(T(G.tale.title)) + "</b><br>" + esc(T(G.tale.sum)) + "</p><p><b>" + esc(T(c.n)) + "</b></p>" + c.pages.map(function (p) { return "<p>" + esc(T(p)) + "</p>"; }).join(""); } }] : []).concat([{ l: L("Battle log", "Nhật ký trận đấu"), h: function () { return '<ol class="br-log">' + G.log.slice(-90).reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("Scenes", "Hiện trường"), h: scenesHtml }, { l: L("How to play", "Cách chơi"), h: function () { return document.querySelector(".br-rules").outerHTML; } }]);
@@ -466,44 +466,20 @@ function pageUp(n) {
   if (n >= c.pages.length) { closeStory(); return; }
   var art = c.five ? [c.aide, c.lead, "vodka"] : c.foes.map(function (x) { return x.k || x; });
   put(b, '<div class="br-page" role="dialog" aria-modal="true" aria-label="' + esc(T(c.n)) + '"><div class="br-pics">' + art.map(function (k) { return pic(E.FOE[k].im); }).join("") + '</div><div class="br-words"><small>' + G.tale.ic + " " + esc(T(G.tale.title)) + " · " + L("Chapter ", "Chương ") + (G.ch + 1) + "</small><h3>" + esc(T(c.n)) + "</h3><p>" + esc(T(c.pages[n])) + '</p><div class="br-dots" aria-hidden="true">' + c.pages.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns"><button type="button" class="btn ghost" data-a="skipstory">' + L("Skip", "Bỏ qua") + '</button><button type="button" class="btn gold" data-a="nextpage">' + (n === c.pages.length - 1 ? L("To the battle", "Vào trận") : L("Next", "Tiếp")) + "</button></div></div></div>");
-  b.hidden = false; speak(T(c.pages[n]), true); var x = b.querySelector('[data-a="nextpage"]'); if (x) x.focus({ preventScroll: true });
+  b.hidden = false; var x = b.querySelector('[data-a="nextpage"]'); if (x) x.focus({ preventScroll: true });
 }
-function closeStory() { PG = -1; $("brStory").hidden = true; put($("brStory"), ""); /* lets go of its pictures */ hush(); if (G) opening(); }
+function closeStory() { PG = -1; $("brStory").hidden = true; put($("brStory"), ""); /* lets go of its pictures */ if (G) opening(); }
 
-/* ---------- the narrator: one line at a time beside the Case card, spoken if this device has a voice for the language ---------- */
-var line = null, turnOf = {}, VOICES = [], canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-var PICKED = {}, SAID = null;
-function voices() { PICKED = {}; try { VOICES = speechSynthesis.getVoices() || []; } catch (e) { VOICES = []; } }
-if (canSpeak) { voices(); if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", function () { voices(); if (G && K.on()) panel(); }); }
-/* the most natural voice for the language; joke voices (macOS has many) never, and none at all means text only */
-var JOKE = /albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|fred|good news|jester|junior|kathy|organ|superstar|ralph|trinoids|whisper|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i;
-/* looked up once per language; some phones hand over their list late and without saying so, so an empty list is asked for again */
-function voice() {
-  if (!VOICES.length && canSpeak) voices();
-  if (PICKED[LANG]) return PICKED[LANG];
-  var best = null, top = 0;
-  VOICES.forEach(function (x) {
-    if (!x.lang || x.lang.toLowerCase().replace("_", "-").indexOf(LANG) !== 0 || JOKE.test(x.name)) return;
-    var v = 1 + (/natural|neural|premium|enhanced/i.test(x.name) ? 8 : 0) + (/google|siri|samantha|daniel|linh|hoaimy|namminh/i.test(x.name) ? 4 : 0) + (/en[-_](us|gb)|vi/i.test(x.lang) ? 2 : 0) + (x.localService ? 1 : 0);
-    if (v > top) { top = v; best = x; }
-  });
-  return PICKED[LANG] = best;
-}
-function speaks() { return canSpeak && FX.settings.voice && FX.settings.sound && FX.settings.volVoice > 0; }
-function hush() { if (canSpeak) try { speechSynthesis.cancel(); } catch (e) {} }
-function speak(text, now) {
-  if (!speaks() || !K.on() || document.hidden) return; var v = voice(); if (!v) return;
-  try { if (speechSynthesis.speaking || speechSynthesis.pending) { if (!now) return; speechSynthesis.cancel(); } var u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.03; u.volume = FX.settings.volVoice / 100; SAID = u; /* kept, or some browsers drop it before it is spoken */ speechSynthesis.speak(u); } catch (e) {}
-}
-document.addEventListener("visibilitychange", function () { if (document.hidden) hush(); });
+/* ---------- the narrator: one written line at a time beside the Case card ---------- */
+var line = null, turnOf = {};
 /* pr: how important it is. A line stays long enough to be read; only a more important one may take its place sooner */
 function say(pair, pr, who) {
   if (!pair || !G) return; var t = Date.now(); if (line && t < line.until && pr <= line.pr) return;
   var n = turnOf[pair[0][0]] = (turnOf[pair[0][0]] || 0) + 1, p = pair[(n - 1) % pair.length], f = function (i) { return p[i].replace(/\{[df]\}/g, who ? who.n[i] : ""); };
-  line = { t: [f(0), f(1)], pr: pr, until: t + (hurry ? 500 : speaks() && voice() ? 700 + f(LANG === "vi" ? 1 : 0).length * 65 : 1500 + p[0].length * 28) };
-  put($("brNarr"), narrHtml()); speak(T(line.t), true);
+  line = { t: [f(0), f(1)], pr: pr, until: t + (hurry ? 500 : 1500 + p[0].length * 28) };
+  put($("brNarr"), narrHtml());
 }
-function narrHtml() { return '<i aria-hidden="true">🎙️</i><p>' + (line ? esc(T(line.t)) : "") + "</p>" + (canSpeak && voice() ? '<button type="button" data-a="voice" aria-pressed="' + !!speaks() + '" aria-label="' + L("Narrator's voice", "Giọng kể") + '" title="' + L("Narrator's voice", "Giọng kể") + '">' + (speaks() ? "🔊" : "🔇") + "</button>" : ""); }
+function narrHtml() { return '<i aria-hidden="true">📖</i><p>' + (line ? esc(T(line.t)) : "") + "</p>"; }
 /* picks the most important thing that just happened */
 function tell(list) {
   var best = null, S = SAY; function b(p, pr, who) { if (p && (!best || pr > best.pr)) best = { p: p, pr: pr, who: who }; }
@@ -584,7 +560,7 @@ function finish() {
   $("brTale").hidden = !c; $("brTale").textContent = c ? T(w ? c.win : c.lose) : "";
   if (c && w) b.querySelector("h3").textContent = last ? L("🏆 The end: ", "🏆 Hết truyện: ") + T(G.tale.title) : L("🏆 Chapter ", "🏆 Hoàn thành chương ") + (G.ch + 1) + L(" complete!", "!");
   $("brNext").hidden = !(c && w && !last); $("brAgain").className = "btn" + (c && w && !last ? " ghost" : "");
-  line = null; if (c) { put($("brNarr"), narrHtml()); speak(T(w ? c.win : c.lose), true); } else say(w ? SAY.win : SAY.lose, 9);
+  line = null; if (c) put($("brNarr"), narrHtml()); else say(w ? SAY.win : SAY.lose, 9);
   if (K.on()) FX.celebrate({ win: w, title: w ? L("Case closed!", "Phá án!") : L("They escaped…", "Chúng thoát rồi…"), sub: esc(names) });
   setTimeout(function () { b.hidden = false; }, FX.on() && K.on() ? FX.dur(w ? 2600 : 1900) : 0);
 }
@@ -667,7 +643,6 @@ $("brStage").addEventListener("click", function (e) {
   if (b.getAttribute("aria-disabled") === "true") { if (b.title) flash(b.title); return; }
   var p = b.dataset.a.split(":"), a = p[0], at = +ui.sel.slice(1);
   if (a === "nextpage") { pageUp(PG + 1); return; } if (a === "skipstory") { closeStory(); return; }
-  if (a === "voice") { FX.settings.voice = !speaks(); if (FX.settings.voice) FX.settings.sound = true; FX.save(); hush(); put($("brNarr"), narrHtml()); if (line) speak(T(line.t), true); return; }
   if (a === "sel") { ui.sel = p[1]; ui.ask = null; render(); }
   else if (a === "t") { var q = ui.ask; if (q) doAct(q.i, q.a, +p[1]); }
   else if (a === "scenes") K.sheet('<b class="ar-h">' + L("Scenes", "Hiện trường") + "</b>" + scenesHtml(), "wide");
@@ -698,12 +673,12 @@ $("brPlay").addEventListener("click", newGame);
 $("brAgain").addEventListener("click", newGame);
 $("brNext").addEventListener("click", function () {
   /* the last chapter needs two more detectives: back to the menu to choose them */
-  CH = Math.min(G.tale.ch.length - 1, G.ch + 1); hush(); if (need() > TEAM.length) { G = null; K.leave(); menu(); $("brResume").hidden = true; $("brSetup").scrollIntoView({ block: "start" }); } else newGame();
+  CH = Math.min(G.tale.ch.length - 1, G.ch + 1); if (need() > TEAM.length) { G = null; K.leave(); menu(); $("brResume").hidden = true; $("brSetup").scrollIntoView({ block: "start" }); } else newGame();
 });
-$("brLook").addEventListener("click", function () { $("brOver").hidden = true; hush(); });
+$("brLook").addEventListener("click", function () { $("brOver").hidden = true; });
 $("brResume").addEventListener("click", function () { openTable(); render(); if (PG > -1) pageUp(PG); });
-document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; hush(); menu(); if (PG > -1 && K.on()) pageUp(PG); $("brSceneList").innerHTML = scenesHtml(); if (G) render(); });
+document.addEventListener("conan-lang", function (e) { if (e.detail && e.detail.lang) LANG = e.detail.lang; menu(); if (PG > -1 && K.on()) pageUp(PG); $("brSceneList").innerHTML = scenesHtml(); if (G) render(); });
 menu(); $("brSceneList").innerHTML = scenesHtml();
 /* for checking from the browser console: BR.game() is the live battle */
-window.BR = { E: E, voice: voice, game: function () { return G; }, busy: function () { return busy; } };
+window.BR = { E: E, game: function () { return G; }, busy: function () { return busy; } };
 })();

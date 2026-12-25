@@ -8,12 +8,12 @@
 var KEY="conanFx";
 var reduce=false;try{reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
 /* music: see assets/music.js. The volumes go from 0 to 100; 70 is how loud the site was made, 100 is about 1.7 times that */
-var S={anim:true,speed:1,sound:true,music:null,voice:true,volMusic:70,volSound:70,volVoice:100};
+var S={anim:true,speed:1,sound:true,music:null,volMusic:70,volSound:70};
 try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");
   /* before version 2 the defaults were off and got saved along with any other change, so an old "off" that was only the default is dropped */
   if(saved&&!saved.v){delete saved.sound;if(reduce)delete saved.anim}
   if(saved)Object.keys(S).forEach(function(k){if(saved[k]!==undefined)S[k]=saved[k]})}catch(e){}
-["volMusic","volSound","volVoice"].forEach(function(k){var v=S[k];S[k]=typeof v==="number"&&v>=0&&v<=100?v:k==="volVoice"?100:70});
+["volMusic","volSound"].forEach(function(k){var v=S[k];S[k]=typeof v==="number"&&v>=0&&v<=100?v:70});
 /* phones, small tablets and devices with little memory: the same effects, drawn with much less (html.lite in arena.css).
    A phone's browser reloads the page when it runs out of graphics memory, which looks like a crash. */
 var LITE=false;try{LITE=(matchMedia("(pointer: coarse)").matches&&Math.min(screen.width,screen.height)<=834)||(navigator.deviceMemory||8)<=3}catch(e){}

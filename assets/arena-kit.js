@@ -53,7 +53,6 @@ function menu(){
   var s=sheet('<b class="ar-h">'+L("Menu","Trình đơn")+'</b><div class="setbox">'+row(L("Animations","Hoạt ảnh"),b("anim",true,L("On","Bật"))+b("anim",false,L("Off","Tắt")))+
     row(L("Speed","Tốc độ"),b("speed",1.6,L("Slow","Chậm"))+b("speed",1,L("Normal","Vừa"))+b("speed",.55,L("Fast","Nhanh")))+row(L("Sound","Âm thanh"),b("sound",true,L("On","Bật"))+b("sound",false,L("Off","Tắt"))+FX.slider("volSound",L("Sound volume","Âm lượng âm thanh"),!S.sound))+
     (window.ConanMusic?row(L("Music","Nhạc nền"),mb(true,L("On","Bật"))+mb(false,L("Off","Tắt"))+FX.slider("volMusic",L("Music volume","Âm lượng nhạc nền"),!ConanMusic.wanted(S))+song()):"")+
-    (cur.o.voice?row(L("Narrator's voice","Giọng kể"),b("voice",true,L("On","Bật"))+b("voice",false,L("Off","Tắt"))+FX.slider("volVoice",L("Narrator volume","Âm lượng giọng kể"),!S.voice||!S.sound)):"")+
     '</div><div class="pbtns">'+pages.map(function(p,i){return '<button type="button" class="btn ghost" data-k="page" data-v="'+i+'">'+p.l+"</button>"}).join("")+
     '<button type="button" class="btn ghost" data-k="lang">'+(html.lang==="vi"?"English":"Tiếng Việt")+'</button><button type="button" class="btn" data-k="leave">'+L("Leave the table","Rời bàn chơi")+"</button></div>");
   s.__pages=pages;
