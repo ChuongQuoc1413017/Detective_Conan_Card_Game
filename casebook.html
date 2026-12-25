@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Beika Casebook · Conan TCG</title>
-<!-- details --><meta name="description" content="An unofficial open-ended detective game: eight original cases, a map, a directory and a newspaper. Follow leads, join clues and try to beat Conan.">
+<!-- details --><meta name="description" content="An unofficial open-ended detective game: fourteen original cases, in Beika, London, Kyoto, Vietnam and at sea, with maps and newspapers. Follow leads, join clues and try to beat Conan.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="The Beika Casebook · Conan TCG">
-<meta property="og:description" content="An unofficial open-ended detective game: eight original cases, a map, a directory and a newspaper. Follow leads, join clues and try to beat Conan.">
+<meta property="og:description" content="An unofficial open-ended detective game: fourteen original cases, in Beika, London, Kyoto, Vietnam and at sea, with maps and newspapers. Follow leads, join clues and try to beat Conan.">
 <meta property="og:site_name" content="Conan TCG Primer">
 <meta property="og:url" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/casebook.html">
 <meta property="og:image" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/assets/share.jpg">
@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/pro.css">
 <link rel="stylesheet" href="assets/arena.css">
+<link rel="stylesheet" href="assets/scenery.css">
 <link rel="stylesheet" href="assets/casebook.css">
 </head>
 <body data-title="The Beika Casebook · Conan TCG" data-title-vi="Sổ vụ án Beika · Conan TCG">
@@ -43,12 +44,14 @@
 </div></nav>
 <main id="main" tabindex="-1" class="wrap br-wide">
 <a class="vr-back" href="variants.html#casebook" data-vi="← Tất cả biến thể">← All variants</a>
-<div class="pagehead"><h1 data-vi="Sổ vụ án Beika">The Beika Casebook</h1><p data-vi="Tám vụ án mở, bản đồ Beika với 32 cánh cửa, và tờ báo buổi sáng. <b>Không ai bảo bạn phải đi đâu.</b> Hãy theo đầu mối, ghép manh mối, và trả lời câu hỏi khi đã chắc chắn. Liệu bạn có cần ít đầu mối hơn <b>Conan</b>?">Eight open cases, a map of Beika with 32 doors, and the morning paper. <b>Nobody tells you where to go.</b> Follow leads, join clues, and answer the questions when you are sure. Can you do it with fewer leads than <b>Conan</b>?</p></div>
+<div class="pagehead"><h1 data-vi="Sổ vụ án Beika">The Beika Casebook</h1><p data-vi="Mười bốn vụ án mở: tám vụ ở Beika, năm chuyến đi tới Kyoto, London, một du thuyền giữa bão, một chuyến tàu đêm và một làng chài kỳ lạ, và một vụ đặc biệt cực khó trong bốn dinh thự ở Việt Nam. Nơi nào cũng có bản đồ và tờ báo riêng. <b>Không ai bảo bạn phải đi đâu.</b> Hãy theo đầu mối, ghép manh mối, và trả lời câu hỏi khi đã chắc chắn. Liệu bạn có cần ít đầu mối hơn <b>Conan</b>?">Fourteen open cases: eight in Beika, five trips to Kyoto, to London, to a yacht in a storm, to a night train and to a strange fishing village, and one extremely hard special case in four mansions in Vietnam. Each place has its own map and its own newspaper. <b>Nobody tells you where to go.</b> Follow leads, join clues, and answer the questions when you are sure. Can you do it with fewer leads than <b>Conan</b>?</p></div>
+<div class="sy-hero" id="cbHero"></div>
 <div class="pmenu br-menu" id="cbSetup"></div>
 
 <div class="cb-stage idle" id="cbStage">
   <div class="cb-table">
     <div class="cb-top" id="cbTop"></div>
+    <div class="cb-view" id="cbView" aria-hidden="true"></div>
     <section class="cb-map" id="cbMap" aria-label="Map"></section>
     <section class="cb-bar" id="cbBar" aria-live="polite"></section>
     <div class="cb-tabs" id="cbTabs"></div>
@@ -65,7 +68,7 @@
   <div class="panel"><h3 data-vi="3. Ghép manh mối">3. Join clues</h3><p data-vi="Chạm hai <b>manh mối</b> khớp nhau để rút ra suy luận. Ghép sai bị trừ 2 điểm. Trong các vụ khó nhất, một suy luận còn ghép tiếp được với manh mối khác.">Tap two <b>clues</b> that belong together and you draw a conclusion. A pair that does not fit costs 2 points. In the hardest cases a conclusion can be joined with another clue.</p></div>
   <div class="panel"><h3 data-vi="4. Nhờ cộng sự">4. Ask your partner</h3><p data-vi="Thám tử đi cùng bạn có <b>một kỹ năng</b>, dùng một lần trong mỗi vụ.">The detective at your side has <b>one skill</b>, to be used once in each case.</p></div>
   <div class="panel"><h3 data-vi="5. Phá án">5. Solve it</h3><p data-vi="Bấm <b>Phá án</b> bất cứ lúc nào bạn nghĩ mình đã biết sự thật. Bốn câu hỏi chính được 20 điểm mỗi câu, hai câu phụ được 10. Bạn chỉ trả lời một lần. Mỗi vụ có <b>bốn kết thúc</b>.">Press <b>Solve</b> whenever you think that you know the truth. Four main questions give 20 points each, two extra ones give 10. You can answer only once. Each case has <b>four endings</b>.</p></div>
-  <div class="panel"><h3 data-vi="6. So tài với Conan">6. Against Conan</h3><p data-vi="Conan cần <b>bốn đầu mối</b> cho các vụ đến ba sao, năm cho vụ bốn sao và sáu cho vụ năm sao. Mỗi đầu mối nhiều hơn bị trừ 5 điểm. Trả lời đúng mọi câu chính với ít đầu mối hơn, mỗi đầu mối tiết kiệm được cộng 5.">Conan needs <b>four leads</b> for cases up to three stars, five for four stars and six for five stars. Each lead more than his costs 5 points. Answer all the main questions with fewer leads and you gain 5 for each.</p></div>
+  <div class="panel"><h3 data-vi="6. So tài với Conan">6. Against Conan</h3><p data-vi="Conan cần <b>bốn đầu mối</b> cho các vụ đến ba sao, năm cho vụ bốn sao và sáu cho vụ năm sao và chín cho vụ đặc biệt. Mỗi đầu mối nhiều hơn bị trừ 5 điểm. Trả lời đúng mọi câu chính với ít đầu mối hơn, mỗi đầu mối tiết kiệm được cộng 5.">Conan needs <b>four leads</b> for cases up to three stars, five for four stars, six for five stars and nine for the special case. Each lead more than his costs 5 points. Answer all the main questions with fewer leads and you gain 5 for each.</p></div>
 </div>
 <p class="note bonusnote" data-vi="<b>Ý tưởng từ đâu?</b> Từ thể loại trò chơi phá án mở, đặc biệt là <i>Sherlock Holmes: Consulting Detective</i> (Space Cowboys): bản đồ, danh bạ, tờ báo, và điểm số so với bậc thầy. Các vụ án, lời văn và luật ở đây là nguyên bản. Đây là trò chơi do người hâm mộ làm, không liên quan đến sản phẩm đó và không dùng chữ trên lá bài."><b>Where does the idea come from?</b> From open-ended detective games, above all <i>Sherlock Holmes: Consulting Detective</i> (Space Cowboys): a map, a directory, a newspaper, and a score against the master. The cases, the texts and the rules here are original. This is a fan-made game and not connected with that product. It uses no card text.</p>
 <div class="pager"><a class="btn ghost" href="variants.html#casebook" data-vi="← Tất cả biến thể">← All variants</a><a class="btn next" href="practice.html" data-vi="Chơi bản thường →">Play the normal game →</a></div>
@@ -85,8 +88,8 @@
 <script src="assets/fx.js"></script>
 <script src="assets/music.js"></script>
 <script src="assets/arena-kit.js"></script>
+<script src="assets/scenery.js"></script>
 <script src="assets/casebook-data.js"></script>
 <script src="assets/casebook.js"></script>
-<script src="assets/casebook-cases.js"></script>
 </body>
 </html>

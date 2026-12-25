@@ -1,0 +1,109 @@
+/* Living backdrops and story effects for Beika After Dark, One Case in Three Times and the Beika Casebook.
+   Every picture is drawn here (no files to load). Only transform and opacity are animated, so the graphics chip does all the work;
+   phones get half as many moving parts, and with Animations off everything stands still.
+   ConanScenery.set(box, name): puts the scenery behind what is in the box. The rest are short effects; each cleans up after itself. */
+(function () {
+"use strict";
+var FX = window.ConanFX, LITE = FX.lite, W = 800, H = 220;
+/* the same picture every time: a small fixed-seed generator */
+function dice(s) { return function () { s = (s * 48271) % 2147483647; return s / 2147483647; }; }
+
+/* ---------- drawing ---------- */
+function svg(cls, inner) { return '<svg class="' + cls + '" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMax slice">' + inner + "</svg>"; }
+function path(d, a) { return '<path d="' + d + '"' + (a || "") + "/>"; }
+/* a row of houses: step: how wide, low and high: how tall, roof: pointed ones as well; lights: how many windows are lit */
+function town(seed, step, low, high, roof, lights) {
+  var r = dice(seed), d = "M0 " + H, x = 0, win = "";
+  while (x < W) {
+    var w = step * (.6 + r() * .8), h = low + r() * (high - low), y = H - h; d += "V" + y.toFixed(0); if (roof && r() < .6) d += "L" + (x + w / 2).toFixed(0) + " " + (y - w * .35).toFixed(0) + "L" + (x + w).toFixed(0) + " " + y.toFixed(0); else d += "H" + (x + w).toFixed(0);
+    for (var n = 0; n < lights; n++) if (r() < .5) win += "M" + (x + 5 + r() * (w - 14)).toFixed(0) + " " + (y + 8 + r() * (h - 22)).toFixed(0) + "h5v7h-5z"; x += w;
+  }
+  return path(d + "V" + H + "Z") + (win ? path(win, ' class="lit"') : "");
+}
+function hills(seed, n, low, high) { var r = dice(seed), d = "M0 " + H + "V" + (H - low), i; for (i = 1; i <= n; i++) d += "Q" + ((i - .5) * W / n).toFixed(0) + " " + (H - low - r() * (high - low) * 1.6).toFixed(0) + " " + (i * W / n).toFixed(0) + " " + (H - low).toFixed(0); return path(d + "V" + H + "Z"); }
+/* one row of waves, cut down to its crest: what lies deeper is hidden by the row in front of it anyway, and would only cost graphics memory. top: where the cut begins */
+function wave(cls, y, a, n, top) { var d = "M0 " + H + "V" + y, s = W / n; for (var i = 0; i < n; i++) d += "q" + s / 4 + " " + -a + " " + s / 2 + " 0t" + s / 2 + " 0"; return '<svg class="wave ' + cls + '" viewBox="0 ' + top + " " + W + ' 66" preserveAspectRatio="none">' + path(d + "V" + H + "Z") + "</svg>"; }
+function pagoda(x, w) { var d = "", y = H, i; for (i = 0; i < 5; i++) { var k = w * (1 - i * .14); d += "M" + (x - k * .32) + " " + y + "v-22h" + k * .64 + "v22zM" + (x - k * .62) + " " + (y - 19) + "q" + k * .3 + " -3 " + k * .38 + " -13h" + k * .48 + "q" + k * .08 + " 10 " + k * .38 + " 13z"; y -= 31; } return path(d + "M" + (x - 2) + " " + (y + 2) + "v-26h4v26z"); }
+function gear(x, y, r, n) { var d = "", i; for (i = 0; i < n; i++) { var a = i / n * 6.283, b = a + 2.2 / n, c = a + 3.1 / n, e = a + 5.3 / n; [[a, r], [b, r], [c, r * .84], [e, r * .84]].forEach(function (p, k) { d += (i || k ? "L" : "M") + (x + Math.cos(p[0]) * p[1]).toFixed(1) + " " + (y + Math.sin(p[0]) * p[1]).toFixed(1); }); } return d + "ZM" + (x + r * .32) + " " + y + "a" + r * .32 + " " + r * .32 + " 0 1 0 " + -r * .64 + " 0a" + r * .32 + " " + r * .32 + " 0 1 0 " + r * .64 + " 0z"; }
+function lotus(x, y, s) { var d = ""; [-1.25, -.65, 0, .65, 1.25].forEach(function (a) { var tx = x + Math.sin(a) * s, ty = y - Math.cos(a) * s; d += "M" + x + " " + y + "Q" + (tx - s * .3 * Math.cos(a)).toFixed(1) + " " + (y - s * .55).toFixed(1) + " " + tx.toFixed(1) + " " + ty.toFixed(1) + "Q" + (tx + s * .3 * Math.cos(a)).toFixed(1) + " " + (y - s * .55).toFixed(1) + " " + x + " " + y + "z"; }); return d; }
+/* n little things that move by themselves, each with its own place, speed and delay */
+function bits(n, seed, html) { var r = dice(seed), h = ""; if (LITE) n = Math.ceil(n / 2); for (var i = 0; i < n; i++) h += '<i style="--x:' + (r() * 100).toFixed(1) + "%;--y:" + (r() * 100).toFixed(1) + "%;--s:" + (.5 + r()).toFixed(2) + ";--t:" + (7 + r() * 9).toFixed(1) + "s;--d:-" + (r() * 16).toFixed(1) + 's">' + (html || "") + "</i>"; return '<div class="sy-bits">' + h + "</div>"; }
+
+var ORB = '<b class="sy-orb"></b>';
+var PLACES = {
+  /* Beika after dark: the moon, crows, a city that does not sleep */
+  night: function () { return ORB + bits(16, 7) + '<div class="sy-fly">' + "<u></u><u></u><u></u></div>" + svg("far", town(11, 34, 60, 150, 0, 3)) + '<div class="sy-cloud"></div><div class="sy-cloud two"></div>' + svg("near", town(29, 56, 30, 95, 1, 3)); },
+  /* ten years ago: gears and golden dust */
+  past: function () { return ORB + '<svg class="sy-gear g1" viewBox="0 0 224 224">' + path(gear(112, 112, 110, 14)) + '</svg><svg class="sy-gear g2" viewBox="0 0 224 224">' + path(gear(112, 112, 110, 11)) + "</svg>" + bits(16, 3) + svg("far", hills(5, 3, 60, 110) + path("M560 " + H + "V70h12L590 34l18 36h12V" + H + "z")) + svg("near", town(17, 52, 34, 74, 1, 2)); },
+  /* today: trains and high windows */
+  present: function () { return ORB + bits(12, 9) + svg("far", town(23, 40, 70, 165, 0, 4)) + '<div class="sy-tram"></div>' + svg("near", town(41, 70, 26, 64, 0, 2)); },
+  /* ten years from now: a grid, a ring and drones */
+  future: function () { return '<div class="sy-ring"></div>' + svg("far", town(37, 44, 60, 175, 0, 3)) + '<div class="sy-grid"></div>' + bits(8, 13) + '<div class="sy-scan"></div>'; },
+  beika: function () { return bits(12, 21); },
+  kyoto: function () { return ORB + svg("far", hills(3, 3, 70, 120)) + svg("near", pagoda(620, 120) + town(13, 60, 24, 50, 1, 2) + path("M130 " + H + "v-84h9v84zM205 " + H + "v-84h9v84zM112 128q60 -14 120 0l4 -13q-64 -14 -128 0zM126 150h92v-7h-92z")) + bits(18, 5); },
+  london: function () { return ORB + svg("far", town(19, 38, 50, 105, 1, 2)) + svg("near", path("M596 " + H + "V84h-5V74h7L618 22l20 52h7v10h-5V" + H + "z") + '<circle class="lit" cx="618" cy="98" r="12"/>' + town(31, 58, 26, 60, 1, 3)) + '<div class="sy-fog"></div><div class="sy-fog two"></div>' + bits(6, 2); },
+  yacht: function () { return '<div class="sy-flash"></div>' + bits(26, 8) + wave("w3", 122, 11, 4, 110) + '<svg class="sy-boat" viewBox="0 0 200 90">' + path("M10 60h180l-22 26H40z") + path("M50 58V42h34l10 -14h36l12 30z", ' class="lit"') + path("M92 28V6h3v22z") + "</svg>" + wave("w2", 150, 12, 3, 136) + wave("w1", 176, 16, 2, 154); },
+  train: function () { return ORB + svg("far", hills(9, 4, 60, 130)) + '<div class="sy-poles"></div><div class="sy-lights"></div>' + bits(10, 4); },
+  deep: function () { return '<div class="sy-beam"></div>' + svg("far", path("M0 " + H + "V120l40 -8 30 14 52 -4 40 26 60 12 40 60z") + path("M60 112l5 -52h16l5 52zM62 58h22v-9l-11 -8 -11 8z")) + '<div class="sy-eyes">' + bits(7, 17, "<s></s>") + "</div>" + wave("w3", 140, 9, 4, 110) + wave("w2", 160, 11, 3, 136) + wave("w1", 184, 12, 2, 154); },
+  vietnam: function () { return ORB + bits(11, 6) + svg("far", hills(15, 3, 50, 120)) + svg("near", path("M470 " + H + "v-62h180v62zM440 160q30 -4 44 -26h152q14 22 44 26zM500 134q16 -6 22 -22h76q6 16 22 22z") + path(lotus(110, 212, 46) + lotus(200, 218, 32) + lotus(330, 216, 40), ' class="petal"')); }
+};
+/* m: a variation of the same place, for the four houses */
+function set(box, name, m) {
+  if (!box) return; var e = box.querySelector(":scope > .sy"); if (!e) { e = document.createElement("div"); e.setAttribute("aria-hidden", "true"); box.insertBefore(e, box.firstChild); }
+  var still = !FX.on(); if (e.__is !== name) { still = still || !e.__is; e.__is = name; e.innerHTML = PLACES[name](); if (!still && e.animate) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FX.dur(700) }); }
+  e.className = "sy sy-" + name + (m ? " sy-" + m : "") + (!FX.on() ? " still" : "");
+}
+
+/* the Animations switch counts at once, also in a menu that is not drawn again */
+document.addEventListener("click", function () { setTimeout(function () { var off = !FX.on(); document.querySelectorAll(".sy").forEach(function (e) { e.classList.toggle("still", off); }); }, 0); });
+
+/* ---------- short effects ---------- */
+function put(cls, html) { var l = document.getElementById("fxlayer"); if (!l) { l = document.createElement("div"); l.id = "fxlayer"; l.setAttribute("aria-hidden", "true"); document.body.appendChild(l); } var e = document.createElement("div"); e.className = cls; e.innerHTML = html || ""; l.appendChild(e); return e; }
+function run(e, k, ms, o) { return e.animate(k, Object.assign({ duration: FX.dur(ms), easing: "cubic-bezier(.2,.8,.25,1)", fill: "both" }, o)); }
+function gone(e, ms) { setTimeout(function () { e.remove(); }, FX.dur(ms)); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+/* a case file falls on the desk and opens. A tap is enough to skip it */
+function file(o) {
+  if (!FX.on()) return; var e = put("sy-file", '<div class="sy-folder"><div class="sy-back"><b>' + esc(o.title) + "</b><small>" + esc(o.sub || "") + '</small></div><div class="sy-front"><i>' + (o.ic || "🔎") + "</i><em>" + esc(o.stamp || "") + "</em></div></div>"), f = e.firstChild, c = f.lastChild;
+  FX.sound("swoosh"); run(f, [{ transform: "translateY(-70vh) rotate(-14deg) scale(1.2)" }, { transform: "rotate(-3deg) scale(1)" }], 480); run(c, [{ transform: "rotateY(0)" }, { transform: "rotateY(-168deg)" }], 620, { delay: FX.dur(620) });
+  run(e, [{ opacity: 1 }, { opacity: 0 }], 320, { delay: FX.dur(1750), easing: "ease-in" }); var off = function () { e.remove(); document.removeEventListener("pointerdown", off, true); }; document.addEventListener("pointerdown", off, true); setTimeout(off, FX.dur(2100));
+}
+/* the hands of a clock run forwards or backwards while the era changes; there: what happens behind it, half way through */
+function clock(o, there) {
+  if (!FX.on()) { there(); return; }
+  var t = ""; for (var i = 0; i < 12; i++) t += '<i style="--a:' + i * 30 + 'deg"></i>'; var e = put("sy-clock e" + o.era, '<div class="sy-dial">' + t + '<b class="h"></b><b class="m"></b></div><strong>' + esc(o.title) + "</strong><small>" + esc(o.sub || "") + "</small>"), k = o.back ? -1 : 1, D = e.firstChild;
+  run(e, [{ clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(80% at 50% 50%)", offset: .34 }, { clipPath: "circle(80% at 50% 50%)", offset: .68, opacity: 1 }, { clipPath: "circle(80% at 50% 50%)", opacity: 0 }], 1250, { easing: "ease-in-out" });
+  run(D.querySelector(".h"), [{ transform: "rotate(0)" }, { transform: "rotate(" + 210 * k + "deg)" }], 1150, { easing: "ease-in-out" }); run(D.querySelector(".m"), [{ transform: "rotate(0)" }, { transform: "rotate(" + 1080 * k + "deg)" }], 1150, { easing: "ease-in-out" });
+  FX.sound("rift"); setTimeout(there, FX.dur(430)); gone(e, 1300);
+}
+/* black feathers sink down to the plan, one for each step it takes; without a target they fall over the whole table */
+function feathers(n, to) {
+  if (!FX.on()) return; var r = to && FX.rectOf(to); n = Math.min(n, LITE ? 5 : 14);
+  for (var i = 0; i < n; i++) { var e = put("sy-feather"), x = r ? r.x + r.w * (.2 + .6 * Math.random()) : Math.random() * innerWidth, y = r ? r.y + r.h / 2 : innerHeight + 60, d = 60 + Math.random() * 60, a = Math.random() * 80 - 40;
+    run(e, [{ transform: "translate(" + (x - d) + "px," + (r ? y - 190 : -80) + "px) rotate(" + a + "deg)", opacity: 0 }, { transform: "translate(" + (x + d) + "px," + (r ? y - 110 : innerHeight * .35) + "px) rotate(" + (a + 90) + "deg)", opacity: 1, offset: .4 }, { transform: "translate(" + (x - d * .4) + "px," + (r ? y - 40 : innerHeight * .7) + "px) rotate(" + (a - 20) + "deg)", opacity: 1, offset: .75 }, { transform: "translate(" + x + "px," + y + "px) rotate(" + (a + 60) + "deg) scale(.6)", opacity: 0 }], r ? 1300 : 2300, { delay: FX.dur(i * (r ? 120 : 90)), easing: "ease-in-out" }).onfinish = (function (e) { return function () { e.remove(); }; })(e); }
+}
+/* a red string from one thing to another, pinned at both ends */
+function string(a, b, ms) {
+  if (!FX.on()) return; var p = FX.rectOf(a), q = FX.rectOf(b); if (!p || !q) return; var x = p.x + p.w / 2, y = p.y + 10, u = q.x + q.w / 2, v = q.y + 10, c = Math.hypot(u - x, v - y), e = put("sy-string", '<svg width="100%" height="100%"><path pathLength="1" d="M' + x + " " + y + "Q" + (x + u) / 2 + " " + ((y + v) / 2 + Math.min(70, c * .22)) + " " + u + " " + v + '"/><circle cx="' + x + '" cy="' + y + '" r="6"/><circle cx="' + u + '" cy="' + v + '" r="6"/></svg>'), s = e.querySelector("path");
+  run(s, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 420, { easing: "ease-out" }); run(e, [{ opacity: 1 }, { opacity: 0 }], 260, { delay: FX.dur((ms || 900) - 260) }); gone(e, ms || 900);
+}
+/* footprints from one place on a map to the next */
+function walk(a, b) {
+  if (!FX.on()) return; var p = FX.rectOf(a), q = FX.rectOf(b); if (!p || !q) return; var x = p.x + p.w / 2, y = p.y + p.h / 2, dx = q.x + q.w / 2 - x, dy = q.y + q.h / 2 - y, L = Math.hypot(dx, dy), n = Math.min(LITE ? 7 : 12, Math.floor(L / 34)), g = Math.atan2(dy, dx);
+  for (var i = 1; i <= n; i++) { var k = i / (n + 1), o = (i % 2 ? 1 : -1) * 7, e = put("sy-foot"); e.style.cssText = "left:" + (x + dx * k - Math.sin(g) * o) + "px;top:" + (y + dy * k + Math.cos(g) * o) + "px;rotate:" + (g * 57.3 + 90) + "deg"; run(e, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: .9, transform: "none", offset: .15 }, { opacity: .9, offset: .6 }, { opacity: 0, transform: "none" }], 1100, { delay: FX.dur(i * 55) }).onfinish = (function (e) { return function () { e.remove(); }; })(e); }
+}
+/* a rubber stamp comes down on something */
+function stamp(box, text, cls) { if (!box) return; var e = document.createElement("span"); e.className = "sy-stamp " + (cls || ""); e.setAttribute("aria-hidden", "true"); e.textContent = text; box.appendChild(e); if (FX.on()) { run(e, [{ transform: "rotate(-11deg) scale(3.4)", opacity: 0 }, { transform: "rotate(-11deg) scale(.94)", opacity: 1, offset: .7 }, { transform: "rotate(-11deg) scale(1)", opacity: 1 }], 420, { delay: FX.dur(500), easing: "ease-in" }); setTimeout(function () { FX.sound("clash"); if (box.isConnected) FX.shake(box); }, FX.dur(800)); } }
+/* a number counts up to what it is */
+function count(e, to) { if (!e || !FX.on() || to < 1) return; var t0 = performance.now(), T = FX.dur(900); e.textContent = 0; (function tick(t) { var k = Math.min(1, Math.max(0, (t - t0) / T)); if (!e.isConnected) return; e.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); })(t0); setTimeout(function () { e.textContent = to; }, T + 120); }
+/* the lines of a text come one sentence after another, as if somebody were telling it */
+function tell(p) { if (!p || !FX.on() || p.children.length) return; var t = p.textContent, l = t.match(/[^.!?…]+[.!?…]+[”’"]*\s*|[^.!?…]+$/g); if (!l || l.length < 2) return; p.textContent = ""; l.forEach(function (x, i) { var s = document.createElement("span"); s.textContent = x; p.appendChild(s); run(s, [{ opacity: 0 }, { opacity: 1 }], 420, { delay: FX.dur(90 + i * 170), easing: "ease-out" }); }); }
+/* a place that nobody had seen before turns over */
+function reveal(e) { if (e && FX.on()) run(e, [{ transform: "perspective(700px) rotateY(-88deg)", opacity: .3 }, { transform: "perspective(700px) rotateY(12deg)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], 620, { fill: "backwards" }); }
+
+/* whoever leaves the table takes the effects along */
+function clear() { var l = document.getElementById("fxlayer"); if (l) l.querySelectorAll(":scope > [class^='sy-']").forEach(function (e) { e.remove(); }); }
+
+window.ConanScenery = { set: set, clear: clear, file: file, clock: clock, feathers: feathers, string: string, walk: walk, stamp: stamp, count: count, tell: tell, reveal: reveal, names: Object.keys(PLACES) };
+})();

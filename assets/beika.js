@@ -1,7 +1,7 @@
 /* Beika After Dark: the page. The rules are in beika-engine.js, the cards and cases in beika-data.js, the full-screen table's shared parts in arena-kit.js. */
 (function () {
 "use strict";
-var E = window.BeikaEngine, TE = window.BeikaTime, D = E.D, TM = D.TIME, FX = window.ConanFX, K = window.ArenaKit, put = K.put, $ = function (id) { return document.getElementById(id); };
+var E = window.BeikaEngine, TE = window.BeikaTime, D = E.D, TM = D.TIME, FX = window.ConanFX, SY = window.ConanScenery, K = window.ArenaKit, put = K.put, $ = function (id) { return document.getElementById(id); };
 var LANG = (function () { try { var s = localStorage.getItem("conanLang"); if (s === "vi" || s === "en") return s; } catch (e) {} return String(navigator.language || "en").toLowerCase().indexOf("vi") === 0 ? "vi" : "en"; })();
 function L(en, vi) { return LANG === "vi" ? vi : en; }
 function T(p) { return p[LANG === "vi" ? 1 : 0]; }
@@ -63,6 +63,9 @@ function about(k) {
 }
 function menu() {
   if (K.on()) return; /* no menu, and none of its pictures, while the table is open */
+  /* a window onto the city: the night, or the time that you are filling with detectives */
+  SY.set($("bkHero"), timed() ? ["past", "present", "future"][X ? 1 : slot] : "night"); var cap = $("bkHero").querySelector(".sy-cap"); if (!cap) { cap = document.createElement("div"); cap.className = "sy-cap"; $("bkHero").appendChild(cap); }
+  put(cap, timed() ? "<small>" + TM.ERAS.map(function (e) { return e.ic + " " + T(e.n); }).join(" · ") + "</small><b>" + L("One Case, Three Times", "Một vụ án, ba thời đại") + "</b>" : "<small>" + L("Three nights in Beika", "Ba đêm ở Beika") + "</small><b>" + L("The Crow's Hour", "Giờ của quạ") + "</b>"); $("bkHero").hidden = false;
   var h, seg = '<div class="pm-seg bk-camps" role="group" aria-label="' + L("Campaign", "Chiến dịch") + '"><button type="button" data-m="camp:crow" aria-pressed="' + !timed() + '">🐦‍⬛ ' + L("Three cases", "Ba vụ án") + '</button><button type="button" data-m="camp:time" aria-pressed="' + timed() + '">🕰️ ' + L("Three times", "Ba thời đại") + "</button></div>"; if (timed()) { timeMenu(seg); return; }
   var over = C && C.cs >= D.CASES.length, fin = over ? E.ending(C) : null;
   if (!C) h = '<div class="panel pm-pick"><div class="pm-head"><h2>' + L("Choose one or two detectives", "Chọn một hoặc hai thám tử") + '</h2></div><div class="pm-tiles six" role="group">' + KEYS.map(function (k) { var n = TEAM.indexOf(k); return '<button type="button" class="pm-tile" data-m="pick:' + k + '" aria-pressed="' + (n > -1) + '"><span class="pm-art">' + pic(D.DET[k].im) + (n > -1 ? '<span class="br-no">' + (n + 1) + "</span>" : "") + "</span><b>" + first(D.DET[k].n) + "</b></button>"; }).join("") + "</div>" + about(LAST) + '<p class="why">' + L("Two detectives are easier than one: put a thinker beside a fighter.", "Hai thám tử dễ hơn một: hãy ghép người suy luận với người đánh giỏi.") + "</p>" + (FOUND.length ? endList() : '<p class="why">' + L("The campaign has eight endings. Your decisions and the last case choose yours.", "Chiến dịch có tám kết thúc. Quyết định của bạn và vụ án cuối sẽ chọn kết thúc cho bạn.") + "</p>") + "</div>";
@@ -126,7 +129,7 @@ $("bkSetup").addEventListener("click", function (e) {
 $("bkSetup").addEventListener("change", function (e) { if (e.target.id === "bkLevel") LEVEL = e.target.value; });
 
 /* ---------- the table ---------- */
-function openTable() { $("bkStage").classList.remove("idle"); K.enter($("bkStage"), { pages: pages, music: function () { return timed() ? ["past", "present", "future"][era] : "noir"; }, changed: function () { if (G) render(); }, onLeave: function () { $("bkStage").classList.add("idle"); page(null); if (timed() || (G && G.over)) G = null; menu(); } }); }
+function openTable() { $("bkHero").hidden = true; $("bkStage").classList.remove("idle"); K.enter($("bkStage"), { pages: pages, music: function () { return timed() ? ["past", "present", "future"][era] : "noir"; }, changed: function () { if (G) render(); }, onLeave: function () { SY.clear(); $("bkStage").classList.add("idle"); page(null); if (timed() || (G && G.over)) G = null; menu(); } }); }
 function pages() {
   return (timed() ? [{ l: "📓 " + L("Case notebook", "Sổ tay vụ án"), h: function () { return notebook(); } }] : []).concat([{ l: L("Log", "Nhật ký"), h: function () { return '<ol class="br-log">' + G.log.slice().reverse().map(function (x) { return "<li><small>" + x.r + "</small> " + esc(LANG === "vi" ? x.vi : x.en) + "</li>"; }).join("") + "</ol>"; } },
     { l: L("The twist bag", "Túi bất ngờ"), h: bagHtml }, { l: L("How to play", "Cách chơi"), h: function () { return $("bkRules").outerHTML.replace(' id="bkRules"', ""); } }]);
@@ -140,9 +143,9 @@ function bagHtml() {
 function play() {
   if (timed()) {
     if (!X) X = TE.campaign(TEAMS, LEVEL); var isNew = !X.w; if (isNew) TE.begin(X); X.w.news = []; feed = []; meOf = X.w.st.map(function (s) { return E.alive(s)[0] || 0; }); era = TE.live(X.w)[0]; if (era === undefined) era = 0; X.w.st.forEach(function (s, e) { if (s.ask) era = e; });
-    G = X.w.st[era]; me = meOf[era]; sel = null; com = []; done = null; busy = false; keep(); K.forget(); openTable(); put($("bkSetup"), ""); render(); ahead(); if (isNew) intro(0); else if (G.over) result(); else asks(); return;
+    G = X.w.st[era]; me = meOf[era]; sel = null; com = []; done = null; busy = false; keep(); K.forget(); openTable(); put($("bkSetup"), ""); render(); ahead(); if (isNew) { intro(0); SY.file({ title: T(TM.CHAPTERS[X.ch].n), sub: L("Chapter ", "Chương ") + (X.ch + 1), ic: TM.CHAPTERS[X.ch].ic, stamp: levelName(X.lvl) }); } else if (G.over) result(); else asks(); return;
   }
-  if (!C) { C = E.campaign(TEAM, LEVEL); } var fresh = !G; if (fresh) G = E.start(C); G.fx = []; me = E.alive(G)[0] || 0; sel = null; com = []; done = null; busy = false; keep(); K.forget(); openTable(); put($("bkSetup"), ""); render(); ahead(); if (fresh) intro(0); else asks();
+  if (!C) { C = E.campaign(TEAM, LEVEL); } var fresh = !G; if (fresh) G = E.start(C); G.fx = []; me = E.alive(G)[0] || 0; sel = null; com = []; done = null; busy = false; keep(); K.forget(); openTable(); put($("bkSetup"), ""); render(); ahead(); if (fresh) { intro(0); SY.file({ title: T(E.cs(G).n), sub: L("Case ", "Vụ ") + (G.cs + 1), ic: E.cs(G).ic, stamp: levelName(C.lvl) }); } else asks();
 }
 /* the pictures this case can still need (its foes, and the cards in your decks) are fetched in quiet moments, so nobody appears with an
    empty frame. Fetched only, not unpacked: they take no graphics memory until they are shown */
@@ -155,8 +158,8 @@ function ahead() {
   var g = G; (function next() { var im = l.shift(); if (!im || !K.on() || G !== g) return; READY[im] = 1; var i = new Image(); i.onload = i.onerror = function () { setTimeout(next, 60); }; i.src = "Card_List/small/" + im + ".webp"; })();
 }
 /* story pages, news and results lie over the table */
-function page(h) { var b = $("bkPage"); b.hidden = !h; put(b, h || ""); if (h) { var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
-function sheet(o) { page('<div class="br-page bk-page" role="dialog" aria-modal="true" aria-label="' + esc(o.n) + '"><div class="bk-pic">' + o.pic + '</div><div class="br-words"><small>' + o.top + "</small><h3>" + o.n + "</h3><p>" + o.t + "</p>" + (o.more || "") + '<div class="pbtns' + (o.stack ? " stack" : "") + '">' + o.b + "</div></div></div>"); }
+function page(h) { var b = $("bkPage"); b.hidden = !h; $("bkStage").classList.toggle("covered", !!h); put(b, h || ""); if (h) { var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
+function sheet(o) { page('<div class="br-page bk-page" role="dialog" aria-modal="true" aria-label="' + esc(o.n) + '"><div class="bk-pic">' + o.pic + '</div><div class="br-words"><small>' + o.top + "</small><h3>" + o.n + "</h3><p>" + o.t + "</p>" + (o.more || "") + '<div class="pbtns' + (o.stack ? " stack" : "") + '">' + o.b + "</div></div></div>"); SY.tell($("bkPage").querySelector(".br-words>p")); if (o.stamp) SY.stamp($("bkPage").querySelector(".bk-page"), o.stamp[0], o.stamp[1]); }
 function intro(n) { var S = E.cs(G); sheet({ pic: '<span class="bk-face em huge">' + (timed() ? TM.CHAPTERS[X.ch].ic : S.ic) + "</span>", top: timed() ? L("Chapter ", "Chương ") + (X.ch + 1) : L("Case ", "Vụ ") + (G.cs + 1), n: T(S.n), t: T(S.pages[n]), b: btn(n < S.pages.length - 1 ? L("Next ▶", "Tiếp ▶") : L("Begin ▶", "Bắt đầu ▶"), "intro:" + (n + 1), "", "gold") }); }
 function asks() {
   var q = G.ask; if (!q) return; if (q.t === "test") { com = []; sel = null; me = q.i; render(); return; }
@@ -195,7 +198,7 @@ function render() {
     var held = E.held(G, me);
     put($("bkPlay"), held.map(foeCard).join("") + d.play.map(function (c) { return handCard(c, me, "play"); }).join("") || '<span class="bk-none">' + L("Cards you play stay here", "Lá bài bạn đánh ra nằm ở đây") + "</span>");
     put($("bkHand"), d.hand.map(function (c) { return handCard(c, me, "hand", q && q.i === me ? q : null); }).join(""));
-    $("bkHand").style.setProperty("--n", Math.max(5, d.hand.length)); $("bkTable").classList.toggle("asking", !!q || !!swap); $("bkStage").dataset.era = timed() ? era : "";
+    $("bkHand").style.setProperty("--n", Math.max(5, d.hand.length)); $("bkTable").classList.toggle("asking", !!q || !!swap); $("bkStage").dataset.era = timed() ? era : ""; SY.set($("bkStage"), timed() ? ["past", "present", "future"][era] : "night");
     info(q, swap); buttons(q, swap);
   });
 }
@@ -206,17 +209,23 @@ function tabs() {
     var n = E.cs(s).acts.length; return '<button type="button" class="bk-era e' + e + '" data-a="era:' + e + '" aria-pressed="' + (e === era) + '"><i>' + TM.ERAS[e].ic + "</i><b>" + eraName(e) + "</b><small>" + (s.over ? (s.over.won ? "✅" : "❌") : "🎯" + (s.act + 1) + "/" + n + " ⏱️" + s.round + (TE.ahead(w, e) ? " ⏳" : "")) + "</small></button>";
   }).join("") + '<span class="bk-px" title="' + L("Paradox: at 3, time cracks", "Nghịch lý: đủ 3 thì thời gian rạn nứt") + '">' + [0, 1, 2].map(function (n) { return '<i class="' + (n < w.px ? "on" : "") + '">🌀</i>'; }).join("") + "</span></div>";
 }
-function toEra(e) { meOf[era] = me; era = e; G = X.w.st[e]; me = meOf[e]; if (G.T[me].out) me = E.alive(G)[0] || 0; sel = null; com = []; page(null); render(); ahead(); if (G.over) return; asks(); }
+/* from one time to another: the hands of a clock run, and behind them the table changes */
+function toEra(e) { busy = true; page(null); SY.clock({ era: e, back: e < era, title: eraName(e), sub: T(TM.ERAS[e].when) }, function () { busy = false; if (G && X && X.w) goEra(e); }); }
+function goEra(e) { meOf[era] = me; era = e; G = X.w.st[e]; me = meOf[e]; if (G.T[me].out) me = E.alive(G)[0] || 0; sel = null; com = []; page(null); render(); ahead(); if (G.over) return; asks(); }
 function mapHtml(S) {
   var ks = Object.keys(S.L), h = '<svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">', seen = {}, at = G.T[me].at;
   ks.forEach(function (a) { S.L[a].to.forEach(function (b) { var id = [a, b].sort().join(); if (seen[id]) return; seen[id] = 1; var p = S.L[a], r = S.L[b]; h += '<path class="' + (a === at || b === at ? "on" : "") + '" d="M' + (p.x * 100 + 50) + " " + (p.y * 100 + 50) + "L" + (r.x * 100 + 50) + " " + (r.y * 100 + 50) + '"/>'; }); });
   return h + "</svg>" + ks.map(function (k) {
     var P = S.L[k], l = G.L[k], op = E.open(G, k), can = !busy && !G.ask && !E.can(G, me, "move", k), goal = (E.act(G).or || E.act(G)).at === k;
     /* plain boxes instead of nested buttons: a place is one button, and the people in it are buttons above it */
-    return '<div class="bk-loc' + (k === at ? " here" : "") + (can ? " ok" : "") + (sel && sel.k === "loc" && sel.v === k ? " on" : "") + (op ? "" : " shut") + (l.seen ? "" : " new") + '" style="grid-area:' + (P.y + 1) + "/" + (P.x + 1) + '"><button type="button" class="bk-place" data-a="loc:' + k + '" aria-label="' + esc(T(P.n)) + '"><span class="bk-scene">' + (P.art ? '<img src="assets/clues/' + P.art + '.svg" alt="" draggable="false">' : "<i>" + P.e + "</i>") + "</span><b>" + (goal ? "🎯 " : "") + T(P.n) + '</b><span class="bk-tags"><i>🌫️' + E.mystery(G, k) + "</i>" + (op ? "<i" + (l.seen && !l.clues ? ' class="zero"' : "") + ">🔎" + (l.seen ? l.clues : "?") + "</i>" : "<i>🔒</i>") + (P.vp ? '<i class="' + (l.seen && !l.clues ? "" : "zero") + '">⭐</i>' : "") + '</span></button><span class="bk-who">' +
+    return '<div class="bk-loc' + (k === at ? " here" : "") + (can ? " ok" : "") + (sel && sel.k === "loc" && sel.v === k ? " on" : "") + (op ? "" : " shut") + (l.seen ? "" : " new") + '" style="grid-area:' + (P.y + 1) + "/" + (P.x + 1) + '"><button type="button" class="bk-place" data-a="loc:' + k + '" aria-label="' + esc(T(P.n)) + '"><span class="bk-scene">' + (P.art ? '<img src="assets/clues/' + P.art + '.svg" alt="" draggable="false">' : '<i class="v' + (P.x + P.y * 3) + '"><u>' + P.e + "</u></i>") + "</span><b>" + (goal ? "🎯 " : "") + T(P.n) + '</b><span class="bk-tags"><i>🌫️' + E.mystery(G, k) + "</i>" + (op ? "<i" + (l.seen && !l.clues ? ' class="zero"' : "") + ">🔎" + (l.seen ? l.clues : "?") + "</i>" : "<i>🔒</i>") + (P.vp ? '<i class="' + (l.seen && !l.clues ? "" : "zero") + '">⭐</i>' : "") + '</span></button><span class="bk-who">' +
       G.T.map(function (t, i) { return t.out || t.at !== k ? "" : '<button type="button" class="bk-pawn' + (i === me ? " me" : "") + '" data-a="me:' + i + '" data-u="d' + i + '" data-z="s' + k + '" data-s="0" aria-label="' + esc(T(D.DET[t.k].n)) + '">' + pic(D.DET[t.k].im) + "</button>"; }).join("") +
       E.foes(G, k).map(function (f) { var F = D.FOE[f.k]; return '<button type="button" class="bk-pawn foe' + (f.tired ? " tired" : "") + (f.on === me ? " held" : "") + (sel && sel.k === "foe" && sel.v === f.id ? " sel" : "") + '" data-a="foe:' + f.id + '" data-u="f' + f.id + '" data-z="s' + k + '" data-s="0" aria-label="' + esc(T(F.n)) + ", " + f.hp + '">' + (F.im ? pic(F.im) : "<i>" + F.e + "</i>") + "<em>" + f.hp + "</em></button>"; }).join("") + "</span></div>";
   }).join("");
+}
+/* where the chosen detective stands, as a picture: large windows have room for it (small ones hide it) */
+function here(S, d) {
+  var P = S.L[d.at], l = G.L[d.at], n = E.foes(G, d.at).length; return '<div class="bk-here"><span class="bk-scene">' + (P.art ? '<img src="assets/clues/' + P.art + '.svg" alt="" draggable="false">' : '<i class="v' + (P.x + P.y * 3) + '"><u>' + P.e + "</u></i>") + '</span><span class="bk-hero">' + pic(D.DET[d.k].im) + "</span><div><small>" + first(D.DET[d.k].n) + "</small><b>" + T(P.n) + "</b><p>🌫️ " + E.mystery(G, d.at) + " · 🔎 " + l.clues + (n ? " · ⚔️ " + n : "") + "</p></div></div>";
 }
 function box(X, t, d, tag) { return '<div class="bk-box">' + (X ? face(X, "mid") : "") + "<div><small>" + tag + "</small><b>" + t + "</b><p>" + d + "</p></div></div>"; }
 function info(q, swap) {
@@ -231,7 +240,7 @@ function info(q, swap) {
   else if (sel && sel.k === "loc") { X = S.L[sel.v]; x = G.L[sel.v]; h = box({ e: X.e || "📍" }, T(X.n), "🌫️ " + E.mystery(G, sel.v) + " · 🔎 " + (x.seen ? x.clues : X.c * G.T.length) + (X.vp ? " · ⭐ " + L("experience once all clues are found", "kinh nghiệm khi tìm hết manh mối") : "") + (X.go ? "<br>" + T(X.go.n) + ": " + T(X.go.d) : ""), L("Place", "Địa điểm")); }
   else {
     var l = G.log.slice(-4).reverse(), hold = E.held(G, me).filter(function (f) { return !f.tired; });
-    h = (feed.length ? '<div class="bk-feed">' + feed.map(function (n) { return "<p>" + esc(T([n.en, n.vi])) + "</p>"; }).join("") + "</div>" : "") + (hold.length && d.left > 0 && !G.over ? '<p class="bk-warn">⚠️ ' + hold.map(function (f) { return T(D.FOE[f.k].n); }).join(", ") + L(" will strike if you do anything except fight, slip away or accuse.", " sẽ đánh nếu bạn làm việc khác ngoài đối đầu, lẩn tránh hay tố cáo.") + "</p>" : "") + '<div class="bk-news"><small>' + L("Round ", "Vòng ") + G.round + "</small>" + l.map(function (e) { return '<p class="' + e.k + '">' + esc(LANG === "vi" ? e.vi : e.en) + "</p>"; }).join("") + "</div>";
+    h = here(S, d) + (feed.length ? '<div class="bk-feed">' + feed.map(function (n) { return "<p>" + esc(T([n.en, n.vi])) + "</p>"; }).join("") + "</div>" : "") + (hold.length && d.left > 0 && !G.over ? '<p class="bk-warn">⚠️ ' + hold.map(function (f) { return T(D.FOE[f.k].n); }).join(", ") + L(" will strike if you do anything except fight, slip away or accuse.", " sẽ đánh nếu bạn làm việc khác ngoài đối đầu, lẩn tránh hay tố cáo.") + "</p>" : "") + '<div class="bk-news"><small>' + L("Round ", "Vòng ") + G.round + "</small>" + l.map(function (e) { return '<p class="' + e.k + '">' + esc(LANG === "vi" ? e.vi : e.en) + "</p>"; }).join("") + "</div>";
   }
   put($("bkInfo"), h);
 }
@@ -290,6 +299,7 @@ async function after() {
   if (G.ask && G.ask.i !== undefined && !G.T[G.ask.i].out) me = G.ask.i; if (G.T[me].out && !G.over) me = E.alive(G)[0];
   render(); if (!K.on()) return;
   if (feed.length) { var big = feed.filter(function (n) { return n.t === "paradox"; })[0]; if (big) { FX.sound("rift"); FX.rift(L("Paradox!", "Nghịch lý!"), L("Time cracks in all three ages", "Thời gian rạn nứt ở cả ba thời đại")); } else { FX.sound("shine"); flash(T([feed[0].en, feed[0].vi])); } }
+  story(list);
   var delay = 0, el = function (i) { return $("bkMe").querySelector('[data-hit="' + i + '"]'); };
   list.forEach(function (x) {
     var t = x.t === "hurt" ? "−" + x.n + " ❤️" : x.t === "fear" ? "−" + x.n + " 💙" : x.t === "heal" ? "+" + x.n : x.t === "cash" ? "+" + x.n + " 🪙" : x.t === "weak" ? "⚠️ " + T(D.CARDS[x.c].n) : x.t === "own" ? "✨" : "", o = x.f ? $("bkMap").querySelector('[data-u="f' + x.f + '"]') : x.i !== undefined ? el(x.i) : null;
@@ -300,6 +310,18 @@ async function after() {
   list.forEach(function (x) { if (x.t === "accuse") FX.banner(L("“The culprit is you!”", "“Thủ phạm chính là ngươi!”"), T(D.FOE[x.k].n), "win"); });
   if (G.over) result(true); else asks();
 }
+/* what the story does to the table: new places turn over, clues fly to the goal, feathers fall on the plan, and foes come out of the dark */
+function story(list) {
+  if (!FX.on()) return; var map = $("bkMap"), tile = function (k) { var b = map.querySelector('[data-a="loc:' + k + '"]'); return b && b.parentNode; }, goal = $("bkGoals").querySelector(".bk-act"), n = 0, foe = 0;
+  list.forEach(function (x) {
+    var e = x.f ? map.querySelector('[data-u="f' + x.f + '"]') : null, o;
+    if (x.t === "seen") SY.reveal(tile(x.at)); if (x.t === "clue") FX.orbs(FX.rectOf(tile(x.at)), FX.rectOf(goal), x.n); if (x.t === "doom" && x.n > 0) n += x.n;
+    if (x.t === "foe" && e) e.animate([{ transform: "translateY(-46px) scale(2.3)", opacity: 0 }, { transform: "none", opacity: 1, offset: .7 }, { transform: "scale(1.14)" }, { transform: "none" }], { duration: FX.dur(620), delay: FX.dur(160 * foe++), easing: "ease-in", fill: "backwards" });
+    if (x.t === "strike" && e && (o = map.querySelector('[data-u="d' + x.i + '"]'))) { var a = FX.rectOf(e), b = FX.rectOf(o); if (a && b) e.animate([{ transform: "none" }, { transform: "translate(" + (a.x - b.x) * .25 + "px,0) scale(1.1)", offset: .25 }, { transform: "translate(" + (b.x - a.x) * .8 + "px," + (b.y - a.y) * .8 + "px) scale(1.2)", offset: .5 }, { transform: "none" }], { duration: FX.dur(560), easing: "ease-in-out" }); }
+    if (x.t === "act") { FX.burst(FX.rectOf(goal)); FX.sound("shine"); } if (x.t === "plan") { n = 0; SY.feathers(14); FX.sound("swoosh"); }
+  });
+  if (n) SY.feathers(n, $("bkGoals").querySelector(".bk-doom"));
+}
 function doMove(a, x, y) { if (busy) return; var e = timed() ? TE.move(X, era, me, a, x, y) : E.move(G, me, a, x, y); if (e) { flash(errText(e)); return; } after(); }
 function reply(o) { if (busy || !G.ask) return; page(null); if (timed()) TE.answer(X, era, o); else E.answer(G, o); after(); }
 /* the case is written into the campaign once and before anything is shown, so leaving or closing the page now can't lose it */
@@ -309,14 +331,14 @@ function result(now) {
   if (done !== G) { book(); keep(); } if (now) FX.sound(G.over.won ? "win" : "lose");
   var S = E.cs(G), o = G.over, end = C.cs >= D.CASES.length, fin = end ? E.ending(C) : null; if (fin) foundEnd(fin.id);
   var why = o.why === "out" ? L("No detective could go on.", "Không còn thám tử nào có thể tiếp tục.") : o.why === "time" && !o.won ? L("The plan was completed.", "Kế hoạch đã hoàn tất.") : "";
-  setTimeout(function () { if (G !== done || !K.on()) return; sheet({ pic: '<span class="bk-face em huge">' + (o.won ? "🏆" : "🌫️") + "</span>", top: T(S.n), n: o.won ? L("Case solved!", "Phá được vụ án!") : L("The case slips away", "Vụ án tuột khỏi tay"), t: (why ? why + " " : "") + T(o.won ? S.win : S.safe && G.act > 1 ? S.safe : S.lose), more: '<p class="bk-xp">+' + o.xp + " ⭐ " + L("experience for everyone", "kinh nghiệm cho mỗi người") + "</p>" + (end ? '<div class="bk-fin"><small>' + fin.ic + " " + mood(fin.mood) + "</small><b>" + T(fin.n) + "</b><p>" + T(fin.t) + "</p></div>" : ""), b: btn(end ? L("Finish the campaign", "Kết thúc chiến dịch") : L("Prepare for the next case ▶", "Chuẩn bị cho vụ sau ▶"), "leave", "", "gold") + btn(L("Look at the table", "Xem bàn chơi"), "shut") }); }, now && FX.on() ? FX.dur(700) : 0);
+  setTimeout(function () { if (G !== done || !K.on()) return; sheet({ stamp: o.won ? [L("Solved", "Đã phá"), "good"] : [L("Lost", "Để mất"), "bad"], pic: '<span class="bk-face em huge">' + (o.won ? "🏆" : "🌫️") + "</span>", top: T(S.n), n: o.won ? L("Case solved!", "Phá được vụ án!") : L("The case slips away", "Vụ án tuột khỏi tay"), t: (why ? why + " " : "") + T(o.won ? S.win : S.safe && G.act > 1 ? S.safe : S.lose), more: '<p class="bk-xp">+' + o.xp + " ⭐ " + L("experience for everyone", "kinh nghiệm cho mỗi người") + "</p>" + (end ? '<div class="bk-fin"><small>' + fin.ic + " " + mood(fin.mood) + "</small><b>" + T(fin.n) + "</b><p>" + T(fin.t) + "</p></div>" : ""), b: btn(end ? L("Finish the campaign", "Kết thúc chiến dịch") : L("Prepare for the next case ▶", "Chuẩn bị cho vụ sau ▶"), "leave", "", "gold") + btn(L("Look at the table", "Xem bàn chơi"), "shut") }); }, now && FX.on() ? FX.dur(700) : 0);
 }
 /* one time is finished; when all three are, the chapter goes into the campaign */
 function timeResult(now) {
   var S = E.cs(G), o = G.over, l = TE.live(X.w), show = G; if (now) FX.sound(o.won ? "win" : "lose");
   setTimeout(function () {
     if (G !== show || !X.w || !K.on()) return;
-    sheet({ pic: '<span class="bk-face em huge">' + (o.won ? "🏆" : "🌫️") + "</span>", top: TM.ERAS[era].ic + " " + eraName(era) + " · " + T(S.n), n: o.won ? L("This time is solved!", "Thời đại này đã xong!") : L("This time slips away", "Thời đại này tuột khỏi tay"), t: T(o.won ? S.win : S.lose), more: l.length ? '<p class="bk-xp">' + L("The others go on: ", "Các nhóm khác vẫn tiếp tục: ") + l.map(function (e) { return TM.ERAS[e].ic + " " + eraName(e); }).join(", ") + "</p>" : "",
+    sheet({ stamp: o.won ? [L("Solved", "Đã phá"), "good"] : [L("Lost", "Để mất"), "bad"], pic: '<span class="bk-face em huge">' + (o.won ? "🏆" : "🌫️") + "</span>", top: TM.ERAS[era].ic + " " + eraName(era) + " · " + T(S.n), n: o.won ? L("This time is solved!", "Thời đại này đã xong!") : L("This time slips away", "Thời đại này tuột khỏi tay"), t: T(o.won ? S.win : S.lose), more: l.length ? '<p class="bk-xp">' + L("The others go on: ", "Các nhóm khác vẫn tiếp tục: ") + l.map(function (e) { return TM.ERAS[e].ic + " " + eraName(e); }).join(", ") + "</p>" : "",
       b: (l.length ? btn(TM.ERAS[l[0]].ic + " " + L("Go to: ", "Tới: ") + eraName(l[0]) + " ▶", "era:" + l[0], "", "gold") : btn(L("The end of the hour ▶", "Kết thúc chương ▶"), "chapter", "", "gold")) + btn(L("Look at the table", "Xem bàn chơi"), "shut") });
   }, now && FX.on() ? FX.dur(700) : 0);
 }

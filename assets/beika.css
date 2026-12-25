@@ -51,7 +51,7 @@
 .bk-play{position:relative}.asking .bk-map::after,.asking .bk-play::after{content:"";position:absolute;inset:-3px;z-index:3;border-radius:14px;background:rgba(9,22,38,.5);pointer-events:none}
 /* the panel */
 .bk-panel{grid-area:p;display:flex;flex-direction:column;gap:9px;padding:11px;border-radius:16px;background:var(--bg);box-shadow:inset 0 2px 0 var(--mine)}
-.bk-info{flex:1;min-height:0;overflow-y:auto}.bk-box{display:flex;gap:11px}.bk-box>div{min-width:0}.bk-box small,.bk-news small{display:block;color:var(--gold);font-weight:800;font-size:.76rem}.bk-box b{font:800 1.08rem/1.2 var(--font-display)}.bk-box p{margin-top:4px!important;font-size:.9rem;line-height:1.42;color:#e4edf0}.bk-dim{color:var(--muted)}
+.bk-info{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto}.bk-box{display:flex;gap:11px}.bk-box>div{min-width:0}.bk-box small,.bk-news small{display:block;color:var(--gold);font-weight:800;font-size:.76rem}.bk-box b{font:800 1.08rem/1.2 var(--font-display)}.bk-box p{margin-top:4px!important;font-size:.9rem;line-height:1.42;color:#e4edf0}.bk-dim{color:var(--muted)}
 .arena .bk-news p{padding:6px 0;border-bottom:1px solid var(--line);font-size:.86rem;line-height:1.35}.arena .bk-news p.good{color:var(--good)}.arena .bk-news p.bad{color:#ffb3a5}
 .bk-sum{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.09);font-size:.9rem}.bk-sum b{font:800 1.3rem/1 var(--font-display)}.bk-sum strong{margin-left:auto;font:800 1.6rem/1 var(--font-display);color:var(--gold)}.bk-sum .good{color:var(--good)}.bk-sum .bad{color:var(--bad)}
 .bk-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.arena .bk-btns .btn{min-height:42px;padding:4px 7px;font-size:.86rem;line-height:1.15}.bk-btns .wide,.bk-btns .end{grid-column:1/-1}.bk-btns .end,.bk-btns .wide{font:800 1rem var(--font-display)}.bk-pct{font-size:.86em;opacity:.85}
@@ -121,3 +121,24 @@
 @media (max-width:640px) and (max-height:600px) and (orientation:portrait){
   .arena.beika{--ch:62px;--ph:38px;--gap:4px}.bk-info{height:60px}.bk-btns .wide{grid-column:span 5}.bk-box small{font-size:.62rem}.bk-box b{font-size:.78rem}.bk-box p{margin-top:0!important}.bk-era{min-height:26px;flex-wrap:nowrap}.bk-era b{font-size:.7rem}.bk-era small{font-size:.56rem}.bk-px{padding:0 3px;font-size:.6rem}.bk-act,.bk-plan{padding:1px 6px}.bk-story .ar-menu{min-height:28px}.bk-det{padding:3px 5px}
 }
+/* places without a drawing of their own get a small stage: a sky, a ground and the thing itself, in the light of their time */
+.bk-scene i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;background:radial-gradient(circle at 50% 46%,rgba(255,226,150,.55),transparent 42%),linear-gradient(transparent 70%,var(--g,#101c38) 70.5%),linear-gradient(var(--a,#1c2c58),var(--b,#4d5f94))}
+.bk-scene u{text-decoration:none;font-size:clamp(2.6rem,11vmin,6rem);line-height:1;filter:drop-shadow(0 9px 7px rgba(0,0,0,.45));translate:0 6%}
+.bk-scene .v1,.bk-scene .v5{--a:#2a1f50;--b:#7b5a8e;--g:#1c1536}.bk-scene .v2,.bk-scene .v3{--a:#12384a;--b:#3f8088;--g:#0b2430}.bk-scene .v4{--a:#3a2746;--b:#a8697a;--g:#241630}
+[data-era="0"] .bk-scene i{--a:#6b4620;--b:#d7a75c;--g:#3c260f}[data-era="0"] .bk-scene .v1,[data-era="0"] .bk-scene .v5{--a:#5a3218;--b:#c98750}[data-era="0"] .bk-scene .v2,[data-era="0"] .bk-scene .v3{--a:#5d5526;--b:#cdbb6a}
+[data-era="2"] .bk-scene i{--a:#170a3c;--b:#6a2fb4;--g:#0a0724}[data-era="2"] .bk-scene .v1,[data-era="2"] .bk-scene .v5{--a:#05263c;--b:#1597ac}[data-era="2"] .bk-scene .v2,[data-era="2"] .bk-scene .v3{--a:#360d3e;--b:#c53d94}
+[data-era="0"] .bk-scene img{filter:sepia(.75) saturate(1.1)}[data-era="2"] .bk-scene img{filter:hue-rotate(200deg) saturate(1.3) brightness(.9)}
+/* the table over the living city */
+.arena.beika .bk-act,.arena.beika .bk-plan,.arena.beika .bk-panel,.arena.beika .bk-det{background:rgba(10,17,38,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.35)}.arena.beika .bk-det.on{box-shadow:inset 0 0 0 2px var(--gold),0 6px 18px rgba(0,0,0,.35)}
+[data-era="0"] .bk-act,[data-era="0"] .bk-plan,[data-era="0"] .bk-panel,[data-era="0"] .bk-det{background:rgba(43,26,12,.88)!important}[data-era="2"] .bk-act,[data-era="2"] .bk-plan,[data-era="2"] .bk-panel,[data-era="2"] .bk-det{background:rgba(16,9,42,.86)!important}
+.bk-play{background:rgba(8,12,28,.5)}.bk-loc{transition:transform .2s,box-shadow .2s}.bk-place::after{background:linear-gradient(rgba(6,14,26,.72),transparent 40%,transparent 62%,rgba(6,14,26,.55))}.bk-loc.new .bk-scene{opacity:.8}
+.fxon .bk-loc.here{animation:bkHere 2.6s infinite ease-in-out}@keyframes bkHere{50%{transform:translateY(-3px)}}
+@media (hover:hover){.fxon .bk-loc.ok:hover{transform:translateY(-5px) scale(1.02);z-index:2}.bk-hand .bk-c{transition:transform .18s}.fxon .bk-hand .bk-c:hover{transform:translateY(-12px) scale(1.07);z-index:3}}
+.fxon .bk-pawn.held{animation:bkHeld 1s infinite alternate ease-in-out}@keyframes bkHeld{to{transform:scale(1.09)}}
+/* where you are, in the panel */
+.bk-here{position:relative;height:clamp(120px,26dvh,230px);margin:0 0 10px;border-radius:12px;overflow:hidden}.bk-here::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 34%,rgba(5,9,22,.92))}.bk-here>div{position:absolute;z-index:2;left:12px;right:38%;bottom:9px}.bk-here small{color:var(--gold);font-weight:800}.bk-here b{display:block;font:800 1.2rem/1.12 var(--font-display)}.arena .bk-here p{font-size:.92rem;font-weight:700}
+.bk-hero{position:absolute;z-index:1;right:9px;bottom:9px;width:33%;aspect-ratio:63/88;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px var(--gold),0 8px 18px rgba(0,0,0,.6);rotate:3deg}.bk-hero img{width:100%;height:100%;object-fit:cover;margin:0;max-width:none;border-radius:0}.bk-hero{max-height:88%;width:auto;height:88%}
+@media (max-height:640px),(max-width:1100px) and (orientation:portrait),(max-width:640px){.bk-here{display:none}}
+.bk-page{position:relative}.fxon .bk-page{animation:bkSheet .38s cubic-bezier(.2,.8,.25,1)}@keyframes bkSheet{from{transform:translateY(34px) scale(.96);opacity:0}}
+html.lite .bk-loc.here,html.lite .bk-pawn.held{animation:none!important}
+.asking .bk-play::after{inset:0}

@@ -297,11 +297,24 @@ function casebBar(c,out,n,t){
   if(k===15)[74,77,81,86].forEach(function(m,i){box(c,out,t+(2+i/2)*B,m,0.12)});
   return t+4*B;
 }
+/* The Beika Casebook by the sea: a slow swell of low strings, a tune that keeps losing its way in half steps, and something that answers from below */
+var DEEP=[[26,[57,62,65],[[0,3,69],[4,3,68]]],[26,[56,62,65],[[1,5,65]]],[27,[58,63,66],[[0,3,70],[4,3,69]]],[27,[57,63,66],[]],[24,[55,60,63],[[0,2,67],[3,2,66],[6,2,63]]],[24,[54,60,63],[[2,5,62]]],[26,[57,62,65],[[0,6,61]]],[25,[56,61,64],[]]];
+function deepBar(c,out,n,t){
+  var B=60/50,k=n%8,b=DEEP[k],i,far=n%16>7;
+  [0,2].forEach(function(x,i){osc(c,"sine",hz(b[0]+12)*(i?1.006:1),t,t+4*B,env(c,out,t,1.4,0.16,4*B-0.2))});
+  I.strings(c,out,t,b[1][0],B*3.9,true,0.05);I.strings(c,out,t+B,b[1][2],B*2.8,true,0.03);
+  /* the tide */
+  for(i=0;i<(LITE?2:5);i++)I.noise(c,out,t+(0.4+i*0.55)*B,0.9,0.012+0.006*Math.sin(i),"bandpass",500+i*160);
+  b[2].forEach(function(x){(far?I.reed:I.vibe)(c,out,t+x[0]*B/2,x[2]-(far?12:0),x[1]*B/2)});
+  if(k===3||k===7){box(c,out,t+B,b[1][1]+24,0.06);box(c,out,t+2.5*B,b[1][1]+23,0.05)}
+  if(k===7)I.bass(c,out,t+3*B,b[0]+12,B,0.2);
+  return t+4*B;
+}
 /* what each piece is called */
 var TITLE={calm:["Moonlit Heist","Phi vụ dưới trăng"],hero:["One Truth","Một sự thật"],danger:["The Net Closes","Vòng vây khép lại"],manor:["The Locked Manor","Dinh thự khóa kín"],
   worlds:["Between Worlds","Giữa các thế giới"],duel:["Masters of Deduction","Bậc thầy suy luận"],ultimate:["Five Against Five","Năm đấu năm"],noir:["Beika After Dark","Beika khi đêm xuống"],
-  past:["One Case, Three Times: Past","Một vụ án, ba thời đại: Quá khứ"],present:["One Case, Three Times: Present","Một vụ án, ba thời đại: Hiện tại"],future:["One Case, Three Times: Future","Một vụ án, ba thời đại: Tương lai"],casebook:["The Open Casebook","Cuốn sổ vụ án"]};
-var PLAY={calm:calmBar,hero:heroBar,danger:dangerBar,manor:manorBar,worlds:worldsBar,duel:duelBar,ultimate:fiveBar,noir:noirBar,past:pastBar,present:presentBar,future:futureBar,casebook:casebBar};
+  past:["One Case, Three Times: Past","Một vụ án, ba thời đại: Quá khứ"],present:["One Case, Three Times: Present","Một vụ án, ba thời đại: Hiện tại"],future:["One Case, Three Times: Future","Một vụ án, ba thời đại: Tương lai"],casebook:["The Open Casebook","Cuốn sổ vụ án"],deep:["What the Tide Sings","Khúc hát của thủy triều"]};
+var PLAY={calm:calmBar,hero:heroBar,danger:dangerBar,manor:manorBar,worlds:worldsBar,duel:duelBar,ultimate:fiveBar,noir:noirBar,past:pastBar,present:presentBar,future:futureBar,casebook:casebBar,deep:deepBar};
 /* evens out how loud the pieces are next to each other */
 var LEVEL={manor:1.05,worlds:1.45,noir:1.15,past:2.1,future:2,casebook:1.4};
 function hard(s){return s==="hero"||s==="danger"}

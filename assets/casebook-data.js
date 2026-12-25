@@ -1,7 +1,7 @@
 /* The Beika Casebook: the town, the list of cases and the rules, in English and Vietnamese (no page code here).
    The newspapers and the stories are in casebook-cases.js.
    Every text is original. An idea borrowed from "open case" detective games: nobody tells you where to go; you read, you choose, you conclude.
-   To add a case: give it an entry in CASES here, its story in casebook-cases.js, and run node tests/casebook.js, which checks that the trail really leads to the answers. */
+   To add a case: give it an entry in CASES here, its story in casebook-cases.js (or casebook-away.js for a case outside Beika, which also brings its own map), and run node tests/casebook.js, which checks that the trail really leads to the answers. */
 (function (root) {
 "use strict";
 
@@ -41,7 +41,24 @@ var HELPERS = {
 };
 
 /* ---------- what the menu shows; the articles and the stories themselves are in casebook-cases.js, which loads after the menu is on the page ---------- */
-var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: ["Thursday, 12 June", "Thứ Năm, 12 tháng 6"] }, { date: ["Saturday, 21 June", "Thứ Bảy, 21 tháng 6"] }, { date: ["Friday, 4 July", "Thứ Sáu, 4 tháng 7"] }, { date: ["Monday, 14 July", "Thứ Hai, 14 tháng 7"] }, { date: ["Tuesday, 22 July", "Thứ Ba, 22 tháng 7"] }, { date: ["Friday, 1 August", "Thứ Sáu, 1 tháng 8"] }, { date: ["Sunday, 10 August", "Chủ nhật, 10 tháng 8"] }];
+var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: ["Thursday, 12 June", "Thứ Năm, 12 tháng 6"] }, { date: ["Saturday, 21 June", "Thứ Bảy, 21 tháng 6"] }, { date: ["Friday, 4 July", "Thứ Sáu, 4 tháng 7"] }, { date: ["Monday, 14 July", "Thứ Hai, 14 tháng 7"] }, { date: ["Tuesday, 22 July", "Thứ Ba, 22 tháng 7"] }, { date: ["Friday, 1 August", "Thứ Sáu, 1 tháng 8"] }, { date: ["Sunday, 10 August", "Chủ nhật, 10 tháng 8"] },
+  /* one issue for each trip; it is the only paper on the table there */
+  { area: "kyoto", date: ["Saturday, 23 August", "Thứ Bảy, 23 tháng 8"] }, { area: "london", date: ["Friday, 5 September", "Thứ Sáu, 5 tháng 9"] }, { area: "yacht", date: ["Sunday, 14 September", "Chủ nhật, 14 tháng 9"] }, { area: "train", date: ["Saturday, 1 November", "Thứ Bảy, 1 tháng 11"] }, { area: "deep", date: ["Thursday, 20 November", "Thứ Năm, 20 tháng 11"] }, { area: "vietnam", date: ["Friday, 19 December", "Thứ Sáu, 19 tháng 12"] }];
+/* where a case takes place. w, h: the size of its map; post: the newspaper; the places of the trips come with their stories in casebook-away.js.
+   music: the piece while you investigate */
+var AREAS = {
+  beika: { w: 8, h: 4, n: ["Beika", "Beika"], post: ["The Beika Morning Post", "Nhật báo Beika"], music: "casebook", places: PLACES },
+  kyoto: { w: 5, h: 3, n: ["Kyoto", "Kyoto"], post: ["The Kamo River Gazette", "Nhật báo Sông Kamo"], music: "calm" },
+  london: { w: 5, h: 3, n: ["London", "London"], post: ["The Marylebone Courier", "Tin nhanh Marylebone"], music: "casebook" },
+  yacht: { w: 5, h: 3, n: ["At sea", "Trên biển"], post: ["The Aurora Daily, printed on board", "Bản tin Aurora, in trên tàu"], music: "manor" },
+  train: { w: 5, h: 3, n: ["Night train", "Tàu đêm"], post: ["The Northern Evening News", "Tin chiều Phương Bắc"], music: "noir" },
+  deep: { w: 5, h: 3, n: ["Yomihama", "Yomihama"], post: ["The North Coast Herald", "Tin tức Bờ Bắc"], music: "deep" },
+  /* maps: several maps for one case; each of its places says on which it lies (map) */
+  vietnam: { w: 3, h: 3, n: ["Vietnam", "Việt Nam"], post: ["The North–South Express", "Tin nhanh Bắc Nam"], music: "past", maps: [
+    { id: "hn", e: "🏮", n: ["Hà Nội", "Hà Nội"] }, { id: "hue", e: "🪷", n: ["Huế", "Huế"] }, { id: "dl", e: "🌲", n: ["Đà Lạt", "Đà Lạt"] }, { id: "ct", e: "🛶", n: ["Cần Thơ", "Cần Thơ"] }] }
+};
+/* what kind of story it is */
+var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]] };
 var CASES = [
   { id: "sparrow", ic: "✉️", paper: 0, lvl: 1, n: ["The Red Sparrow", "Con chim sẻ đỏ"],
     sum: ["A stamp worth a house disappears from a locked room during a dinner for three guests. Everybody is searched, and nobody has it.", "Một con tem đáng giá cả căn nhà biến mất khỏi phòng khóa kín giữa bữa tối có ba vị khách. Ai cũng bị khám, và không ai giữ nó."] },
@@ -58,33 +75,56 @@ var CASES = [
   { id: "room", ic: "🗝️", paper: 6, lvl: 3, n: ["The Room That Was Not There", "Căn phòng biến mất"],
     sum: ["At midnight a woman leaves her brother in room 512. At one she comes back. It is another room, a stranger is asleep in it, and nobody has ever seen her brother.", "Nửa đêm, một cô gái để anh trai ở lại phòng 512. Một giờ sáng cô quay về. Đó là một căn phòng khác, có người lạ đang ngủ, và chưa ai từng thấy anh trai cô."] },
   { id: "snow", ic: "❄️", paper: 7, lvl: 4, n: ["Snow in August", "Tuyết tháng Tám"],
-    sum: ["On the hottest night of the year it snows on the Suzukis' garden party for three minutes. When the lights come on again, a famous pearl is gone.", "Vào đêm nóng nhất trong năm, tuyết rơi ba phút xuống tiệc vườn nhà Suzuki. Khi đèn sáng trở lại, viên ngọc trai nổi tiếng đã biến mất."] }];
+    sum: ["On the hottest night of the year it snows on the Suzukis' garden party for three minutes. When the lights come on again, a famous pearl is gone.", "Vào đêm nóng nhất trong năm, tuyết rơi ba phút xuống tiệc vườn nhà Suzuki. Khi đèn sáng trở lại, viên ngọc trai nổi tiếng đã biến mất."] },
+  { id: "mask", ic: "👺", paper: 8, lvl: 2, area: "kyoto", mood: "mystery", n: ["The Mask That Weeps", "Chiếc mặt nạ biết khóc"],
+    sum: ["Kyoto, late summer. For three mornings a wooden mask, four hundred years old, has wept real tears. Tomorrow it is to be sold.", "Kyoto, cuối hè. Ba buổi sáng liền, một chiếc mặt nạ gỗ bốn trăm năm tuổi nhỏ những giọt nước mắt thật. Ngày mai nó sẽ được bán."] },
+  { id: "london", ic: "🎻", paper: 9, lvl: 3, area: "london", mood: "mystery", n: ["The Last Client of Baker Street", "Vị khách cuối cùng của phố Baker"],
+    sum: ["A letter to Sherlock Holmes, unopened since 1895. The man who opened it is gone from a locked room in which a violin was still playing.", "Một lá thư gửi Sherlock Holmes, chưa ai mở từ năm 1895. Người mở nó đã biến mất khỏi căn phòng khóa kín, nơi tiếng vĩ cầm vẫn còn vang."] },
+  { id: "yacht", ic: "🛥️", paper: 10, lvl: 3, area: "yacht", mood: "drama", n: ["The Toast at Nine", "Lời nâng ly lúc chín giờ"],
+    sum: ["A yacht in a storm. “One of you sank the Hotaru,” says the owner, “and at midnight I will say who.” At eleven there is a splash.", "Một du thuyền giữa cơn bão. “Một người trong các vị đã đánh chìm tàu Hotaru,” chủ tàu nói, “và nửa đêm tôi sẽ nói tên.” Mười một giờ, có tiếng rơi xuống nước."] },
+  { id: "train", ic: "🚆", paper: 11, lvl: 4, area: "train", mood: "drama", n: ["Eleven Minutes in the Dark", "Mười một phút trong bóng tối"],
+    sum: ["The night train is deep under the sea when the lights go out. When they return, the most important witness in Japan has left a guarded compartment.", "Tàu đêm đang ở sâu dưới đáy biển thì đèn vụt tắt. Khi đèn sáng lại, nhân chứng quan trọng nhất nước Nhật đã biến mất khỏi khoang có người canh."] },
+  { id: "deep", ic: "🐙", paper: 12, lvl: 5, area: "deep", mood: "horror", n: ["What the Tide Sings", "Khúc hát của thủy triều"],
+    sum: ["In a fishing village at the end of the road, everybody dreams the same dream. The well sings at night. And the professor who came to listen has gone down the stairs.", "Ở một làng chài nơi con đường kết thúc, ai cũng mơ cùng một giấc mơ. Đêm đêm, giếng nước cất tiếng hát. Và vị giáo sư đến để lắng nghe đã bước xuống những bậc thang."] },
+  { id: "vietnam", ic: "🏚️", paper: 13, lvl: 6, area: "vietnam", mood: "extreme", n: ["The Lady of Four Houses", "Người đàn bà của bốn ngôi nhà"],
+    sum: ["Four old mansions, from Hà Nội to Cần Thơ. Every night at nine the same woman in white stands at a window in all four of them. Now one of the heirs has walked into her house, and has not come out.", "Bốn dinh thự cổ, từ Hà Nội đến Cần Thơ. Chín giờ mỗi tối, cùng một người đàn bà áo trắng đứng bên cửa sổ ở cả bốn ngôi nhà. Và giờ đây, một người thừa kế đã bước vào nhà mình rồi không trở ra."] }];
 /* puts the stories in: papers: the articles of each issue, cases: {id: the rest of the case} */
-function fill(papers, cases) { papers.forEach(function (a, i) { PAPERS[i].a = a; }); CASES.forEach(function (c) { var x = cases[c.id]; for (var k in x) c[k] = x[k]; }); }
+/* from: the number of the first issue */
+function fill(papers, cases, from) { papers.forEach(function (a, i) { PAPERS[i + (from || 0)].a = a; }); CASES.forEach(function (c) { var x = cases[c.id]; for (var k in x) c[k] = x[k]; }); }
 
 /* ---------- the rules ---------- */
 var MAIN = 20, BONUS = 10, LEAD = 5, MISS = 2;
 function def(id) { return CASES.filter(function (c) { return c.id === id; })[0]; }
-function name(k) { var p = PLACES[k]; return p.n || p.who; }
+/* the map of a case; the places of all maps have different keys, so place() needs only the key */
+function area(id) { return AREAS[def(id).area || "beika"]; }
+function town(id) { return area(id).places; }
+function place(k) { for (var a in AREAS) if (AREAS[a].places && AREAS[a].places[k]) return AREAS[a].places[k]; return null; }
+function name(k) { var p = place(k); return p.n || p.who; }
 /* st: everything about one attempt; plain data, so it can be saved. seen: visits in order, {k, free}; got: clues; links: which deductions; miss: wrong links */
 function start(id, helper) { return { id: id, helper: helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0 }; }
 function been(st, k) { return st.seen.some(function (v) { return v.k === k; }); }
 function leads(st) { return st.seen.filter(function (v) { return !v.free; }).length; }
 function take(st, l) { var n = (l || []).filter(function (c) { return st.got.indexOf(c) < 0; }); st.got = st.got.concat(n); return n; }
 /* what a place says; the clues it holds */
-function entry(st, k) { var C = def(st.id), a = C.at[k], p = PLACES[k]; return a ? { t: a.t, c: a.c || [], hit: 1 } : { t: p.m || NOBODY, c: [], hit: 0 }; }
-function visit(st, k) { if (st.done || !PLACES[k] || been(st, k)) return null; var e = entry(st, k); st.seen.push({ k: k, free: st.bike }); st.bike = 0; return { t: e.t, hit: e.hit, c: take(st, e.c) }; }
-function article(id) { for (var i = 0; i < PAPERS.length; i++) for (var j = 0; j < PAPERS[i].a.length; j++) if (PAPERS[i].a[j].id === id) return PAPERS[i].a[j]; return null; }
+function entry(st, k) { var C = def(st.id), a = C.at[k], p = place(k); return a ? { t: a.t, c: a.c || [], hit: 1 } : { t: p.m || NOBODY, c: [], hit: 0 }; }
+function visit(st, k) { if (st.done || !town(st.id)[k] || been(st, k)) return null; var e = entry(st, k); st.seen.push({ k: k, free: st.bike }); st.bike = 0; return { t: e.t, hit: e.hit, c: take(st, e.c) }; }
+function article(id) { for (var i = 0; i < PAPERS.length; i++) if (PAPERS[i].a) for (var j = 0; j < PAPERS[i].a.length; j++) if (PAPERS[i].a[j].id === id) return PAPERS[i].a[j]; return null; }
 function clue(st, id) { var a = article(id); return a ? { e: "📰", n: a.h, d: a.t, paper: 1 } : def(st.id).clues[id]; }
 /* the issues on the table: this case's and the older ones */
-function papers(st) { return PAPERS.slice(0, def(st.id).paper + 1); }
+function papers(st) { var C = def(st.id); return PAPERS.slice(0, C.paper + 1).filter(function (p) { return p.area === C.area; }); }
 function cut(st, id) { if (st.done || !papers(st).some(function (p) { return p.a.some(function (a) { return a.id === id; }); })) return []; return take(st, [id]); }
 function linkOf(st, a, b) { return def(st.id).links.findIndex(function (l) { return (l.a === a && l.b === b) || (l.a === b && l.b === a); }); }
 /* two clues: "same" (the same one), "known", "again" (tried before, costs nothing), -1 wrong, or the number of the deduction */
+/* two clues of the same trail that prove nothing by themselves: no conclusion, but no mistake either. Those that prove one answer together always count */
+function near(st, a, b) {
+  var C = def(st.id), w = (C.near || "").split(" "); return w.indexOf(a + "+" + b) > -1 || w.indexOf(b + "+" + a) > -1 || C.q.some(function (q) { return q.why.indexOf(a) > -1 && q.why.indexOf(b) > -1; });
+}
+/* gives points back for pairs that an earlier version of the game counted as wrong */
+function mend(st) { st.tried = st.tried.filter(function (id) { var p = id.split(","), ok = linkOf(st, p[0], p[1]) > -1 || near(st, p[0], p[1]); if (ok) st.miss--; return !ok; }); st.miss = Math.max(0, st.miss); return st; }
 function link(st, a, b) {
   if (st.done || a === b || st.got.indexOf(a) < 0 || st.got.indexOf(b) < 0) return "same"; var i = linkOf(st, a, b), id = [a, b].sort().join();
   if (i > -1) { if (st.links.indexOf(i) > -1) return "known"; st.links.push(i); take(st, [def(st.id).links[i].gives].filter(Boolean)); return i; }
-  if (st.tried.indexOf(id) > -1) return "again"; st.tried.push(id); st.miss++; return -1;
+  if (near(st, a, b)) return "near"; if (st.tried.indexOf(id) > -1) return "again"; st.tried.push(id); st.miss++; return -1;
 }
 /* the detective's skill. Answers null when it cannot help now, and is then not used up. q: the question (Akai) */
 function help(st, q) {
@@ -121,6 +161,6 @@ function finish(st, ans) { if (st.done) return score(st); st.ans = ans.slice(); 
 var RANKS = [[101, ["You have beaten Conan", "Bạn đã vượt qua Conan"]], [100, ["Conan's equal", "Ngang tài với Conan"]], [80, ["Great detective of the East", "Thám tử lừng danh miền Đông"]], [60, ["Real detective", "Thám tử thực thụ"]], [40, ["Good nose", "Có khiếu đánh hơi"]], [20, ["Detective Boys, junior rank", "Đội thám tử nhí, tập sự"]], [0, ["Sleeping Kogoro, without the needle", "Kogoro ngủ gật, thiếu cây kim"]]];
 function rank(n) { return RANKS.filter(function (r) { return n >= r[0]; })[0][1]; }
 
-root.Casebook = { fill: fill, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);
