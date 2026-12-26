@@ -19,6 +19,9 @@ for (const [a, A] of Object.entries(E.AREAS)) {
   if (A.maps) { A.maps.forEach(m => two(m.n, m.id)); assert(Object.values(A.places).every(p => A.maps.some(m => m.id === p.map)), a); }
   assert.strictEqual(at.size, a === "vietnam" ? 35 : A.w * A.h, a); if (a === "vietnam") assert(!at.has("1,1dl"), "the ninth room is not on the map"); assert.strictEqual(E.PAPERS.filter(p => p.area === a).length, 1);
 }
+/* every case has a living backdrop that is really drawn, and no two Beika cases share one */
+{ const drawn = fs.readFileSync(path.join(__dirname, "..", "assets", "scenery.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "assets", "scenery.css"), "utf8"), own = E.CASES.filter(c => !c.area).map(c => c.scene);
+  E.CASES.forEach(c => { const n = c.area || c.scene; assert(n && drawn.includes("\n  " + n + ": function ()") && css.includes(".sy-" + n + "{"), c.id + ": backdrop"); }); assert.strictEqual(new Set(own).size, own.length); }
 E.CASES.forEach(c => { assert.strictEqual(E.PAPERS[c.paper].area, c.area, c.id); if (c.area) { assert(E.MOODS[c.mood], c.id); two(E.MOODS[c.mood][1]); } });
 const ids = E.PAPERS.flatMap(p => { two(p.date); return p.a.map(a => { two(a.h, a.id); two(a.t, a.id); return a.id; }); }); assert.strictEqual(new Set(ids).size, ids.length);
 

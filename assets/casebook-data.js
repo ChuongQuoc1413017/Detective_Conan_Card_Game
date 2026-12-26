@@ -40,6 +40,7 @@ var HELPERS = {
   haibara: { im: "CT-D01/D01012", n: ["Haibara", "Haibara"], s: ["Analysis", "Phân tích"], d: ["Marks which of your clues so far belong to a deduction.", "Đánh dấu manh mối nào bạn đang có thuộc về một suy luận."] }
 };
 
+/* scene: the living backdrop of a Beika case (assets/scenery.js); the trips have one for their area */
 /* ---------- what the menu shows; the articles and the stories themselves are in casebook-cases.js, which loads after the menu is on the page ---------- */
 var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: ["Thursday, 12 June", "Thứ Năm, 12 tháng 6"] }, { date: ["Saturday, 21 June", "Thứ Bảy, 21 tháng 6"] }, { date: ["Friday, 4 July", "Thứ Sáu, 4 tháng 7"] }, { date: ["Monday, 14 July", "Thứ Hai, 14 tháng 7"] }, { date: ["Tuesday, 22 July", "Thứ Ba, 22 tháng 7"] }, { date: ["Friday, 1 August", "Thứ Sáu, 1 tháng 8"] }, { date: ["Sunday, 10 August", "Chủ nhật, 10 tháng 8"] },
   /* one issue for each trip; it is the only paper on the table there */
@@ -60,21 +61,21 @@ var AREAS = {
 /* what kind of story it is */
 var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]] };
 var CASES = [
-  { id: "sparrow", ic: "✉️", paper: 0, lvl: 1, n: ["The Red Sparrow", "Con chim sẻ đỏ"],
+  { id: "sparrow", ic: "✉️", paper: 0, lvl: 1, scene: "rain", n: ["The Red Sparrow", "Con chim sẻ đỏ"],
     sum: ["A stamp worth a house disappears from a locked room during a dinner for three guests. Everybody is searched, and nobody has it.", "Một con tem đáng giá cả căn nhà biến mất khỏi phòng khóa kín giữa bữa tối có ba vị khách. Ai cũng bị khám, và không ai giữ nó."] },
-  { id: "balloons", ic: "🎈", paper: 1, lvl: 2, n: ["Seven Red Balloons", "Bảy quả bóng đỏ"],
+  { id: "balloons", ic: "🎈", paper: 1, lvl: 2, scene: "balloons", n: ["Seven Red Balloons", "Bảy quả bóng đỏ"],
     sum: ["Every morning a red balloon hangs on the toymaker's gate, and the number on it grows smaller. What happens at zero?", "Mỗi sáng có một quả bóng đỏ treo trước cổng nhà vua đồ chơi, và con số trên đó cứ nhỏ dần. Điều gì xảy ra khi về không?"] },
-  { id: "notes", ic: "🎹", paper: 2, lvl: 3, n: ["Seven Notes in the Dark", "Bảy nốt nhạc trong bóng tối"],
+  { id: "notes", ic: "🎹", paper: 2, lvl: 3, scene: "recital", n: ["Seven Notes in the Dark", "Bảy nốt nhạc trong bóng tối"],
     sum: ["At the last rehearsal a pianist collapses. Before her eyes close, she plays seven notes that belong to no piece of music.", "Trong buổi tập cuối, nữ nghệ sĩ piano gục xuống. Trước khi nhắm mắt, cô đàn bảy nốt không thuộc bản nhạc nào."] },
-  { id: "twice", ic: "🪞", paper: 3, lvl: 4, n: ["The Man Who Was Seen Twice", "Người đàn ông ở hai nơi"],
+  { id: "twice", ic: "🪞", paper: 3, lvl: 4, scene: "present", n: ["The Man Who Was Seen Twice", "Người đàn ông ở hai nơi"],
     sum: ["At eight in the evening a man opens his box at the bank. At eight in the evening the same man gives a speech at the hotel. A necklace is gone.", "Tám giờ tối, một người đàn ông mở két của mình ở ngân hàng. Cũng tám giờ tối, chính ông ta đang phát biểu ở khách sạn. Và một sợi dây chuyền biến mất."] },
-  { id: "feathers", ic: "🪶", paper: 4, lvl: 5, n: ["Three Black Feathers", "Ba chiếc lông vũ đen"],
+  { id: "feathers", ic: "🪶", paper: 4, lvl: 5, scene: "feathers", n: ["Three Black Feathers", "Ba chiếc lông vũ đen"],
     sum: ["Three houses, three nights, three worthless things gone. Behind them waits a crime that is thirty years old, and it ends tonight at twelve.", "Ba ngôi nhà, ba đêm, ba món đồ vô giá trị biến mất. Đằng sau là một tội ác đã ba mươi năm, và nó sẽ khép lại lúc mười hai giờ đêm nay."] },
-  { id: "watson", ic: "🐕", paper: 5, lvl: 2, n: ["The Dog Who Went to Osaka", "Chú chó đi Osaka"],
+  { id: "watson", ic: "🐕", paper: 5, lvl: 2, scene: "morning", n: ["The Dog Who Went to Osaka", "Chú chó đi Osaka"],
     sum: ["Every Monday a brown dog disappears, and every Monday night he comes home, washed and happy. Last night a burglar came, and stole only his collar.", "Thứ Hai nào chú chó nâu cũng biến mất, và tối thứ Hai nào chú cũng về nhà, sạch sẽ và vui vẻ. Đêm qua có kẻ trộm lẻn vào, và chỉ lấy đi cái vòng cổ."] },
-  { id: "room", ic: "🗝️", paper: 6, lvl: 3, n: ["The Room That Was Not There", "Căn phòng biến mất"],
+  { id: "room", ic: "🗝️", paper: 6, lvl: 3, scene: "hotel", n: ["The Room That Was Not There", "Căn phòng biến mất"],
     sum: ["At midnight a woman leaves her brother in room 512. At one she comes back. It is another room, a stranger is asleep in it, and nobody has ever seen her brother.", "Nửa đêm, một cô gái để anh trai ở lại phòng 512. Một giờ sáng cô quay về. Đó là một căn phòng khác, có người lạ đang ngủ, và chưa ai từng thấy anh trai cô."] },
-  { id: "snow", ic: "❄️", paper: 7, lvl: 4, n: ["Snow in August", "Tuyết tháng Tám"],
+  { id: "snow", ic: "❄️", paper: 7, lvl: 4, scene: "snow", n: ["Snow in August", "Tuyết tháng Tám"],
     sum: ["On the hottest night of the year it snows on the Suzukis' garden party for three minutes. When the lights come on again, a famous pearl is gone.", "Vào đêm nóng nhất trong năm, tuyết rơi ba phút xuống tiệc vườn nhà Suzuki. Khi đèn sáng trở lại, viên ngọc trai nổi tiếng đã biến mất."] },
   { id: "mask", ic: "👺", paper: 8, lvl: 2, area: "kyoto", mood: "mystery", n: ["The Mask That Weeps", "Chiếc mặt nạ biết khóc"],
     sum: ["Kyoto, late summer. For three mornings a wooden mask, four hundred years old, has wept real tears. Tomorrow it is to be sold.", "Kyoto, cuối hè. Ba buổi sáng liền, một chiếc mặt nạ gỗ bốn trăm năm tuổi nhỏ những giọt nước mắt thật. Ngày mai nó sẽ được bán."] },

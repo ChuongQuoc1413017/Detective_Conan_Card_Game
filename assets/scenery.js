@@ -56,7 +56,20 @@ var PLACES = {
   storm: function () { return '<div class="sy-flash"></div><div class="sy-cloud"></div>' + svg("far", town(89, 40, 60, 140, 0, 2)) + svg("near", town(97, 60, 26, 70, 1, 2)) + bits(26, 8); },
   ball: function () { return '<div class="sy-chandelier"><svg viewBox="0 0 200 130">' + path("M97 0h6v46h-6zM30 74q70 40 140 0l-6 16q-64 34 -128 0zM60 52q40 22 80 0l-5 12q-35 16 -70 0z") + path("M34 58h7v18h-7zM66 66h7v18h-7zM97 70h7v18h-7zM128 66h7v18h-7zM160 58h7v18h-7z", ' class="lit"') + "</svg></div>" + '<div class="sy-drape"></div><div class="sy-drape right"></div>' + bits(18, 101) + svg("row1", crowd(103, 58, 182)); },
   chase: function () { return ORB + svg("far", town(107, 40, 60, 160, 0, 4)) + '<div class="sy-police"></div><div class="sy-rail"></div><div class="sy-road"></div>'; },
-  beika: function () { return bits(12, 21); },
+  /* the eight Beika cases. A sudden shower at 8:31 */
+  rain: function () { return svg("far", town(111, 38, 60, 130, 0, 3)) + '<div class="sy-lamps"></div>' + svg("near", town(113, 62, 28, 74, 1, 4)) + bits(24, 8); },
+  /* red balloons over the toymaker's town */
+  balloons: function () { return ORB + '<div class="sy-cloud"></div>' + svg("far", hills(115, 3, 50, 100)) + svg("near", town(117, 58, 24, 66, 1, 2)) + bits(11, 119); },
+  /* the last rehearsal: a grand piano, and seven notes */
+  recital: function () { return '<div class="sy-spot"></div>' + svg("near", path("M0 " + H + "v-22h800v22zM330 198v-16h-10v-14h12q4 -34 60 -36q40 -2 62 14q18 12 40 12v24h-12v16h-7v-16h-138v16zM332 164L470 92l5 6l-74 48z")) + '<div class="sy-drape"></div><div class="sy-drape right"></div>' + bits(7, 121, "♪"); },
+  /* three feathers and the station clock */
+  feathers: function () { return ORB + '<div class="sy-fly"><u></u><u></u><u></u></div>' + svg("far", town(123, 40, 50, 120, 0, 2)) + svg("near", town(127, 60, 24, 60, 1, 2) + path("M372 " + H + "V72l28 -26 28 26V" + H + "z") + '<circle class="lit" cx="400" cy="96" r="17"/>' + path("M399 96V84h2v11l8 5-1 2z", ' class="hand"')) + bits(8, 129); },
+  /* Monday, the 10:15 to Osaka */
+  morning: function () { return ORB + '<div class="sy-cloud"></div>' + svg("far", hills(131, 4, 60, 120)) + '<div class="sy-tram"></div>' + svg("near", town(133, 66, 18, 46, 1, 0)); },
+  /* a hotel with one room too many: the lights of its windows go on and off */
+  hotel: function () { var d = "", x, y; for (y = 0; y < 7; y++) for (x = 0; x < 8; x++) d += "M" + (296 + x * 27) + " " + (44 + y * 23) + "h13v12h-13z"; return ORB + svg("far", town(137, 40, 40, 96, 0, 2)) + svg("near", town(139, 58, 22, 50, 1, 2) + path("M278 " + H + "V34h244v186zM346 34V14h108v20z") + path(d, ' class="lit"')) + bits(9, 141); },
+  /* paper snow on the hottest night of the year */
+  snow: function () { return ORB + svg("far", hills(143, 3, 40, 80)) + '<div class="sy-lamps"></div>' + svg("near", town(149, 74, 26, 60, 1, 4)) + bits(26, 151); },
   kyoto: function () { return ORB + svg("far", hills(3, 3, 70, 120)) + svg("near", pagoda(620, 120) + town(13, 60, 24, 50, 1, 2) + path("M130 " + H + "v-84h9v84zM205 " + H + "v-84h9v84zM112 128q60 -14 120 0l4 -13q-64 -14 -128 0zM126 150h92v-7h-92z")) + bits(18, 5); },
   london: function () { return ORB + svg("far", town(19, 38, 50, 105, 1, 2)) + svg("near", path("M596 " + H + "V84h-5V74h7L618 22l20 52h7v10h-5V" + H + "z") + '<circle class="lit" cx="618" cy="98" r="12"/>' + town(31, 58, 26, 60, 1, 3)) + '<div class="sy-fog"></div><div class="sy-fog two"></div>' + bits(6, 2); },
   yacht: function () { return '<div class="sy-flash"></div>' + bits(26, 8) + wave("w3", 122, 11, 4, 110) + '<svg class="sy-boat" viewBox="0 0 200 90">' + path("M10 60h180l-22 26H40z") + path("M50 58V42h34l10 -14h36l12 30z", ' class="lit"') + path("M92 28V6h3v22z") + "</svg>" + wave("w2", 150, 12, 3, 136) + wave("w1", 176, 16, 2, 154); },
