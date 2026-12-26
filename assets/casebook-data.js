@@ -237,17 +237,27 @@ function wide(c) { return ["world", "atlas", "orbit"].indexOf(c.area) > -1; }
 var CAREER = [[0, ["Newcomer", "Tân binh"]], [100, ["Junior detective", "Thám tử tập sự"]], [400, ["Detective", "Thám tử"]], [800, ["Kogoro's secret weapon", "Vũ khí bí mật của Kogoro"]], [1300, ["Great detective", "Đại thám tử"]], [2000, ["Legend of Beika", "Huyền thoại Beika"]]];
 function count(o, f) { return Object.keys(o || {}).filter(function (k) { return def(k) && f(o[k], k); }).length; }
 function solved(m, f) { return count(m.ends, function (l, k) { return (l.indexOf("best") > -1 || l.indexOf("good") > -1) && (!f || f(def(k))); }); }
+/* how many cases there are of a kind: counted, so that a new case changes the stamps by itself. The number word in the text is checked by the test */
+function many(f) { return CASES.filter(f).length; }
+function home(c) { return !c.area; }
+function trip(c) { return !!c.area && !wide(c); }
+function ghost(c) { return c.mood === "horror"; }
+function six(c) { return c.lvl > 5; }
 var STAMPS = [
   ["🔎", ["First case", "Vụ đầu tiên"], ["Solve one case", "Phá một vụ án"], 1, function (m) { return solved(m); }],
-  ["🏘️", ["Hero of Beika", "Người hùng Beika"], ["Solve all eight cases in Beika", "Phá cả tám vụ ở Beika"], 8, function (m) { return solved(m, function (c) { return !c.area; }); }],
-  ["🌍", ["Man of the world", "Người của thế giới"], ["Solve all eight worldwide cases", "Phá cả tám vụ toàn cầu"], 8, function (m) { return solved(m, wide); }],
-  ["👑", ["Extreme", "Cực hạn"], ["Solve all four six-star cases", "Phá cả bốn vụ sáu sao"], 4, function (m) { return solved(m, function (c) { return c.lvl > 5; }); }],
+  ["🏘️", ["Hero of Beika", "Người hùng Beika"], ["Solve all eight cases in Beika", "Phá cả tám vụ ở Beika"], many(home), function (m) { return solved(m, home); }],
+  ["🧳", ["Far from home", "Xa nhà"], ["Solve all eight cases away from Tokyo", "Phá cả tám vụ bên ngoài Tokyo"], many(trip), function (m) { return solved(m, trip); }],
+  ["🌍", ["Citizen of the world", "Công dân thế giới"], ["Solve all eight worldwide cases", "Phá cả tám vụ toàn cầu"], many(wide), function (m) { return solved(m, wide); }],
+  ["👑", ["Extreme", "Cực hạn"], ["Solve all four six-star cases", "Phá cả bốn vụ sáu sao"], many(six), function (m) { return solved(m, six); }],
+  ["👻", ["Not afraid of the dark", "Không sợ bóng tối"], ["Solve all three horror cases", "Phá cả ba vụ rùng rợn"], many(ghost), function (m) { return solved(m, ghost); }],
   ["🏅", ["Conan's equal", "Ngang tài Conan"], ["Score 100 or more in five cases", "Đạt từ 100 điểm trong năm vụ"], 5, function (m) { return count(m.best, function (b) { return b >= 100; }); }],
+  ["🚀", ["Faster than Conan", "Nhanh hơn Conan"], ["Score more than 100 in three cases", "Đạt trên 100 điểm trong ba vụ"], 3, function (m) { return count(m.best, function (b) { return b > 100; }); }],
   ["🗣️", ["They all confess", "Ai cũng thú tội"], ["Break all three lies without a mistake, in five cases", "Lật tẩy cả ba lời nói dối không sai lần nào, trong năm vụ"], 5, function (m) { return count(m.log, function (l) { return l.face; }); }],
   ["👁️", ["Sharp eye", "Mắt tinh"], ["Find the odd thing in ten scenes", "Tìm ra điểm lạ ở mười hiện trường"], 10, function (m) { return count(m.log, function (l) { return l.eye; }); }],
   ["🧠", ["On my own", "Tự lực"], ["Solve five cases without a hint", "Phá năm vụ không cần gợi ý"], 5, function (m) { return count(m.log, function (l) { return l.clean; }); }],
   ["🤝", ["Six friends", "Sáu người bạn"], ["Close a case with each of the six partners", "Khép lại một vụ cùng mỗi người trong sáu cộng sự"], 6, function (m) { var h = {}; Object.keys(m.log || {}).forEach(function (k) { (m.log[k].help || []).forEach(function (x) { h[x] = 1; }); }); return Object.keys(h).length; }],
   ["🎭", ["Four fates", "Bốn số phận"], ["See all four endings of one case", "Xem đủ bốn kết thúc của một vụ"], 4, function (m) { return Math.max.apply(null, [0].concat(Object.keys(m.ends || {}).map(function (k) { return m.ends[k].length; }))); }],
+  ["🎬", ["Every story told", "Trọn mọi câu chuyện"], ["See every ending of every case", "Xem mọi kết thúc của mọi vụ"], CASES.length * ENDS.length, function (m) { return Object.keys(m.ends || {}).reduce(function (n, k) { return n + (def(k) ? m.ends[k].length : 0); }, 0); }],
   ["⚔️", ["Rivals", "Kỳ phùng địch thủ"], ["Play a case as two detectives", "Chơi một vụ với hai thám tử"], 1, function (m) { return m.duels || 0; }],
   ["📚", ["The whole casebook", "Trọn bộ sổ vụ án"], ["Solve every case", "Phá mọi vụ án"], CASES.length, function (m) { return solved(m); }]];
 function career(m) { var p = Object.keys(m.best || {}).reduce(function (n, k) { return n + (def(k) ? m.best[k] : 0); }, 0), i = CAREER.filter(function (r) { return p >= r[0]; }).length - 1; return { pts: p, rank: CAREER[i][1], from: CAREER[i][0], next: CAREER[i + 1] ? CAREER[i + 1][0] : 0, stamps: STAMPS.map(function (s) { var n = Math.min(s[3], s[4](m)); return { e: s[0], n: s[1], d: s[2], of: s[3], has: n, on: n >= s[3] }; }) }; }
