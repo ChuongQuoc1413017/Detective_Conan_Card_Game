@@ -47,7 +47,8 @@ var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: 
   { area: "kyoto", date: ["Saturday, 23 August", "Thứ Bảy, 23 tháng 8"] }, { area: "london", date: ["Friday, 5 September", "Thứ Sáu, 5 tháng 9"] }, { area: "yacht", date: ["Sunday, 14 September", "Chủ nhật, 14 tháng 9"] }, { area: "train", date: ["Saturday, 1 November", "Thứ Bảy, 1 tháng 11"] }, { area: "deep", date: ["Thursday, 20 November", "Thứ Năm, 20 tháng 11"] }, { area: "vietnam", date: ["Friday, 19 December", "Thứ Sáu, 19 tháng 12"] },
   /* the winter of the Meridian Club: three issues of one paper, and the old ones stay on the table */
   { area: "world", date: ["Thursday, 1 January", "Thứ Năm, 1 tháng 1"] }, { area: "world", date: ["Monday, 19 January", "Thứ Hai, 19 tháng 1"] }, { area: "world", date: ["Monday, 2 February", "Thứ Hai, 2 tháng 2"] },
-  { area: "atlas", date: ["Monday, 2 March", "Thứ Hai, 2 tháng 3"] }, { area: "atlas", date: ["Friday, 10 April", "Thứ Sáu, 10 tháng 4"] }, { area: "atlas", date: ["Sunday, 17 May", "Chủ nhật, 17 tháng 5"] }];
+  { area: "atlas", date: ["Monday, 2 March", "Thứ Hai, 2 tháng 3"] }, { area: "atlas", date: ["Friday, 10 April", "Thứ Sáu, 10 tháng 4"] }, { area: "atlas", date: ["Sunday, 17 May", "Chủ nhật, 17 tháng 5"] },
+  { area: "yuki", date: ["Saturday, 7 February", "Thứ Bảy, 7 tháng 2"] }, { area: "island", date: ["Saturday, 4 July", "Thứ Bảy, 4 tháng 7"] }, { area: "orbit", date: ["Monday, 8 June", "Thứ Hai, 8 tháng 6"] }, { area: "orbit", date: ["Friday, 18 September", "Thứ Sáu, 18 tháng 9"] }];
 /* where a case takes place. w, h: the size of its map; post: the newspaper; the places of the trips come with their stories in casebook-away.js.
    music: the piece while you investigate */
 var AREAS = {
@@ -65,7 +66,12 @@ var AREAS = {
     { id: "pa", e: "🗼", n: ["Paris", "Paris"] }, { id: "ca", e: "🐪", n: ["Cairo", "Cairo"] }, { id: "ny", e: "🗽", n: ["New York", "New York"] }, { id: "ri", e: "🌴", n: ["Rio", "Rio"] }, { id: "si", e: "🌺", n: ["Singapore", "Singapore"] }, { id: "re", e: "❄️", n: ["Reykjavík", "Reykjavík"] }] },
   /* the second journey, six more (casebook-atlas.js) */
   atlas: { w: 3, h: 2, n: ["Six more cities", "Sáu thành phố khác"], post: ["The Meridian Times", "Thời báo Kinh Tuyến"], music: "manor", maps: [
-    { id: "is", e: "🕌", n: ["Istanbul", "Istanbul"] }, { id: "ve", e: "🛶", n: ["Venice", "Venice"] }, { id: "mu", e: "🐘", n: ["Mumbai", "Mumbai"] }, { id: "cp", e: "⛰️", n: ["Cape Town", "Cape Town"] }, { id: "sd", e: "🐚", n: ["Sydney", "Sydney"] }, { id: "mx", e: "🌵", n: ["Mexico", "Mexico"] }] }
+    { id: "is", e: "🕌", n: ["Istanbul", "Istanbul"] }, { id: "ve", e: "🛶", n: ["Venice", "Venice"] }, { id: "mu", e: "🐘", n: ["Mumbai", "Mumbai"] }, { id: "cp", e: "⛰️", n: ["Cape Town", "Cape Town"] }, { id: "sd", e: "🐚", n: ["Sydney", "Sydney"] }, { id: "mx", e: "🌵", n: ["Mexico", "Mexico"] }] },
+  /* two more trips (casebook-trips.js), and the third journey: six cities with four places each (casebook-orbit.js) */
+  yuki: { w: 5, h: 3, n: ["Yukimori", "Yukimori"], post: ["The Gorge Messenger", "Tin tức Hẻm Núi"], music: "calm" },
+  island: { w: 5, h: 3, n: ["Minakuri Island", "Đảo Minakuri"], post: ["The Island Times", "Thời báo Hải Đảo"], music: "deep" },
+  orbit: { w: 2, h: 2, n: ["The third journey", "Hành trình thứ ba"], post: ["The Meridian Times", "Thời báo Kinh Tuyến"], music: "noir", maps: [
+    { id: "at", e: "🏛️", n: ["Athens", "Athens"] }, { id: "mk", e: "🐫", n: ["Marrakesh", "Marrakesh"] }, { id: "ba", e: "💃", n: ["Buenos Aires", "Buenos Aires"] }, { id: "bk", e: "🛕", n: ["Bangkok", "Bangkok"] }, { id: "ed", e: "🏰", n: ["Edinburgh", "Edinburgh"] }, { id: "ho", e: "🌋", n: ["Honolulu", "Honolulu"] }] }
 };
 /* what kind of story it is */
 var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]], world: ["🌍", ["Worldwide", "Toàn cầu"]] };
@@ -96,6 +102,10 @@ var CASES = [
     sum: ["The night train is deep under the sea when the lights go out. When they return, the most important witness in Japan has left a guarded compartment.", "Tàu đêm đang ở sâu dưới đáy biển thì đèn vụt tắt. Khi đèn sáng lại, nhân chứng quan trọng nhất nước Nhật đã biến mất khỏi khoang có người canh."] },
   { id: "deep", ic: "🐙", paper: 12, lvl: 5, area: "deep", mood: "horror", n: ["What the Tide Sings", "Khúc hát của thủy triều"],
     sum: ["In a fishing village at the end of the road, everybody dreams the same dream. The well sings at night. And the professor who came to listen has gone down the stairs.", "Ở một làng chài nơi con đường kết thúc, ai cũng mơ cùng một giấc mơ. Đêm đêm, giếng nước cất tiếng hát. Và vị giáo sư đến để lắng nghe đã bước xuống những bậc thang."] },
+  { id: "steps", ic: "👣", paper: 20, lvl: 3, area: "yuki", mood: "drama", n: ["Where the Footprints End", "Nơi dấu chân kết thúc"],
+    sum: ["A village cut off by snow. An old man's footprints lead eighty steps out into a white field, and stop. No hole, no second track, no way back.", "Một ngôi làng bị tuyết cô lập. Dấu chân của một cụ già dẫn tám mươi bước ra cánh đồng trắng, rồi dừng lại. Không hố, không dấu chân thứ hai, không lối về."] },
+  { id: "thirteen", ic: "🕯️", paper: 21, lvl: 4, area: "island", mood: "horror", n: ["The Thirteenth Guest", "Vị khách thứ mười ba"],
+    sum: ["Twelve people live on the island. On the night of the typhoon, thirteen were sitting in the shelter. Everybody knew every face. In the morning they were twelve again.", "Trên đảo có mười hai người. Đêm bão, mười ba người ngồi trong nhà trú. Khuôn mặt nào ai cũng quen. Sáng ra, họ lại là mười hai."] },
   { id: "vietnam", ic: "🏚️", paper: 13, lvl: 6, area: "vietnam", mood: "extreme", n: ["The Lady of Four Houses", "Người đàn bà của bốn ngôi nhà"],
     sum: ["Four old mansions, from Hà Nội to Cần Thơ. Every night at nine the same woman in white stands at a window in all four of them. Now one of the heirs has walked into her house, and has not come out.", "Bốn dinh thự cổ, từ Hà Nội đến Cần Thơ. Chín giờ mỗi tối, cùng một người đàn bà áo trắng đứng bên cửa sổ ở cả bốn ngôi nhà. Và giờ đây, một người thừa kế đã bước vào nhà mình rồi không trở ra."] },
   { id: "midnights", ic: "🎆", paper: 14, lvl: 4, area: "world", mood: "world", scene: "w1", n: ["Six Midnights", "Sáu lần nửa đêm"],
@@ -109,7 +119,11 @@ var CASES = [
   { id: "statues", ic: "🗿", paper: 18, lvl: 5, area: "atlas", mood: "world", scene: "a2", n: ["The Night the Statues Turned", "Đêm những bức tượng xoay mình"],
     sum: ["In a single night six bronze statues on five continents have turned round. All of them are staring at the same place, and half the world is on its way there.", "Chỉ trong một đêm, sáu bức tượng đồng trên khắp các châu lục đã xoay mình. Tất cả cùng nhìn về một nơi, và nửa thế giới đang đổ về đó."] },
   { id: "ring", ic: "⭕", paper: 19, lvl: 6, area: "atlas", mood: "world", scene: "a3", n: ["The Ring of Six", "Vòng tròn sáu người"],
-    sum: ["Six perfect crimes in six cities. Each time everybody knows who wanted it, and each time that person was at home, among a hundred witnesses. The best detectives in the world have given up.", "Sáu tội ác hoàn hảo ở sáu thành phố. Vụ nào ai cũng biết kẻ nào muốn thế, và vụ nào kẻ ấy cũng đang ở nhà, giữa trăm nhân chứng. Những thám tử giỏi nhất thế giới đã bỏ cuộc."] }];
+    sum: ["Six perfect crimes in six cities. Each time everybody knows who wanted it, and each time that person was at home, among a hundred witnesses. The best detectives in the world have given up.", "Sáu tội ác hoàn hảo ở sáu thành phố. Vụ nào ai cũng biết kẻ nào muốn thế, và vụ nào kẻ ấy cũng đang ở nhà, giữa trăm nhân chứng. Những thám tử giỏi nhất thế giới đã bỏ cuộc."] },
+  { id: "doors", ic: "🚪", paper: 22, lvl: 5, area: "orbit", mood: "horror", scene: "o1", n: ["The Thief of Doors", "Kẻ trộm những cánh cửa"],
+    sum: ["In five cities somebody steals one old door, and hangs a new one in its place. Every night at three, something knocks on the new doors. From the inside.", "Ở năm thành phố, có kẻ trộm một cánh cửa cũ rồi lắp cửa mới vào chỗ đó. Đêm nào cũng vậy, lúc ba giờ, có thứ gì gõ vào những cánh cửa mới. Từ bên trong."] },
+  { id: "witness", ic: "🎥", paper: 23, lvl: 6, area: "orbit", mood: "world", scene: "o2", n: ["Six Thieves, One Violin", "Sáu tên trộm, một cây đàn"],
+    sum: ["Two hundred million people watch live as the most famous violin in the world is stolen. In each of six cities they saw a different thief.", "Hai trăm triệu người xem trực tiếp cây vĩ cầm nổi tiếng nhất thế giới bị đánh cắp. Ở mỗi thành phố trong sáu nơi, họ thấy một tên trộm khác nhau."] }];
 /* puts the stories in: papers: the articles of each issue, cases: {id: the rest of the case} */
 /* from: the number of the first issue */
 function fill(papers, cases, from) { papers.forEach(function (a, i) { PAPERS[i + (from || 0)].a = a; }); CASES.forEach(function (c) { var x = cases[c.id]; for (var k in x) c[k] = x[k]; }); }
@@ -217,15 +231,17 @@ function finish(st, ans, proof) { if (st.done) return score(st); st.ans = ans.sl
 var RANKS = [[101, ["You have beaten Conan", "Bạn đã vượt qua Conan"]], [100, ["Conan's equal", "Ngang tài với Conan"]], [80, ["Great detective of the East", "Thám tử lừng danh miền Đông"]], [60, ["Real detective", "Thám tử thực thụ"]], [40, ["Good nose", "Có khiếu đánh hơi"]], [20, ["Detective Boys, junior rank", "Đội thám tử nhí, tập sự"]], [0, ["Sleeping Kogoro, without the needle", "Kogoro ngủ gật, thiếu cây kim"]]];
 function rank(n) { return RANKS.filter(function (r) { return n >= r[0]; })[0][1]; }
 
+/* the cases of the Meridian Club, around the world */
+function wide(c) { return ["world", "atlas", "orbit"].indexOf(c.area) > -1; }
 /* ---------- a career: all best scores together, and stamps. m: best: {case: score}, ends: {case: [endings]}, log: {case: {face, eye, clean, help}}, duels ---------- */
-var CAREER = [[0, ["Newcomer", "Tân binh"]], [100, ["Junior detective", "Thám tử tập sự"]], [400, ["Detective", "Thám tử"]], [800, ["Kogoro's secret weapon", "Vũ khí bí mật của Kogoro"]], [1300, ["Great detective", "Đại thám tử"]], [1800, ["Legend of Beika", "Huyền thoại Beika"]]];
+var CAREER = [[0, ["Newcomer", "Tân binh"]], [100, ["Junior detective", "Thám tử tập sự"]], [400, ["Detective", "Thám tử"]], [800, ["Kogoro's secret weapon", "Vũ khí bí mật của Kogoro"]], [1300, ["Great detective", "Đại thám tử"]], [2000, ["Legend of Beika", "Huyền thoại Beika"]]];
 function count(o, f) { return Object.keys(o || {}).filter(function (k) { return def(k) && f(o[k], k); }).length; }
 function solved(m, f) { return count(m.ends, function (l, k) { return (l.indexOf("best") > -1 || l.indexOf("good") > -1) && (!f || f(def(k))); }); }
 var STAMPS = [
   ["🔎", ["First case", "Vụ đầu tiên"], ["Solve one case", "Phá một vụ án"], 1, function (m) { return solved(m); }],
   ["🏘️", ["Hero of Beika", "Người hùng Beika"], ["Solve all eight cases in Beika", "Phá cả tám vụ ở Beika"], 8, function (m) { return solved(m, function (c) { return !c.area; }); }],
-  ["🌍", ["Man of the world", "Người của thế giới"], ["Solve all six worldwide cases", "Phá cả sáu vụ toàn cầu"], 6, function (m) { return solved(m, function (c) { return c.mood === "world"; }); }],
-  ["👑", ["Extreme", "Cực hạn"], ["Solve all three six-star cases", "Phá cả ba vụ sáu sao"], 3, function (m) { return solved(m, function (c) { return c.lvl > 5; }); }],
+  ["🌍", ["Man of the world", "Người của thế giới"], ["Solve all eight worldwide cases", "Phá cả tám vụ toàn cầu"], 8, function (m) { return solved(m, wide); }],
+  ["👑", ["Extreme", "Cực hạn"], ["Solve all four six-star cases", "Phá cả bốn vụ sáu sao"], 4, function (m) { return solved(m, function (c) { return c.lvl > 5; }); }],
   ["🏅", ["Conan's equal", "Ngang tài Conan"], ["Score 100 or more in five cases", "Đạt từ 100 điểm trong năm vụ"], 5, function (m) { return count(m.best, function (b) { return b >= 100; }); }],
   ["🗣️", ["They all confess", "Ai cũng thú tội"], ["Break all three lies without a mistake, in five cases", "Lật tẩy cả ba lời nói dối không sai lần nào, trong năm vụ"], 5, function (m) { return count(m.log, function (l) { return l.face; }); }],
   ["👁️", ["Sharp eye", "Mắt tinh"], ["Find the odd thing in ten scenes", "Tìm ra điểm lạ ở mười hiện trường"], 10, function (m) { return count(m.log, function (l) { return l.eye; }); }],
@@ -257,6 +273,6 @@ function pass(D) { D.went = 0; if (D.st[1 - D.turn].done) return false; D.turn =
 /* 0 or 1: who won; -1: nobody. The same points: whoever needed fewer leads */
 function winner(D) { var a = score(D.st[0]).total, b = score(D.st[1]).total, x = leads(D.st[1]) - leads(D.st[0]); return a !== b ? (a > b ? 0 : 1) : x ? (x > 0 ? 0 : 1) : -1; }
 
-root.Casebook = { whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);

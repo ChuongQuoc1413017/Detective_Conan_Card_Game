@@ -101,12 +101,29 @@ var PLACES = {
       city("mu", function () { return town(229, 40, 30, 112, 0, 4) + path("M330 " + H + "V104h8V88h10v16h22V88h10v16h40V88h10v16h22V88h10v16h8V" + H + "z") + path("M382 " + H + "v-52q26 -44 52 0v52zM346 " + H + "v-34q9 -15 18 0v34zM452 " + H + "v-34q9 -15 18 0v34z", ' class="lit"'); }) +
       city("cp", function () { return path("M80 " + H + "Q190 170 232 78q8 -8 40 -8H560q22 0 30 10Q620 160 700 " + H + "zM0 " + H + "Q60 120 120 " + H + "zM660 " + H + "Q712 108 780 " + H + "z") + town(233, 40, 8, 26, 1, 4); }) +
       city("sd", function () { return town(239, 34, 20, 70, 0, 3) + path("M280 " + H + "v-20h290v20z" + sail(300, 74, 74) + sail(350, 96, 120) + sail(424, 78, 88) + sail(488, 54, 54)) + path("M590 " + H + "Q700 90 810 " + H + "h-10Q700 104 600 " + H + "zM590 196h220v7H590z"); }) +
-      city("mx", function () { return path(step) + town(241, 46, 10, 30, 0, 3) + path("M640 " + H + "v-62h-24v-34h9v25h15v-50q8 -12 16 0v68h15v-30h9v39h-24v44z"); }); }); }
+      city("mx", function () { return path(step) + town(241, 46, 10, 30, 0, 3) + path("M640 " + H + "v-62h-24v-34h9v25h15v-50q8 -12 16 0v68h15v-30h9v39h-24v44z"); }); }); },
+  /* a village under snow: steep thatched roofs, and the cable over the field */
+  yuki: function () {
+    function hut(x, w) { return "M" + (x - w * .42) + " " + H + "v" + -w * .24 + "h" + -w * .16 + "L" + x + " " + (H - w * 1.02) + "L" + (x + w * .58) + " " + (H - w * .24) + "h" + -w * .16 + "v" + w * .24 + "z"; }
+    return ORB + svg("far", hills(251, 4, 70, 150)) + '<svg class="sy-wire" viewBox="0 0 800 220" preserveAspectRatio="none">' + path("M0 30Q420 120 800 16") + "</svg>" + svg("near", path(hut(120, 96) + hut(236, 70) + hut(560, 84) + hut(690, 104)) + path("M110 196h20v14h-20zM229 200h14v12h-14zM552 198h16v14h-16zM680 192h20v16h-20z", ' class="lit"')) + bits(26, 257);
+  },
+  /* the night of the typhoon: thirteen candles */
+  island: function () { var d = "", i; for (i = 0; i < 13; i++) d += '<i style="--n:' + i + '"></i>'; return '<div class="sy-flash"></div><div class="sy-cloud"></div>' + svg("far", path("M430 " + H + "Q500 120 566 118Q690 120 760 " + H + "zM598 140l8 -66h12l8 66z")) + '<div class="sy-wicks">' + d + "</div>"; },
+  orbit: function () {
+    function col(x) { return "M" + x + " 150v-54h12v54z"; } function stupa(x, h) { return "M" + (x - h * .34) + " " + H + "q" + h * .08 + " " + -h * .3 + " " + h * .2 + " " + -h * .36 + "q" + h * .1 + " " + -h * .06 + " " + h * .11 + " " + -h * .3 + "l" + h * .03 + " " + -h * .34 + "l" + h * .03 + " " + h * .34 + "q" + h * .01 + " " + h * .24 + " " + h * .11 + " " + h * .3 + "q" + h * .12 + " " + h * .06 + " " + h * .2 + " " + h * .36 + "z"; }
+    function palm(x, h) { var y = H - h, d = "M" + (x - 3) + " " + H + "q8 " + -h / 2 + " 2 " + -h + "h4q6 " + h / 2 + " 3 " + h + "z", k = [[-34, 8], [-26, -14], [26, -14], [34, 8], [-14, 22], [16, 22]]; k.forEach(function (p) { d += "M" + (x + 1) + " " + y + "q" + p[0] * .5 + " " + (p[1] - 16) + " " + p[0] + " " + p[1] + "q" + -p[0] * .6 + " -8 " + -p[0] + " " + -p[1] + "z"; }); return d; }
+    return sky(function () { return "" +
+      city("at", function () { var d = "", i; for (i = 0; i < 8; i++) d += col(322 + i * 24); return path("M200 " + H + "Q250 152 300 152H526Q580 154 640 " + H + "z" + d + "M312 96v-12h200v12zM306 84L412 52l106 32z") + town(263, 40, 10, 34, 0, 3); }) +
+      city("mk", function () { return town(269, 44, 26, 62, 0, 3) + path("M392 " + H + "V56h-4v-8h9V38h6V26q6 -10 12 0v12h6v10h9v8h-4V" + H + "z" + palm(220, 104) + palm(258, 78) + palm(596, 92)); }) +
+      city("ba", function () { return town(271, 38, 44, 104, 0, 5) + path("M392 " + H + "L396 36l8 -20l8 20l4 184z"); }) +
+      city("bk", function () { return town(277, 46, 14, 40, 1, 3) + path(stupa(400, 176) + stupa(290, 112) + stupa(512, 122)); }) +
+      city("ed", function () { return path("M220 " + H + "L300 132l40 -8 60 -18 90 4 50 22 70 88zM318 146V96h8v6h6v-6h8v50zM372 138V66h6v7h7v-7h7v7h7v-7h6v72zM405 138V84h62v54zM480 140V88h8v5h6v-5h8v52z") + town(281, 44, 14, 40, 1, 4); }) +
+      city("ho", function () { return path("M250 " + H + "Q330 120 372 92l24 10 40 -4 30 -12Q560 130 640 " + H + "z") + town(283, 60, 8, 40, 0, 4) + path(palm(150, 120) + palm(196, 88) + palm(700, 110)); }); }); }
 };
 /* m: a variation of the same place, for the four houses */
 function set(box, name, m) {
   if (!box) return; var e = box.querySelector(":scope > .sy"); if (!e) { e = document.createElement("div"); e.setAttribute("aria-hidden", "true"); box.insertBefore(e, box.firstChild); }
-  var still = !FX.on(), is = name === "world" || name === "atlas" ? name + m : name; if (e.__is !== is) { still = still || !e.__is; e.__is = is; now = m; e.innerHTML = PLACES[name](); if (!still && e.animate) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FX.dur(700) }); }
+  var still = !FX.on(), is = name === "world" || name === "atlas" || name === "orbit" ? name + m : name; if (e.__is !== is) { still = still || !e.__is; e.__is = is; now = m; e.innerHTML = PLACES[name](); if (!still && e.animate) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FX.dur(700) }); }
   e.className = "sy sy-" + name + (m ? " sy-" + m : "") + (!FX.on() ? " still" : "");
 }
 

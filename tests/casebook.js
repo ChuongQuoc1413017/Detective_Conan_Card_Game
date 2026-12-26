@@ -1,7 +1,7 @@
 /* The Beika Casebook: every case can really be solved from what the player can find, in both languages; and the rules count correctly.
    node tests/casebook.js */
 "use strict";
-const E = require("../assets/casebook-atlas.js"), assert = require("assert"), fs = require("fs"), path = require("path");
+const E = require("../assets/casebook-orbit.js"), assert = require("assert"), fs = require("fs"), path = require("path");
 const IM = path.join(__dirname, "..", "Card_List", "small"), two = (p, w) => assert(Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.trim()), "both languages: " + w);
 const im = (x, w) => assert(!x.im || fs.existsSync(path.join(IM, x.im + ".webp")), w + ": picture");
 
