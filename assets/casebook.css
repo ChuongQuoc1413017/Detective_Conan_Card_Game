@@ -3,8 +3,11 @@
 .br-h{margin:16px 0 8px;font-size:1.2rem}.pagehead+.br-menu{margin-top:10px}.br-menu .pm-art{position:relative}
 .br-rules{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}.br-rules h3{margin:0 0 3px;font-size:1rem}.br-rules p{margin:0;font-size:.86rem;line-height:1.42}
 @media (min-width:861px){.br-menu .pm-go{position:sticky;bottom:10px;z-index:3}.br-menu .pm-play{box-shadow:0 6px 18px rgba(40,20,8,.4)}}
-.cb-cases{display:grid;gap:8px}.cb-case{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);text-align:left;font:inherit;cursor:pointer}
-.cb-case>i{font-size:2.200rem;font-style:normal;text-align:center}.cb-case>span{display:grid;gap:2px}.cb-case b{font:800 1.15rem/1.2 var(--font-display)}.cb-case small{color:var(--muted);font-weight:700}.cb-case em{font-style:normal;font-weight:700;color:var(--good);font-size:.88rem}
+/* small tiles; what the chosen case is about stands in the picture above */
+.cb-cases{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.cb-case{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;min-height:54px;padding:6px 8px 6px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+.cb-case>i{font-size:1.5rem;font-style:normal;line-height:1}.cb-case>span{display:grid;gap:1px;min-width:0}.cb-case b{font:800 .92rem/1.16 var(--font-display)}.cb-case small{color:var(--muted);font-weight:700;font-size:.78rem;line-height:1.2}.cb-case em{font-style:normal;font-weight:800;color:var(--good);white-space:nowrap}
+.cb-case.special{box-shadow:inset 0 0 0 2px #d9a516}
+#cbHero{display:grid;height:auto;min-height:clamp(150px,20vw,210px)}#cbHero[hidden]{display:none}#cbHero .sy-cap{position:relative;align-self:end;padding:44px 20px 14px;background:linear-gradient(transparent,rgba(8,8,18,.62) 45%,rgba(8,8,18,.82))}#cbHero .sy-cap p{margin:4px 0 0;max-width:86ch;color:#eef1fb;font-size:.98rem;line-height:1.42}.cb-mine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:6px;font-weight:700;font-size:.9rem;color:#a9f0c6}.cb-mine .cb-dots4{margin:0}
 .cb-case[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent);background:var(--gold-bg)}
 .cb-stage.idle{display:none}
 .arena.cb-stage{background:radial-gradient(ellipse at 30% 20%,#3b4a63,#1c2436 60%,#10151f);--paper:#f7eedb;--ink:#2a1c12}
@@ -15,14 +18,14 @@
 .cb-help{display:flex;align-items:center;gap:8px;height:44px;padding:3px 10px 3px 4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);text-align:left;cursor:pointer;font:inherit}.cb-help img{width:29px;height:38px;object-fit:cover;object-position:50% 15%;border-radius:5px}.cb-help span{display:grid;line-height:1.15}.cb-help b{font-size:.88rem}.cb-help small{color:var(--muted)}.cb-help:disabled{opacity:.5;cursor:default}
 .arena .cb-top .btn{min-height:44px;padding:6px 18px;font-size:1.05rem}.arena .btn.gold{background:#ffd98a;color:#21140c;border-color:#ffd98a}.arena .btn.gold:disabled{opacity:.55}
 
-#cbSetup .pm-opp .pm-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}#cbSetup .pm-opp .pm-tile b{font-size:.92rem;overflow-wrap:normal}#cbSetup .pm-opp .pm-art{width:74%;margin:auto}#cbSetup .pm-tile:disabled{opacity:.45}#cbSetup .pm-tile[aria-pressed="true"]{opacity:1}
+#cbSetup .pm-opp .pm-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}#cbSetup .pm-opp .pm-tile b{font-size:.92rem;overflow-wrap:normal}#cbSetup .pm-opp .pm-art{width:60%;margin:auto}#cbSetup .pm-tile:disabled{opacity:.45}#cbSetup .pm-tile[aria-pressed="true"]{opacity:1}
 /* the map: paper with streets; eight by four, turned by a quarter on phones */
 .cb-map{grid-area:map;padding:0;position:relative;min-height:0;border-radius:14px;overflow:hidden;display:grid;--w:8;--h:4;--top:0px;grid-template-columns:repeat(var(--w),minmax(0,1fr));grid-template-rows:repeat(var(--h),minmax(0,1fr));box-shadow:inset 0 0 60px rgba(0,0,0,.45)}
 /* several maps for one case: a row of buttons above the places. The empty square is no mistake */
 .cb-map.multi{--top:56px;grid-template-rows:56px repeat(var(--h),minmax(0,1fr))}.cb-map.multi .cb-pin,.cb-map.multi .cb-me{grid-row:calc(var(--y) + 2)}.cb-map.multi svg{top:var(--top);height:calc(100% - var(--top))}
 .cb-houses{grid-column:1/-1;grid-row:1;z-index:3;display:flex;gap:6px;align-items:center;justify-content:center;padding:6px;background:rgba(40,24,14,.9)}.cb-houses .chip{flex:1;max-width:190px;padding:6px 8px;white-space:nowrap}
 /* the trips: the same table in the light of another place */
-.cb-group,.cb-group.last+.cb-case{grid-column:1/-1}.cb-group{margin:14px 0 2px;font:800 1.15rem/1.2 var(--font-display)}
+.cb-group{grid-column:1/-1;margin:8px 0 0;font:800 1.02rem/1.2 var(--font-display)}
 .arena.cb-stage[data-area="kyoto"]{background:radial-gradient(ellipse at 30% 20%,#6b3b3a,#33201f 60%,#1c1212)}
 .arena.cb-stage[data-area="london"]{background:radial-gradient(ellipse at 30% 20%,#5a5f63,#2c3135 60%,#181b1e)}
 .arena.cb-stage[data-area="yacht"]{background:radial-gradient(ellipse at 30% 20%,#1f5a78,#0f2f45 60%,#081a28)}
@@ -43,7 +46,7 @@
 .cb-clues .cb-clue{position:relative;border-width:0;border-top-width:0;box-shadow:0 4px 9px rgba(60,35,15,.36);padding-top:17px}.cb-clues .cb-clue::before{content:"";position:absolute;left:50%;top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9cc4ff,#1f5fbf 62%);box-shadow:0 2px 3px rgba(0,0,0,.35)}.cb-clues .cb-clue.con::before{background:radial-gradient(circle at 35% 30%,#a5f0c4,#1d7449 62%)}.cb-clues .cb-clue.paper::before{background:radial-gradient(circle at 35% 30%,#fff,#8a8272 62%)}.cb-clues .cb-clue:nth-child(odd){rotate:-.7deg}.cb-clues .cb-clue:nth-child(3n){rotate:.9deg}.cb-clues .cb-clue.on{rotate:0deg;box-shadow:0 0 0 3px #b8322a,0 8px 16px rgba(60,35,15,.4)}
 .cb-links .cb-link{border-left:0;padding-left:44px;position:relative;box-shadow:0 3px 8px rgba(60,35,15,.3)}.cb-link::before{content:"";position:absolute;left:14px;top:14px;bottom:14px;width:0;border-left:4px solid #d3261c;border-radius:3px}.cb-link::after{content:"";position:absolute;left:9px;top:8px;width:13px;height:13px;border-radius:50%;background:#d3261c;box-shadow:0 2px 3px rgba(0,0,0,.35)}
 /* the case list: files with a colored spine */
-.cb-case{position:relative;overflow:hidden;padding-left:22px}.cb-case::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--spine,#8f3b1e)}.a-kyoto{--spine:linear-gradient(#7a4552,#d98f5f)}.a-london{--spine:linear-gradient(#39444b,#a3a08b)}.a-yacht{--spine:linear-gradient(#0b1722,#3a86a3)}.a-train{--spine:linear-gradient(#17143a,#8b74c4)}.a-deep{--spine:linear-gradient(#040a0d,#2f8a74)}.a-vietnam{--spine:linear-gradient(#5b2f4a,#e0a34f)}
+.cb-case::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--spine,#8f3b1e)}.a-kyoto{--spine:linear-gradient(#7a4552,#d98f5f)}.a-london{--spine:linear-gradient(#39444b,#a3a08b)}.a-yacht{--spine:linear-gradient(#0b1722,#3a86a3)}.a-train{--spine:linear-gradient(#17143a,#8b74c4)}.a-deep{--spine:linear-gradient(#040a0d,#2f8a74)}.a-vietnam{--spine:linear-gradient(#5b2f4a,#e0a34f)}
 .cb-text h3+p::first-letter,.cb-text>div+p::first-letter{float:left;margin:4px 7px 0 0;color:#8f3b1e;font:800 3.1rem/.8 Georgia,"Times New Roman",serif}
 .cb-sheet{position:relative}.fxon .cb-sheet{animation:cbSheet .38s cubic-bezier(.2,.8,.25,1)}@keyframes cbSheet{from{transform:translateY(34px) scale(.96);opacity:0}}
 .cb-end.e-best{box-shadow:0 0 0 2px #6fe0a0,0 24px 80px rgba(60,200,130,.35)}.cb-end.e-bad{box-shadow:0 0 0 2px #7a2a2a,0 24px 80px rgba(150,20,20,.4)}
@@ -127,7 +130,6 @@
 .lite .cb-dots4 i,.lite .cb-endlist i{filter:none!important}
 .cb-sheet .cb-gap{display:block;margin-top:18px}
 /* the list of cases: two columns on a large screen; on a phone only the chosen case tells its story */
-@media (min-width:861px){.cb-cases{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-case{grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:start}.cb-case .cb-sum{font-size:.92rem;line-height:1.4}}
-@media (max-width:860px){.cb-case:not([aria-pressed="true"]) .cb-sum{display:none}.cb-cases{gap:6px}.cb-case{padding:9px 12px}}
+@media (max-width:860px){.cb-cases{gap:5px}#cbSetup .cb-cases{grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr))}.cb-case{gap:6px;padding:5px 5px 5px 11px}.cb-case>i{font-size:1.25rem}.cb-case b{font-size:.86rem}#cbHero .sy-cap{padding:36px 14px 11px}#cbHero .sy-cap p{font-size:.88rem}}
 /* newspapers: the newest first; on a phone they lie in one row that you can push aside */
 @media (max-width:640px){.cb-issues{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 10px;padding:0 14px 4px;scrollbar-width:none}.cb-issues .chip{flex:none}.cb-paper header b{font-size:1.3rem}}
