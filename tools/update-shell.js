@@ -21,7 +21,7 @@ const PAGES = {
   "cluedo.html": ["Cluedo Edition", "Phiên bản Cluedo", "An unofficial four-player variant that mixes the Detective Conan Card Game with a whodunit."],
   "royale.html": ["Battle Royale", "Battle Royale", "An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team."],
   "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan."],
-  "casebook.html": ["Beika Casebook", "Sổ vụ án Beika", "An unofficial open-ended detective game: fourteen original cases, in Beika, London, Kyoto, Vietnam and at sea, with maps and newspapers. Follow leads, join clues and try to beat Conan."],
+  "casebook.html": ["Beika Casebook", "Sổ vụ án Beika", "An unofficial open-ended detective game: twenty original cases, from Beika to London, Vietnam, Cairo and Rio, with maps and newspapers. Follow leads, join clues and try to beat Conan."],
   "about.html": ["About", "Giới thiệu", "Who made this unofficial Detective Conan Card Game guide, how to get in touch, and credits."]
 };
 const VARIANTS = ["multiverse.html", "cluedo.html", "royale.html", "beika.html", "casebook.html"];

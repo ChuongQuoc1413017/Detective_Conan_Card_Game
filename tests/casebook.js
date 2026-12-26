@@ -1,7 +1,7 @@
 /* The Beika Casebook: every case can really be solved from what the player can find, in both languages; and the rules count correctly.
    node tests/casebook.js */
 "use strict";
-const E = require("../assets/casebook-vietnam.js"), assert = require("assert"), fs = require("fs"), path = require("path");
+const E = require("../assets/casebook-atlas.js"), assert = require("assert"), fs = require("fs"), path = require("path");
 const IM = path.join(__dirname, "..", "Card_List", "small"), two = (p, w) => assert(Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.trim()), "both languages: " + w);
 const im = (x, w) => assert(!x.im || fs.existsSync(path.join(IM, x.im + ".webp")), w + ": picture");
 
@@ -17,7 +17,7 @@ for (const [a, A] of Object.entries(E.AREAS)) {
   for (const [k, p] of Object.entries(A.places)) { assert(!keys.has(k), k + " is used twice"); keys.add(k); assert(p.x >= 0 && p.x < A.w && p.y >= 0 && p.y < A.h, k); at.add(p.x + "," + p.y + (p.map || "")); two(p.n, k); two(p.d, k); assert(p.e, k); im(p, k); if (!used.every(c => c.at[k])) two(p.m, k); }
   /* no holes in the maps, except the one that is a clue */
   if (A.maps) { A.maps.forEach(m => two(m.n, m.id)); assert(Object.values(A.places).every(p => A.maps.some(m => m.id === p.map)), a); }
-  assert.strictEqual(at.size, a === "vietnam" ? 35 : A.w * A.h, a); if (a === "vietnam") assert(!at.has("1,1dl"), "the ninth room is not on the map"); assert.strictEqual(E.PAPERS.filter(p => p.area === a).length, 1);
+  assert.strictEqual(at.size, A.w * A.h * (A.maps ? A.maps.length : 1) - (a === "vietnam" ? 1 : 0), a); if (a === "vietnam") assert(!at.has("1,1dl"), "the ninth room is not on the map"); assert.strictEqual(E.PAPERS.filter(p => p.area === a).length, used.length, a + ": one issue for each case");
 }
 /* every case has a living backdrop that is really drawn, and no two Beika cases share one */
 { const drawn = fs.readFileSync(path.join(__dirname, "..", "assets", "scenery.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "assets", "scenery.css"), "utf8"), own = E.CASES.filter(c => !c.area).map(c => c.scene);
@@ -62,6 +62,8 @@ for (const C of E.CASES) {
   assert.strictEqual(Object.keys(seen).length, 4);
 }
 E.ENDS.forEach(e => { two(e.n); two(e.d); });
+/* facts that two texts must agree on: the days of high water, and the ring in which each of the six does somebody else's crime */
+for (const l of [0, 1]) { const days = t => t.match(/\b(14|17|22|28|1|4)\b/g).slice(0, 6).join(); assert.strictEqual(days(E.article("at_tide").t[l]), "14,17,22,28,1,4"); assert.strictEqual(days(E.def("ring").clues.r_dates.d[l]), "14,17,22,28,1,4"); }
 
 /* rules */
 const C = E.CASES[0], P = C.path; let st = E.start(C.id, "conan");

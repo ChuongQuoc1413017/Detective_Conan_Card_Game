@@ -44,7 +44,10 @@ var HELPERS = {
 /* ---------- what the menu shows; the articles and the stories themselves are in casebook-cases.js, which loads after the menu is on the page ---------- */
 var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: ["Thursday, 12 June", "Thứ Năm, 12 tháng 6"] }, { date: ["Saturday, 21 June", "Thứ Bảy, 21 tháng 6"] }, { date: ["Friday, 4 July", "Thứ Sáu, 4 tháng 7"] }, { date: ["Monday, 14 July", "Thứ Hai, 14 tháng 7"] }, { date: ["Tuesday, 22 July", "Thứ Ba, 22 tháng 7"] }, { date: ["Friday, 1 August", "Thứ Sáu, 1 tháng 8"] }, { date: ["Sunday, 10 August", "Chủ nhật, 10 tháng 8"] },
   /* one issue for each trip; it is the only paper on the table there */
-  { area: "kyoto", date: ["Saturday, 23 August", "Thứ Bảy, 23 tháng 8"] }, { area: "london", date: ["Friday, 5 September", "Thứ Sáu, 5 tháng 9"] }, { area: "yacht", date: ["Sunday, 14 September", "Chủ nhật, 14 tháng 9"] }, { area: "train", date: ["Saturday, 1 November", "Thứ Bảy, 1 tháng 11"] }, { area: "deep", date: ["Thursday, 20 November", "Thứ Năm, 20 tháng 11"] }, { area: "vietnam", date: ["Friday, 19 December", "Thứ Sáu, 19 tháng 12"] }];
+  { area: "kyoto", date: ["Saturday, 23 August", "Thứ Bảy, 23 tháng 8"] }, { area: "london", date: ["Friday, 5 September", "Thứ Sáu, 5 tháng 9"] }, { area: "yacht", date: ["Sunday, 14 September", "Chủ nhật, 14 tháng 9"] }, { area: "train", date: ["Saturday, 1 November", "Thứ Bảy, 1 tháng 11"] }, { area: "deep", date: ["Thursday, 20 November", "Thứ Năm, 20 tháng 11"] }, { area: "vietnam", date: ["Friday, 19 December", "Thứ Sáu, 19 tháng 12"] },
+  /* the winter of the Meridian Club: three issues of one paper, and the old ones stay on the table */
+  { area: "world", date: ["Thursday, 1 January", "Thứ Năm, 1 tháng 1"] }, { area: "world", date: ["Monday, 19 January", "Thứ Hai, 19 tháng 1"] }, { area: "world", date: ["Monday, 2 February", "Thứ Hai, 2 tháng 2"] },
+  { area: "atlas", date: ["Monday, 2 March", "Thứ Hai, 2 tháng 3"] }, { area: "atlas", date: ["Friday, 10 April", "Thứ Sáu, 10 tháng 4"] }, { area: "atlas", date: ["Sunday, 17 May", "Chủ nhật, 17 tháng 5"] }];
 /* where a case takes place. w, h: the size of its map; post: the newspaper; the places of the trips come with their stories in casebook-away.js.
    music: the piece while you investigate */
 var AREAS = {
@@ -56,10 +59,16 @@ var AREAS = {
   deep: { w: 5, h: 3, n: ["Yomihama", "Yomihama"], post: ["The North Coast Herald", "Tin tức Bờ Bắc"], music: "deep" },
   /* maps: several maps for one case; each of its places says on which it lies (map) */
   vietnam: { w: 3, h: 3, n: ["Vietnam", "Việt Nam"], post: ["The North–South Express", "Tin nhanh Bắc Nam"], music: "past", maps: [
-    { id: "hn", e: "🏮", n: ["Hà Nội", "Hà Nội"] }, { id: "hue", e: "🪷", n: ["Huế", "Huế"] }, { id: "dl", e: "🌲", n: ["Đà Lạt", "Đà Lạt"] }, { id: "ct", e: "🛶", n: ["Cần Thơ", "Cần Thơ"] }] }
+    { id: "hn", e: "🏮", n: ["Hà Nội", "Hà Nội"] }, { id: "hue", e: "🪷", n: ["Huế", "Huế"] }, { id: "dl", e: "🌲", n: ["Đà Lạt", "Đà Lạt"] }, { id: "ct", e: "🛶", n: ["Cần Thơ", "Cần Thơ"] }] },
+  /* six cities for three cases (casebook-world.js) */
+  world: { w: 3, h: 2, n: ["Six cities", "Sáu thành phố"], post: ["The Meridian Times", "Thời báo Kinh Tuyến"], music: "noir", maps: [
+    { id: "pa", e: "🗼", n: ["Paris", "Paris"] }, { id: "ca", e: "🐪", n: ["Cairo", "Cairo"] }, { id: "ny", e: "🗽", n: ["New York", "New York"] }, { id: "ri", e: "🌴", n: ["Rio", "Rio"] }, { id: "si", e: "🌺", n: ["Singapore", "Singapore"] }, { id: "re", e: "❄️", n: ["Reykjavík", "Reykjavík"] }] },
+  /* the second journey, six more (casebook-atlas.js) */
+  atlas: { w: 3, h: 2, n: ["Six more cities", "Sáu thành phố khác"], post: ["The Meridian Times", "Thời báo Kinh Tuyến"], music: "manor", maps: [
+    { id: "is", e: "🕌", n: ["Istanbul", "Istanbul"] }, { id: "ve", e: "🛶", n: ["Venice", "Venice"] }, { id: "mu", e: "🐘", n: ["Mumbai", "Mumbai"] }, { id: "cp", e: "⛰️", n: ["Cape Town", "Cape Town"] }, { id: "sd", e: "🐚", n: ["Sydney", "Sydney"] }, { id: "mx", e: "🌵", n: ["Mexico", "Mexico"] }] }
 };
 /* what kind of story it is */
-var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]] };
+var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]], world: ["🌍", ["Worldwide", "Toàn cầu"]] };
 var CASES = [
   { id: "sparrow", ic: "✉️", paper: 0, lvl: 1, scene: "rain", n: ["The Red Sparrow", "Con chim sẻ đỏ"],
     sum: ["A stamp worth a house disappears from a locked room during a dinner for three guests. Everybody is searched, and nobody has it.", "Một con tem đáng giá cả căn nhà biến mất khỏi phòng khóa kín giữa bữa tối có ba vị khách. Ai cũng bị khám, và không ai giữ nó."] },
@@ -88,7 +97,19 @@ var CASES = [
   { id: "deep", ic: "🐙", paper: 12, lvl: 5, area: "deep", mood: "horror", n: ["What the Tide Sings", "Khúc hát của thủy triều"],
     sum: ["In a fishing village at the end of the road, everybody dreams the same dream. The well sings at night. And the professor who came to listen has gone down the stairs.", "Ở một làng chài nơi con đường kết thúc, ai cũng mơ cùng một giấc mơ. Đêm đêm, giếng nước cất tiếng hát. Và vị giáo sư đến để lắng nghe đã bước xuống những bậc thang."] },
   { id: "vietnam", ic: "🏚️", paper: 13, lvl: 6, area: "vietnam", mood: "extreme", n: ["The Lady of Four Houses", "Người đàn bà của bốn ngôi nhà"],
-    sum: ["Four old mansions, from Hà Nội to Cần Thơ. Every night at nine the same woman in white stands at a window in all four of them. Now one of the heirs has walked into her house, and has not come out.", "Bốn dinh thự cổ, từ Hà Nội đến Cần Thơ. Chín giờ mỗi tối, cùng một người đàn bà áo trắng đứng bên cửa sổ ở cả bốn ngôi nhà. Và giờ đây, một người thừa kế đã bước vào nhà mình rồi không trở ra."] }];
+    sum: ["Four old mansions, from Hà Nội to Cần Thơ. Every night at nine the same woman in white stands at a window in all four of them. Now one of the heirs has walked into her house, and has not come out.", "Bốn dinh thự cổ, từ Hà Nội đến Cần Thơ. Chín giờ mỗi tối, cùng một người đàn bà áo trắng đứng bên cửa sổ ở cả bốn ngôi nhà. Và giờ đây, một người thừa kế đã bước vào nhà mình rồi không trở ra."] },
+  { id: "midnights", ic: "🎆", paper: 14, lvl: 4, area: "world", mood: "world", scene: "w1", n: ["Six Midnights", "Sáu lần nửa đêm"],
+    sum: ["On New Year's Eve six silver animals vanish from six locked cases, in six cities, each at the stroke of midnight. Between Cairo and Paris the thief had one hour.", "Đêm giao thừa, sáu con thú bạc biến mất khỏi sáu tủ khóa kín, ở sáu thành phố, đều đúng nửa đêm. Từ Cairo đến Paris, tên trộm chỉ có một tiếng."] },
+  { id: "novel", ic: "📖", paper: 15, lvl: 5, area: "world", mood: "world", scene: "w2", n: ["The Book That Writes Itself", "Cuốn sách tự viết"],
+    sum: ["In ten thousand copies all over the world, new chapters appear on blank pages by themselves. Each of them tells of a theft that happened the night before. One chapter is still missing.", "Trong mười nghìn cuốn sách khắp thế giới, những chương mới tự hiện ra trên trang trắng. Chương nào cũng kể một vụ trộm vừa xảy ra đêm trước. Vẫn còn thiếu một chương."] },
+  { id: "zero", ic: "0️⃣", paper: 16, lvl: 6, area: "world", mood: "world", scene: "w3", n: ["Everybody Killed Zero", "Ai cũng đã giết Zero"],
+    sum: ["Nobody has ever seen the founder of the greatest detective club in the world. This morning, at the same minute, six people in six cities confess to the same murder. Each of them did it alone.", "Chưa ai từng thấy người sáng lập câu lạc bộ thám tử lớn nhất thế giới. Sáng nay, cùng một phút, sáu người ở sáu thành phố nhận tội cho cùng một vụ giết người. Ai cũng nói mình làm một mình."] },
+  { id: "sailor", ic: "⚰️", paper: 17, lvl: 4, area: "atlas", mood: "world", scene: "a1", n: ["The Man Who Died Six Times", "Người chết sáu lần"],
+    sum: ["From Monday to Saturday the same famous sailor dies in six cities, each time before a crowd, each time with a certificate. And each morning his body is gone.", "Từ thứ Hai đến thứ Bảy, cùng một nhà hàng hải lừng danh chết ở sáu thành phố, lần nào cũng trước đám đông, lần nào cũng có giấy chứng tử. Và sáng nào thi thể cũng biến mất."] },
+  { id: "statues", ic: "🗿", paper: 18, lvl: 5, area: "atlas", mood: "world", scene: "a2", n: ["The Night the Statues Turned", "Đêm những bức tượng xoay mình"],
+    sum: ["In a single night six bronze statues on five continents have turned round. All of them are staring at the same place, and half the world is on its way there.", "Chỉ trong một đêm, sáu bức tượng đồng trên khắp các châu lục đã xoay mình. Tất cả cùng nhìn về một nơi, và nửa thế giới đang đổ về đó."] },
+  { id: "ring", ic: "⭕", paper: 19, lvl: 6, area: "atlas", mood: "world", scene: "a3", n: ["The Ring of Six", "Vòng tròn sáu người"],
+    sum: ["Six perfect crimes in six cities. Each time everybody knows who wanted it, and each time that person was at home, among a hundred witnesses. The best detectives in the world have given up.", "Sáu tội ác hoàn hảo ở sáu thành phố. Vụ nào ai cũng biết kẻ nào muốn thế, và vụ nào kẻ ấy cũng đang ở nhà, giữa trăm nhân chứng. Những thám tử giỏi nhất thế giới đã bỏ cuộc."] }];
 /* puts the stories in: papers: the articles of each issue, cases: {id: the rest of the case} */
 /* from: the number of the first issue */
 function fill(papers, cases, from) { papers.forEach(function (a, i) { PAPERS[i + (from || 0)].a = a; }); CASES.forEach(function (c) { var x = cases[c.id]; for (var k in x) c[k] = x[k]; }); }

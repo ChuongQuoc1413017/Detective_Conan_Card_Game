@@ -135,7 +135,7 @@ run("beika", () => {
 
 /* ---------- the Casebook ---------- */
 run("casebook", () => {
-  const E = require("../assets/casebook-vietnam.js"), H = Object.keys(E.HELPERS); let top = 0;
+  const E = require("../assets/casebook-atlas.js"), H = Object.keys(E.HELPERS); let top = 0;
   for (let g = 0; g < N * 10; g++) {
     const C = E.CASES[g % E.CASES.length], P = Object.keys(E.town(C.id)), st = E.start(C.id, pick(H)), news = E.PAPERS.flatMap(p => p.a.map(a => a.id));
     for (let k = 0; k < 50; k++) {
