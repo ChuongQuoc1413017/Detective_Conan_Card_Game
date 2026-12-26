@@ -123,12 +123,13 @@ function town(id) { return area(id).places; }
 function place(k) { for (var a in AREAS) if (AREAS[a].places && AREAS[a].places[k]) return AREAS[a].places[k]; return null; }
 function name(k) { var p = place(k); return p.n || p.who; }
 /* st: everything about one attempt; plain data, so it can be saved. seen: visits in order, {k, free}; got: clues; links: which deductions; miss: wrong links */
-function start(id, helper) { return { id: id, helper: helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0 }; }
+function start(id, helper) { return { id: id, helper: helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0, ev: [], hp: 0 }; }
 function been(st, k) { return st.seen.some(function (v) { return v.k === k; }); }
 function leads(st) { return st.seen.filter(function (v) { return !v.free; }).length; }
 function take(st, l) { var n = (l || []).filter(function (c) { return st.got.indexOf(c) < 0; }); st.got = st.got.concat(n); return n; }
+var LATE = ["You are too late. Whoever could have told you something is no longer here.", "Bạn đến quá muộn. Người có thể kể cho bạn điều gì đó không còn ở đây nữa."];
 /* what a place says; the clues it holds */
-function entry(st, k) { var C = def(st.id), a = C.at[k], p = place(k); return a ? { t: a.t, c: a.c || [], hit: 1 } : { t: p.m || NOBODY, c: [], hit: 0 }; }
+function entry(st, k) { if (st.gone && st.gone.indexOf(k) > -1) return { t: LATE, c: [], hit: 0 }; var C = def(st.id), a = C.at[k], p = place(k); return a ? { t: a.t, c: a.c || [], hit: 1 } : { t: p.m || NOBODY, c: [], hit: 0 }; }
 function visit(st, k) { if (st.done || !town(st.id)[k] || been(st, k)) return null; var e = entry(st, k); st.seen.push({ k: k, free: st.bike }); st.bike = 0; return { t: e.t, hit: e.hit, c: take(st, e.c) }; }
 function article(id) { for (var i = 0; i < PAPERS.length; i++) if (PAPERS[i].a) for (var j = 0; j < PAPERS[i].a.length; j++) if (PAPERS[i].a[j].id === id) return PAPERS[i].a[j]; return null; }
 function clue(st, id) { var a = article(id); return a ? { e: "📰", n: a.h, d: a.t, paper: 1 } : def(st.id).clues[id]; }
@@ -168,9 +169,42 @@ function order(id, q) {
 }
 /* answers are the numbers of the options in the data, so 0 is always right */
 function score(st) {
-  var C = def(st.id), right = 0, pts = 0; C.q.forEach(function (q, i) { if (st.ans[i] === 0) { right++; pts += q.bonus ? BONUS : MAIN; } });
-  var over = leads(st) - C.path.length, walk = over > 0 ? -over * LEAD : Math.min(-over, 2) * (C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) ? LEAD : 0), total = Math.max(0, pts + walk - st.miss * MISS);
-  return { right: right, of: C.q.length, pts: pts, walk: walk, miss: -st.miss * MISS, total: total, main: C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) };
+  var C = def(st.id), right = 0, pts = 0, guess = 0, miss = (st.miss + (st.face ? st.face.miss : 0)) * MISS, hint = st.hp || 0; C.q.forEach(function (q, i) { if (st.ans[i] === 0) { right++; if (q.bonus) pts += BONUS; else if (st.proof && !fits(st.id, i, st.proof[i])) { pts += MAIN / 2; guess++; } else pts += MAIN; } });
+  var over = leads(st) - C.path.length, walk = over > 0 ? -over * LEAD : Math.min(-over, 2) * (C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) ? LEAD : 0), total = Math.max(0, pts + walk - miss - hint);
+  return { right: right, of: C.q.length, pts: pts, walk: walk, miss: -miss, hint: -hint, guess: guess, total: total, main: C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) };
+}
+/* ---------- your theory: a clue as proof for each main question. It fits if it proves the answer, or belongs to a clue that does. A right answer without proof is a guess: half the points ---------- */
+function fits(id, q, c) { var C = def(id), w = C.q[q].why; return !!c && (w.indexOf(c) > -1 || C.links.some(function (l) { return (l.gives === c && (w.indexOf(l.a) > -1 || w.indexOf(l.b) > -1)) || (l.a === c && w.indexOf(l.b) > -1) || (l.b === c && w.indexOf(l.a) > -1); })); }
+/* ---------- the case goes on without you: a warning, and later the event itself, which closes one place. That place is never on Conan's way (casebook-play.js) ---------- */
+function when(id) { var n = def(id).path.length; return n > 6 ? [3, 6] : [2, 4]; }
+function play(st) { return root.Casebook.PLAY && root.Casebook.PLAY[st.id]; }
+/* what happens after this visit; at: the visit during which it happened */
+function tick(st) {
+  var p = play(st), n = leads(st), T = when(st.id); if (!p || !st.ev || st.done) return []; return p.ev.map(function (e, i) { return i; }).filter(function (i) { return n >= T[i] && !st.ev.some(function (x) { return x.i === i; }); }).map(function (i) {
+    st.ev.push({ i: i, at: st.seen.length - 1 }); var k = p.ev[i].k; if (k && !been(st, k)) (st.gone = st.gone || []).push(k); return i; });
+}
+/* ---------- the scene: one thing is odd. Two tries; whoever sees it gets the next hint for nothing ---------- */
+function look(st, x) { var p = play(st); if (!p || st.eye || st.done || !been(st, p.look.k) || p.look.o.indexOf(x) < 0) return null; if (x === p.look.odd) { st.eye = 1; st.free = 1; return 1; } st.off = (st.off || []).concat(x); if (st.off.length > 1) st.eye = -1; return 0; }
+/* ---------- hints: three steps for the same thing, each clearer and dearer. First what you could join, then what you should read, then where to go ---------- */
+var HINT = [1, 2, 3], HINTS = 40;
+function aim(st) {
+  var C = def(st.id), need = [], has = function (c) { return st.got.indexOf(c) > -1; }, i;
+  for (i = 0; i < C.links.length; i++) if (!C.links[i].more && st.links.indexOf(i) < 0 && has(C.links[i].a) && has(C.links[i].b)) return { kind: "pair", id: "pair" + i, pair: [C.links[i].a, C.links[i].b] };
+  C.links.forEach(function (l) { if (!l.more) [[l.a, l.b], [l.b, l.a]].forEach(function (x) { if (article(x[0]) && !has(x[0]) && has(x[1])) need.push(x[0]); }); });
+  if (need.length) return { kind: "paper", id: need[0], art: need[0] };
+  var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k) { var q = C.q.findIndex(function (q) { return !q.bonus && q.why.some(function (w) { return (C.at[k].c || []).indexOf(w) > -1; }); }); return { kind: "place", id: k, place: k, q: q }; }
+  C.q.forEach(function (q) { if (!q.bonus) q.why.forEach(function (w) { if (article(w) && !has(w)) need.push(w); }); }); return need.length ? { kind: "paper", id: need[0], art: need[0] } : { kind: "solve", id: "solve" };
+}
+/* what the next hint would cost. All hints of a case together never cost more than HINTS, so whoever is stuck can still finish with a score */
+function price(st) { var a = aim(st), h = st.hl; if (a.kind === "solve" || st.free) return 0; return Math.min(HINTS - (st.hp || 0), h && h.id === a.id ? (h.lvl > 2 ? 0 : HINT[h.lvl]) : HINT[0]); }
+function hint(st) { if (st.done) return null; var a = aim(st), c = price(st), h = st.hl; if (a.kind !== "solve") { var again = h && h.id === a.id; if (!(again && h.lvl > 2)) { if (st.free) st.free = 0; else st.hp = (st.hp || 0) + c; } st.hl = { id: a.id, lvl: again ? Math.min(3, h.lvl + 1) : 1 }; a.lvl = st.hl.lvl; } a.cost = c; return a; }
+/* ---------- the confrontation: only if all main answers are right. Whoever has the culprit but not the whole truth gets no confession: that is what the bittersweet endings tell. Three lies; show the clue that breaks each. A wrong clue costs as much as a wrong pair ---------- */
+function face(st) { var p = play(st); if (!p || !st.done || !st.proof || !score(st).main) return null; return st.face || (st.face = { i: 0, miss: 0, off: [], end: 0 }); }
+/* 1: that breaks it; 0: it does not; c null: you give up, and the rest stays unsaid */
+function show(st, c) { var f = face(st), l; if (!f || f.end) return null; if (!c) { f.end = -1; return null; } l = play(st).face.lies[f.i]; if (st.got.indexOf(c) < 0 || f.off.indexOf(c) > -1) return null; if (l.by.indexOf(c) < 0) { f.miss++; f.off.push(c); return 0; } f.i++; f.off = []; if (f.i === 3) f.end = 1; return 1; }
+/* ---------- what your partner says about a visit; always the same for the same place ---------- */
+function word(st, i) {
+  var S = root.Casebook.SAY && root.Casebook.SAY[st.helper], v = st.seen[i], e, l, n = 0, j; if (!S || !v) return null; if (i === 0 && S.at[st.id]) return S.at[st.id]; e = entry(st, v.k); l = e.c.length ? S.clue : e.hit ? S.talk : S.none; for (j = 0; j < v.k.length; j++) n += v.k.charCodeAt(j); return l[(n + i) % l.length];
 }
 /* the four endings, best first, and what each of them asks for */
 var ENDS = [
@@ -179,10 +213,38 @@ var ENDS = [
   { id: "sad", ic: "🌧️", n: ["Bittersweet", "Dang dở"], d: ["You find the culprit, but not the whole truth.", "Tìm ra thủ phạm, nhưng chưa thấy hết sự thật."] },
   { id: "bad", ic: "🌑", n: ["Bad", "Tăm tối"], d: ["The culprit gets away.", "Thủ phạm thoát tội."] }];
 function ending(st) { var C = def(st.id), s = score(st); return ENDS[s.right === s.of ? 0 : s.main ? 1 : st.ans[C.key] === 0 ? 2 : 3]; }
-function finish(st, ans) { if (st.done) return score(st); st.ans = ans.slice(); st.done = 1; return score(st); }
+function finish(st, ans, proof) { if (st.done) return score(st); st.ans = ans.slice(); if (proof) st.proof = proof.slice(); st.done = 1; return score(st); }
 var RANKS = [[101, ["You have beaten Conan", "Bạn đã vượt qua Conan"]], [100, ["Conan's equal", "Ngang tài với Conan"]], [80, ["Great detective of the East", "Thám tử lừng danh miền Đông"]], [60, ["Real detective", "Thám tử thực thụ"]], [40, ["Good nose", "Có khiếu đánh hơi"]], [20, ["Detective Boys, junior rank", "Đội thám tử nhí, tập sự"]], [0, ["Sleeping Kogoro, without the needle", "Kogoro ngủ gật, thiếu cây kim"]]];
 function rank(n) { return RANKS.filter(function (r) { return n >= r[0]; })[0][1]; }
 
-root.Casebook = { fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+/* ---------- a career: all best scores together, and stamps. m: best: {case: score}, ends: {case: [endings]}, log: {case: {face, eye, clean, help}}, duels ---------- */
+var CAREER = [[0, ["Newcomer", "Tân binh"]], [100, ["Junior detective", "Thám tử tập sự"]], [400, ["Detective", "Thám tử"]], [800, ["Kogoro's secret weapon", "Vũ khí bí mật của Kogoro"]], [1300, ["Great detective", "Đại thám tử"]], [1800, ["Legend of Beika", "Huyền thoại Beika"]]];
+function count(o, f) { return Object.keys(o || {}).filter(function (k) { return def(k) && f(o[k], k); }).length; }
+function solved(m, f) { return count(m.ends, function (l, k) { return (l.indexOf("best") > -1 || l.indexOf("good") > -1) && (!f || f(def(k))); }); }
+var STAMPS = [
+  ["🔎", ["First case", "Vụ đầu tiên"], ["Solve one case", "Phá một vụ án"], 1, function (m) { return solved(m); }],
+  ["🏘️", ["Hero of Beika", "Người hùng Beika"], ["Solve all eight cases in Beika", "Phá cả tám vụ ở Beika"], 8, function (m) { return solved(m, function (c) { return !c.area; }); }],
+  ["🌍", ["Man of the world", "Người của thế giới"], ["Solve all six worldwide cases", "Phá cả sáu vụ toàn cầu"], 6, function (m) { return solved(m, function (c) { return c.mood === "world"; }); }],
+  ["👑", ["Extreme", "Cực hạn"], ["Solve all three six-star cases", "Phá cả ba vụ sáu sao"], 3, function (m) { return solved(m, function (c) { return c.lvl > 5; }); }],
+  ["🏅", ["Conan's equal", "Ngang tài Conan"], ["Score 100 or more in five cases", "Đạt từ 100 điểm trong năm vụ"], 5, function (m) { return count(m.best, function (b) { return b >= 100; }); }],
+  ["🗣️", ["They all confess", "Ai cũng thú tội"], ["Break all three lies without a mistake, in five cases", "Lật tẩy cả ba lời nói dối không sai lần nào, trong năm vụ"], 5, function (m) { return count(m.log, function (l) { return l.face; }); }],
+  ["👁️", ["Sharp eye", "Mắt tinh"], ["Find the odd thing in ten scenes", "Tìm ra điểm lạ ở mười hiện trường"], 10, function (m) { return count(m.log, function (l) { return l.eye; }); }],
+  ["🧠", ["On my own", "Tự lực"], ["Solve five cases without a hint", "Phá năm vụ không cần gợi ý"], 5, function (m) { return count(m.log, function (l) { return l.clean; }); }],
+  ["🤝", ["Six friends", "Sáu người bạn"], ["Close a case with each of the six partners", "Khép lại một vụ cùng mỗi người trong sáu cộng sự"], 6, function (m) { var h = {}; Object.keys(m.log || {}).forEach(function (k) { (m.log[k].help || []).forEach(function (x) { h[x] = 1; }); }); return Object.keys(h).length; }],
+  ["🎭", ["Four fates", "Bốn số phận"], ["See all four endings of one case", "Xem đủ bốn kết thúc của một vụ"], 4, function (m) { return Math.max.apply(null, [0].concat(Object.keys(m.ends || {}).map(function (k) { return m.ends[k].length; }))); }],
+  ["⚔️", ["Rivals", "Kỳ phùng địch thủ"], ["Play a case as two detectives", "Chơi một vụ với hai thám tử"], 1, function (m) { return m.duels || 0; }],
+  ["📚", ["The whole casebook", "Trọn bộ sổ vụ án"], ["Solve every case", "Phá mọi vụ án"], CASES.length, function (m) { return solved(m); }]];
+function career(m) { var p = Object.keys(m.best || {}).reduce(function (n, k) { return n + (def(k) ? m.best[k] : 0); }, 0), i = CAREER.filter(function (r) { return p >= r[0]; }).length - 1; return { pts: p, rank: CAREER[i][1], from: CAREER[i][0], next: CAREER[i + 1] ? CAREER[i + 1][0] : 0, stamps: STAMPS.map(function (s) { var n = Math.min(s[3], s[4](m)); return { e: s[0], n: s[1], d: s[2], of: s[3], has: n, on: n >= s[3] }; }) }; }
+/* ---------- two detectives, one device: two attempts at the same case; a turn is one lead ---------- */
+function duel(id, a, b) { return { id: id, turn: 0, went: 0, st: [start(id, a), start(id, b)] }; }
+/* may the one whose turn it is still go somewhere? If the other has already answered, there is nobody to wait for */
+function canGo(D) { return !D.st[D.turn].done && (!D.went || !!D.st[1 - D.turn].done); }
+function walk(D, k) { if (!canGo(D)) return null; var st = D.st[D.turn], r = visit(st, k); if (r && !st.seen[st.seen.length - 1].free) D.went = 1; return r; }
+/* hands over; false if the other has already answered */
+function pass(D) { D.went = 0; if (D.st[1 - D.turn].done) return false; D.turn = 1 - D.turn; return true; }
+/* 0 or 1: who won; -1: nobody. The same points: whoever needed fewer leads */
+function winner(D) { var a = score(D.st[0]).total, b = score(D.st[1]).total, x = leads(D.st[1]) - leads(D.st[0]); return a !== b ? (a > b ? 0 : 1) : x ? (x > 0 ? 0 : 1) : -1; }
+
+root.Casebook = { fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -15,17 +15,18 @@ function btn(l, a, cls, off) { return '<button type="button" class="btn ' + (cls
 var M = { v: 1, pick: E.CASES[0].id, helper: "conan", open: {}, best: {} };
 try { var o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1 && E.def(o.pick) && E.HELPERS[o.helper]) { M = o; Object.keys(M.open).forEach(function (k) { if (!E.def(k)) delete M.open[k]; }); } } catch (e) {}
 function keep() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {} }
-if (!M.ends) M.ends = {};
-var G = null, C = null, ui = {};
+if (!M.ends) M.ends = {}; if (!M.log) M.log = {}; if (!M.duel) M.duel = {}; if (!E.HELPERS[M.helper2] || M.helper2 === M.helper) M.helper2 = M.helper === "heiji" ? "conan" : "heiji"; Object.keys(M.duel).forEach(function (k) { if (!E.def(k)) delete M.duel[k]; });
+/* D: two detectives on one device; G is then the attempt of the one whose turn it is */
+var G = null, C = null, D = null, ui = {};
 /* the four endings of a case, those you have found in color; long: with what the others ask for */
 function ends(id, long) {
   var have = M.ends[id] || []; return E.ENDS.map(function (e) { var on = have.indexOf(e.id) > -1, t = on && E.def(id).fin ? txt(E.def(id).fin[e.id].n) : long ? txt(e.d) : on ? "✓" : "???"; return long ? '<li class="' + (on ? "on" : "") + '"><i aria-hidden="true">' + e.ic + "</i><span><b>" + txt(e.n) + "</b><small>" + t + "</small></span></li>" : '<i class="' + (on ? "on" : "") + '" title="' + txt(e.n) + ": " + t + '">' + e.ic + "</i>"; }).join("");
 }
-function fresh() { ui = { pane: "book", page: 0, view: -1, sel: null, place: null, issue: E.papers(G).length - 1, map: (E.area(C.id).maps || [{}])[0].id, news: [], ans: [], hint: null, last: null }; }
+function fresh() { ui = { pane: "book", page: 0, view: -1, sel: null, place: null, issue: E.papers(G).length - 1, map: (E.area(C.id).maps || [{}])[0].id, news: [], ans: [], proof: [], hint: null, last: null }; }
 
 /* ---------- the menu ---------- */
 function menu() {
-  var c = E.def(M.pick), st = M.open[c.id], b = M.best[c.id], h = E.HELPERS[M.helper];
+  var c = E.def(M.pick), dl = M.two && M.duel[c.id], st = M.two ? dl && dl.st[0] : M.open[c.id], b = M.best[c.id], h = E.HELPERS[M.helper];
   /* a window onto the place of the chosen case */
   SY.set($("cbHero"), c.area || c.scene, c.area && c.scene); var cap = $("cbHero").querySelector(".sy-cap"); if (!cap) { cap = document.createElement("div"); cap.className = "sy-cap"; $("cbHero").appendChild(cap); }
   /* everything about the chosen case stands here, so the list below can stay small */
@@ -34,70 +35,134 @@ function menu() {
   put($("cbSetup"), '<div class="panel pm-pick"><div class="pm-head"><h2>' + L("Choose a case", "Chọn vụ án") + '</h2></div><div class="cb-cases" role="group">' + E.CASES.map(function (x, n) {
     var best = M.best[x.id]; return (n && x.area && !E.CASES[n - 1].area ? '<h3 class="cb-group">' + L("Away from Tokyo", "Rời khỏi Tokyo") + "</h3>" : n && x.area === "world" && E.CASES[n - 1].area !== "world" ? '<h3 class="cb-group">' + L("Around the world: the Meridian Club", "Vòng quanh thế giới: Câu lạc bộ Kinh Tuyến") + "</h3>" : "") + '<button type="button" class="cb-case a-' + (x.area || "beika") + (x.lvl > 5 ? " special" : "") + '" data-m="case:' + x.id + '" aria-pressed="' + (x.id === c.id) + '"><i aria-hidden="true">' + x.ic + "</i><span><b>" + txt(x.n) + '</b><small><span role="img" aria-label="' + L("Difficulty ", "Độ khó ") + x.lvl + '/5">' + "★".repeat(x.lvl) + "</span>" + (x.mood === "world" ? " 🌍" : x.area ? " " + txt(E.AREAS[x.area].n) : "") +
       (M.open[x.id] || best !== undefined ? " <em>" + (M.open[x.id] ? '<span role="img" aria-label="' + L("Open", "Đang điều tra") + '">📖</span>' : "") + (best !== undefined ? '<span title="' + L("Best score", "Điểm cao nhất") + '">🏅' + best + "</span>" : "") + "</em>" : "") + "</small></span></button>";
-  }).join("") + '</div></div><div class="panel pm-opp"><h2>' + L("Who comes with you?", "Ai đi cùng bạn?") + '</h2><div class="pm-tiles six" role="group">' + Object.keys(E.HELPERS).map(function (k) {
-    var x = E.HELPERS[k]; return '<button type="button" class="pm-tile" data-m="helper:' + k + '" aria-pressed="' + (k === (st ? st.helper : M.helper)) + '"' + (st ? " disabled" : "") + '><span class="pm-art">' + pic(x.im) + "</span><b>" + txt(x.n) + "</b></button>";
-  }).join("") + "</div>" + (function () { var x = st ? E.HELPERS[st.helper] : h; return '<p class="why"><b>' + txt(x.s) + "</b> (" + L("once", "một lần") + "): " + txt(x.d) + "</p>"; })() +
+  }).join("") + '</div></div><div class="panel pm-opp"><h2>' + (M.two ? L("Two detectives", "Hai thám tử") : L("Who comes with you?", "Ai đi cùng bạn?")) + '</h2><div class="cb-mode" role="group">' + [[0, L("Alone", "Một mình")], [1, "⚔️ " + L("Two players", "Hai người")]].map(function (x) { return '<button type="button" class="cb-md" data-m="two:' + x[0] + '" aria-pressed="' + (!!M.two === !!x[0]) + '">' + x[1] + "</button>"; }).join("") + (M.two && !dl ? [0, 1].map(function (i) { return '<button type="button" class="cb-md slot" data-m="slot:' + i + '" aria-pressed="' + ((ui.slot || 0) === i) + '">' + "①②"[i] + " " + txt(E.HELPERS[i ? M.helper2 : M.helper].n) + "</button>"; }).join("") : "") + '</div><div class="pm-tiles six" role="group">' + Object.keys(E.HELPERS).map(function (k) {
+    var x = E.HELPERS[k]; return '<button type="button" class="pm-tile" data-m="helper:' + k + '" aria-pressed="' + (k === (st ? st.helper : M.helper) || (M.two && k === (dl ? dl.st[1].helper : M.helper2))) + '"' + (st ? " disabled" : "") + '><span class="pm-art">' + pic(x.im) + "</span><b>" + (M.two ? (k === (dl ? dl.st[0].helper : M.helper) ? "① " : k === (dl ? dl.st[1].helper : M.helper2) ? "② " : "") : "") + txt(x.n) + "</b></button>";
+  }).join("") + "</div>" + (M.two ? '<p class="why">' + L("Take turns on one device: one lead each. You keep separate notebooks, and the better score wins.", "Thay phiên trên một thiết bị: mỗi lượt một đầu mối. Mỗi người có sổ riêng, ai cao điểm hơn thì thắng.") + "</p>" : "") + (function () { var x = st ? E.HELPERS[st.helper] : h; return '<p class="why"><b>' + txt(x.s) + "</b> (" + L("once", "một lần") + "): " + txt(x.d) + "</p>"; })() +
     '<div class="pm-go">' + '<button type="button" class="btn pm-play" data-m="play">' + (st ? L("Continue the case", "Tiếp tục vụ án") : L("Open the case", "Mở vụ án")) + "</button>" + (st ? '<button type="button" class="btn ghost" data-m="reset">' + (ui.sure ? L("Really start again?", "Chắc chắn làm lại?") : L("Start again", "Làm lại từ đầu")) + "</button>" : "") + "</div>" + (ui.note ? '<p class="why" role="status">' + ui.note + "</p>" : "") +
-    (b !== undefined && !st ? '<p class="why">' + L("You know the truth now, but there are four endings, and perhaps you can do it with fewer leads.", "Bạn đã biết sự thật, nhưng vụ này có bốn kết thúc, và có thể bạn cần ít đầu mối hơn.") + "</p>" : "") + "</div>");
+    (b !== undefined && !st && !M.two ? '<p class="why">' + L("You know the truth now, but there are four endings, and perhaps you can do it with fewer leads.", "Bạn đã biết sự thật, nhưng vụ này có bốn kết thúc, và có thể bạn cần ít đầu mối hơn.") + "</p>" : "") + "</div>" + career());
+}
+/* your career: a rank for all your best scores, stamps, and a shelf with the endings you have found */
+function career() {
+  var c = E.career(M), got = c.stamps.filter(function (x) { return x.on; }).length, all = Object.keys(M.ends).reduce(function (n, k) { return n + (E.def(k) ? M.ends[k].length : 0); }, 0), w = c.next ? Math.round((c.pts - c.from) / (c.next - c.from) * 100) : 100;
+  return '<div class="panel cb-career"><button type="button" class="cb-cv" data-m="career" aria-expanded="' + !!ui.cv + '"><span><small>' + L("Your career", "Sự nghiệp thám tử") + "</small><b>" + txt(c.rank) + '</b></span><i class="bar" aria-hidden="true"><u style="width:' + w + '%"></u></i><span class="n">' + c.pts + (c.next ? "/" + c.next : "") + " · 🏵️ " + got + "/" + c.stamps.length + " · 🎭 " + all + "/" + E.CASES.length * 4 + '</span><em aria-hidden="true">' + (ui.cv ? "▲" : "▼") + "</em></button>" + (!ui.cv ? "" :
+    '<h3>' + L("Stamps", "Con dấu") + '</h3><ul class="cb-stamps">' + c.stamps.map(function (x) { return '<li class="' + (x.on ? "on" : "") + '"><i aria-hidden="true">' + x.e + "</i><span><b>" + txt(x.n) + "</b><small>" + txt(x.d) + (x.on || x.of < 2 ? "" : " (" + x.has + "/" + x.of + ")") + "</small></span></li>"; }).join("") + "</ul><h3>" + L("The shelf of endings", "Kệ kết thúc") + '</h3><ul class="cb-shelf">' + E.CASES.map(function (x) { return "<li><b>" + x.ic + " " + txt(x.n) + '</b><span class="cb-dots4">' + ends(x.id) + "</span></li>"; }).join("") + "</ul>") + "</div>";
 }
 $("cbSetup").addEventListener("click", function (e) {
   var b = e.target.closest("[data-m]"); if (!b || b.disabled) return; var p = b.dataset.m.split(":"), sure = ui.sure; ui.sure = false; ui.note = "";
-  if (p[0] === "case") { M.pick = p[1]; waiting = ""; ahead(); } if (p[0] === "helper") M.helper = p[1];
-  if (p[0] === "reset") { if (sure) delete M.open[M.pick]; else ui.sure = true; }
+  if (p[0] === "case") { M.pick = p[1]; waiting = ""; ahead(); } if (p[0] === "two") { M.two = +p[1]; ui.slot = 0; } if (p[0] === "slot") ui.slot = +p[1]; if (p[0] === "career") ui.cv = !ui.cv;
+  if (p[0] === "helper") { var second = M.two && ui.slot, old = second ? M.helper2 : M.helper; if (p[1] === (second ? M.helper : M.helper2)) { if (second) M.helper = old; else M.helper2 = old; } if (second) M.helper2 = p[1]; else M.helper = p[1]; if (M.two) ui.slot = 1 - (ui.slot || 0); }
+  if (p[0] === "reset") { if (sure) { if (!M.two && M.open[M.pick] && M.open[M.pick].done && E.def(M.pick).q) { G = M.open[M.pick]; C = E.def(M.pick); record(); G = null; } delete (M.two ? M.duel : M.open)[M.pick]; } else ui.sure = true; }
   keep(); if (p[0] === "play") play(); else menu();
 });
 /* the stories are by far the largest part, so only the file with the chosen case is fetched: when its card is chosen, or at once if Play is quicker */
 var FILES = {}, waiting = "";
+function file(f, done) { var l = FILES[f]; if (l) { l.push(done); return; } l = FILES[f] = [done]; var e = document.createElement("script"), end = function () { delete FILES[f]; e.remove(); l.forEach(function (d) { d(); }); }; e.src = f; e.onload = e.onerror = end; document.head.appendChild(e); }
+/* the story of a case, and what is played beside the stories (the same file for all) */
 function need(c, done) {
-  if (c.open) { if (done) done(true); return; }
-  var f = "assets/casebook-" + (!c.area ? "cases" : ["vietnam", "world", "atlas"].indexOf(c.area) > -1 ? c.area : "away") + ".js", l = FILES[f]; if (l) { if (done) l.push(done); return; }
-  l = FILES[f] = done ? [done] : []; var e = document.createElement("script"), end = function () { delete FILES[f]; e.remove(); l.forEach(function (d) { d(!!c.open); }); }; e.src = f; e.onload = e.onerror = end; document.head.appendChild(e);
+  var l = [], left; if (!c.open) l.push("assets/casebook-" + (!c.area ? "cases" : ["vietnam", "world", "atlas"].indexOf(c.area) > -1 ? c.area : "away") + ".js"); if (!E.PLAY) l.push("assets/casebook-play.js"); left = l.length;
+  if (!left) { if (done) done(true); return; } l.forEach(function (f) { file(f, function () { if (!--left && done) done(!!c.open && !!E.PLAY); }); });
 }
 function ahead() { if (!(navigator.connection && navigator.connection.saveData)) need(E.def(M.pick), function () { if (!G && !K.on()) menu(); }); }
 window.addEventListener("load", function () { setTimeout(ahead, 200); });
 function play() {
-  C = E.def(M.pick); if (!C.open) {
+  C = E.def(M.pick); if (!C.open || !E.PLAY) {
     var id = waiting = C.id; ui.note = L("Opening the case…", "Đang mở vụ án…"); menu();
     need(C, function (ok) { if (waiting !== id || G) return; waiting = ""; if (ok) { ui.note = ""; play(); } else { ui.note = L("The case could not be loaded. Check your connection and try again.", "Không tải được vụ án. Hãy kiểm tra kết nối rồi thử lại."); menu(); } }); return;
   }
-  waiting = ""; G = M.open[C.id]; var isNew = !G; if (isNew) G = M.open[C.id] = E.start(C.id, M.helper); else if (!G.done) E.mend(G); fresh(); if (!isNew) { ui.page = -1; ui.view = G.seen.length - 1; }
+  waiting = ""; D = M.two ? M.duel[C.id] || null : null; var isNew = M.two ? !D : !M.open[C.id]; if (M.two) { if (isNew) D = M.duel[C.id] = E.duel(C.id, M.helper, M.helper2); G = D.st[D.turn]; } else { G = M.open[C.id]; if (isNew) G = M.open[C.id] = E.start(C.id, M.helper); else if (!G.done) E.mend(G); } fresh(); if (!isNew) { ui.page = -1; ui.view = G.seen.length - 1; }
   keep(); K.forget(); $("cbStage").classList.remove("idle"); $("cbOver").hidden = true;
-  K.enter($("cbStage"), { pages: pages, music: function () { return C ? E.area(C.id).music : "casebook"; }, changed: function () { if (G) render(); }, onLeave: function () { SY.clear(); $("cbStage").classList.add("idle"); G = null; over(null); menu(); ahead(); $("cbSetup").scrollIntoView({ block: "start" }); } });
+  K.enter($("cbStage"), { pages: pages, music: function () { return C ? E.area(C.id).music : "casebook"; }, changed: function () { if (G) render(); }, onLeave: function () { SY.clear(); $("cbStage").classList.add("idle"); G = D = null; over(null); menu(); ahead(); $("cbSetup").scrollIntoView({ block: "start" }); } });
   put($("cbSetup"), ""); $("cbHero").hidden = true; render(); if (isNew) { opening(0); SY.file({ title: T(C.n), sub: T(E.PAPERS[C.paper].date), ic: C.ic, stamp: "★".repeat(C.lvl) }); }
+  /* a duel goes on: first the right person has to hold the device */
+  if (D && !isNew) { if (D.st[0].done && D.st[1].done) compare(); else handed(); } else if (!isNew && G.done && G.face && !G.face.end) confront();
 }
 function pages() { return [{ l: L("How to play", "Cách chơi"), h: function () { return $("cbRules").outerHTML.replace(' id="cbRules"', ""); } }]; }
 
 /* ---------- pages over the table: the opening, the questions, the solution ---------- */
-function over(h) { var b = $("cbOver"); b.hidden = !h; $("cbStage").classList.toggle("covered", !!h); put(b, h || ""); if (h) { b.scrollTop = 0; var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
+function over(h, again) { ui.again = h ? again : null; var b = $("cbOver"); b.classList.remove("veil"); if (h) $("cbFlash").hidden = true; b.hidden = !h; $("cbStage").classList.toggle("covered", !!h); put(b, h || ""); if (h) { b.scrollTop = 0; var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
 function opening(n) {
   ui.page = n; if (n >= C.open.length) { ui.page = -1; over(null); render(); return; }
   over('<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + txt(C.n) + '"><i class="cb-big" aria-hidden="true">' + C.ic + "</i><small>" + txt(E.PAPERS[C.paper].date) + "</small><h3>" + txt(C.n) + "</h3><p>" + txt(C.open[n]) + '</p><div class="cb-dots" aria-hidden="true">' + C.open.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "open:" + (n - 1)) : "") + btn(n < C.open.length - 1 ? L("Next", "Tiếp") + " ▶" : L("Investigate", "Bắt đầu điều tra") + " ▶", "open:" + (n + 1), "gold") + "</div></div>");
-  var g = $("cbOver").querySelector(".gold"); if (g) g.focus({ preventScroll: true }); SY.tell($("cbOver").querySelector(".cb-sheet p"));
+  var g = $("cbOver").querySelector(".gold"); ui.again = function () { opening(n); }; if (g) g.focus({ preventScroll: true }); SY.tell($("cbOver").querySelector(".cb-sheet p"));
 }
+/* your theory first: a main question shows its answers only when a clue of yours lies beside it as proof */
 function questions() {
   var left = C.q.filter(function (q, i) { return ui.ans[i] === undefined; }).length;
-  over('<div class="cb-sheet wide" role="dialog" aria-modal="true" aria-label="' + L("Your conclusion", "Kết luận của bạn") + '"><small>' + C.ic + " " + txt(C.n) + "</small><h3>" + L("Your conclusion", "Kết luận của bạn") + "</h3><p>" + L("You can answer only once. Then Conan tells his version.", "Bạn chỉ được trả lời một lần. Sau đó Conan sẽ kể lời giải của cậu ấy.") + "</p>" + C.q.map(function (q, i) {
-    var aim = G.helper === "akai" && !G.used, out = G.out[0] === i ? G.out.slice(1) : [];
-    return '<fieldset class="cb-q"><legend>' + (q.bonus ? "<em>" + L("Extra", "Phụ") + " +" + E.PTS.bonus + "</em> " : "<em>+" + E.PTS.main + "</em> ") + txt(q.q) + "</legend>" + E.order(C.id, i).map(function (n) { var x = out.indexOf(n) > -1; return '<button type="button" class="cb-o' + (x ? " gone" : "") + '" data-a="ans:' + i + ":" + n + '" aria-pressed="' + (ui.ans[i] === n) + '"' + (x ? " disabled" : "") + ">" + txt(q.o[n]) + "</button>"; }).join("") + (aim ? '<button type="button" class="chip" data-a="akai:' + i + '">🎯 ' + txt(E.HELPERS.akai.s) + "</button>" : "") + "</fieldset>";
-  }).join("") + '<div class="pbtns cb-foot">' + btn(L("Keep investigating", "Điều tra tiếp"), "shut") + btn(left ? L("Still to answer: ", "Còn phải trả lời: ") + left : L("This is my conclusion", "Đây là kết luận của tôi"), "finish", "gold", left) + "</div></div>");
+  over('<div class="cb-sheet wide" role="dialog" aria-modal="true" aria-label="' + L("Your theory", "Giả thuyết của bạn") + '"><small>' + C.ic + " " + txt(C.n) + "</small><h3>" + L("Your theory", "Giả thuyết của bạn") + "</h3><p>" + L("Lay a clue beside each main question as proof, then answer. A right answer with the wrong proof is only a guess and gives half the points. You can answer only once.", "Với mỗi câu hỏi chính, hãy đặt một manh mối làm bằng chứng rồi mới trả lời. Trả lời đúng mà sai bằng chứng chỉ là đoán, và được nửa số điểm. Bạn chỉ được trả lời một lần.") + "</p>" + C.q.map(function (q, i) {
+    var aim = G.helper === "akai" && !G.used, out = G.out[0] === i ? G.out.slice(1) : [], w = ui.proof[i], pick = ui.pick === i, c = w && E.clue(G, w), open = q.bonus || (w && !pick);
+    return '<fieldset class="cb-q"><legend>' + (q.bonus ? "<em>" + L("Extra", "Phụ") + " +" + E.PTS.bonus + "</em> " : "<em>+" + E.PTS.main + "</em> ") + txt(q.q) + "</legend>" + (q.bonus ? "" : '<div class="cb-proof">' + (pick ? "<small>" + L("Which clue proves it?", "Manh mối nào chứng minh điều đó?") + "</small>" + G.got.map(function (k) { var x = E.clue(G, k); return '<button type="button" class="chip" data-a="proof:' + i + ":" + k + '" title="' + txt(x.d) + '" aria-pressed="' + (w === k) + '">' + x.e + " " + txt(x.n) + "</button>"; }).join("") :
+      '<button type="button" class="cb-slot' + (c ? " has" : "") + '" data-a="pick:' + i + '">' + (c ? "📌 " + c.e + " " + txt(c.n) + "<small>" + L("Change", "Đổi") + "</small>" : "📌 " + L("Lay your proof here", "Đặt bằng chứng vào đây")) + "</button>") + "</div>") +
+      (!open ? "" : E.order(C.id, i).map(function (n) { var x = out.indexOf(n) > -1; return '<button type="button" class="cb-o' + (x ? " gone" : "") + '" data-a="ans:' + i + ":" + n + '" aria-pressed="' + (ui.ans[i] === n) + '"' + (x ? " disabled" : "") + ">" + txt(q.o[n]) + "</button>"; }).join("") + (aim ? '<button type="button" class="chip" data-a="akai:' + i + '">🎯 ' + txt(E.HELPERS.akai.s) + "</button>" : "")) + "</fieldset>";
+  }).join("") + '<div class="pbtns cb-foot">' + btn(L("Keep investigating", "Điều tra tiếp"), "shut") + btn(left ? L("Still to answer: ", "Còn phải trả lời: ") + left : L("This is my conclusion", "Đây là kết luận của tôi"), "finish", "gold", left) + "</div></div>", questions);
+}
+/* draws the questions again without losing the place on the page; at: what should have the focus */
+function again(at) { var y = $("cbOver").scrollTop; questions(); $("cbOver").scrollTop = y; var q = at && $("cbOver").querySelector('[data-a="' + at + '"]'); if (q) q.focus({ preventScroll: true }); }
+
+/* ---------- something happens while you are on your way ---------- */
+function shut(k) { return !!G.gone && G.gone.indexOf(k) > -1; }
+/* the place that it is about: a warning is only fair if you know where to go. Whoever has been there already has lost nothing */
+function where(i) { var k = E.PLAY[C.id].ev[1].k, m = E.place(k).map, c = m && E.area(C.id).maps.filter(function (x) { return x.id === m; })[0]; return (E.been(G, k) ? "✓ " : i ? "🔒 " : "📍 ") + "<b>" + txt(E.name(k)) + (c ? ", " + txt(c.n) : "") + "</b>" + (E.been(G, k) ? " · " + L("you have been there", "bạn đã đến đó rồi") : ""); }
+function news(i) {
+  var e = E.PLAY[C.id].ev[i]; over('<div class="cb-sheet cb-news' + (i ? " late" : "") + '" role="dialog" aria-modal="true" aria-label="' + L("Meanwhile", "Trong lúc đó") + '"><i class="cb-big" aria-hidden="true">' + e.e + "</i><small>" + (i ? L("Too late", "Quá muộn") : L("Meanwhile", "Trong lúc đó")) + "</small><p>" + txt(e.t) + '</p><p class="cb-where">' + where(i) + '</p><div class="pbtns">' + btn(L("Go on", "Tiếp tục") + " ▶", "shut", "gold") + "</div></div>", function () { news(i); });
+  FX.sound(i ? "robbed" : "ready"); anim($("cbOver").querySelector(".cb-sheet"), [{ transform: "translateY(-60px) rotate(-3deg)", opacity: 0 }, { transform: "none", opacity: 1 }], 460);
+}
+/* ---------- the scene: nine things, one of them odd ---------- */
+function scene() {
+  var p = E.PLAY[C.id].look, off = G.off || [], end = G.eye, P = E.place(p.k), z = 7; function rnd() { z = z * 48271 % 2147483647; return z / 2147483647; }
+  over('<div class="cb-sheet wide" role="dialog" aria-modal="true" aria-label="' + txt(E.name(p.k)) + '"><small>🔍 ' + txt(E.name(p.k)) + "</small><h3>" + txt(p.q) + '</h3><div class="cb-scene">' + p.o.map(function (x, i) { var a = "--c:" + (i % 3) + ";--r:" + Math.floor(i / 3) + ";--dx:" + (rnd() * 44 - 22).toFixed(0) + "%;--dy:" + (rnd() * 30 - 15).toFixed(0) + "%;--a:" + (rnd() * 24 - 12).toFixed(0) + "deg;--z:" + (.86 + rnd() * .5).toFixed(2); return '<button type="button" data-a="spot:' + x + '" style="' + a + '" class="' + (end && x === p.odd ? "odd" : off.indexOf(x) > -1 ? "off" : "") + '"' + (end || off.indexOf(x) > -1 ? " disabled" : "") + "><i>" + x + "</i></button>"; }).join("") + "</div><p>" +
+    (end ? txt(p.t) : off.length ? L("No, that belongs here. One more try.", "Không, thứ đó vốn ở đây. Còn một lần thử.") : L("Tap the thing that is odd. You have two tries, and mistakes cost no points.", "Chạm vào thứ có vẻ lạ. Bạn có hai lần thử, đoán sai không bị trừ điểm.")) + "</p>" + (end === 1 ? '<p class="cb-win">👁️ ' + L("Sharp eye! Your next hint is free.", "Mắt tinh! Gợi ý kế tiếp miễn phí.") + "</p>" : "") + '<div class="pbtns">' + btn(end ? L("Go on", "Tiếp tục") + " ▶" : L("Back", "Quay lại"), "shut", end ? "gold" : "ghost") + "</div></div>", scene);
+}
+/* ---------- a hint, in three steps ---------- */
+function hintText(h) {
+  var P = h.place && E.place(h.place), A = E.area(C.id), m = P && A.maps && A.maps.filter(function (x) { return x.id === P.map; })[0], c, d;
+  if (h.kind === "solve") return L("You have everything you need. Press Solve!", "Bạn đã có đủ mọi thứ. Hãy bấm Phá án!");
+  if (h.kind === "pair") { c = E.clue(G, h.pair[0]); d = E.clue(G, h.pair[1]); return h.lvl === 1 ? L("Two of your clues belong together. Go through your notebook.", "Có hai manh mối của bạn khớp nhau. Hãy xem lại sổ.") : h.lvl === 2 ? L("One of the two is: ", "Một trong hai là: ") + c.e + " " + T(c.n) + "." : L("Join: ", "Hãy ghép: ") + c.e + " " + T(c.n) + " + " + d.e + " " + T(d.n) + "."; }
+  if (h.kind === "paper") { var l = E.papers(G), n = l.filter(function (x) { return x.a.some(function (a) { return a.id === h.art; }); })[0]; return h.lvl === 1 ? L("The answer to something you know already is in the newspaper.", "Lời giải cho điều bạn đã biết nằm trong báo.") : h.lvl === 2 ? L("Read the issue of ", "Hãy đọc số báo ") + T(n.date) + "." : L("Cut out: “", "Hãy cắt bài: “") + T(E.article(h.art).h) + "”."; }
+  return h.lvl === 1 ? (h.q > -1 ? L("You cannot prove this yet: “", "Bạn chưa chứng minh được điều này: “") + T(C.q[h.q].q) + "”" : L("Somebody who matters has not been asked yet.", "Còn một người quan trọng bạn chưa hỏi.")) : h.lvl === 2 ? (m ? L("Look on the map of ", "Hãy tìm trên bản đồ ") + T(m.n) + "." : L("Look in the ", "Hãy tìm ở ") + ((K.phone() ? P.x < A.w / 2 : P.y < A.h / 2) ? L("upper ", "nửa trên, ") : L("lower ", "nửa dưới, ")) + ((K.phone() ? P.y < A.h / 2 : P.x < A.w / 2) ? L("half of the map, on the left.", "bên trái bản đồ.") : L("half of the map, on the right.", "bên phải bản đồ."))) : L("Go here: ", "Hãy đến: ") + T(E.name(h.place)) + ".";
+}
+function hintBtn() { if (G.done) return ""; var p = E.price(G); return '<button type="button" class="chip cb-hint" data-a="hint">💡 ' + L("Hint", "Gợi ý") + (p ? " −" + p : " " + L("free", "miễn phí")) + "</button>"; }
+/* ---------- the confrontation ---------- */
+function confront() {
+  var f = E.face(G), p = E.PLAY[C.id].face; if (!f) { result(0); return; }
+  var l = p.lies[Math.min(f.i, 2)], was = f.i && p.lies[f.i - 1], h = '<div class="cb-sheet wide cb-face2" role="dialog" aria-modal="true" aria-label="' + L("The confrontation", "Đối chất") + '"><div class="cb-who"><i aria-hidden="true">' + p.e + "</i><div><small>" + L("The confrontation", "Đối chất") + "</small><h3>" + txt(p.n) + '</h3><span class="cb-lies" aria-label="' + f.i + '/3">' + [0, 1, 2].map(function (n) { return '<b class="' + (n < f.i ? "on" : "") + '">' + (n < f.i ? "💥" : "🛡️") + "</b>"; }).join("") + "</span></div></div>";
+  if (ui.hit) h += '<p class="cb-say broke">“' + txt(was.r).replace(/^[“"]|[”"]$/g, "") + "”</p>" + (f.end ? '<p class="cb-last">' + txt(p.last) + "</p>" : "") + '<div class="pbtns">' + btn((f.end ? L("The truth", "Sự thật") : L("Go on", "Tiếp tục")) + " ▶", f.end ? "res:0" : "press", "gold") + "</div>";
+  else h += '<p class="cb-say">“' + txt(l.t).replace(/^[“"]|[”"]$/g, "") + "”</p><small>" + (f.off.length ? '<b class="no">−' + E.PTS.miss + "</b> " + L("They only smile. Which clue really breaks this lie?", "Người ấy chỉ mỉm cười. Manh mối nào mới thật sự lật tẩy lời này?") : L("That is a lie. Which clue breaks it?", "Đó là lời nói dối. Manh mối nào lật tẩy nó?")) + '</small><div class="cb-arms">' + G.got.map(function (k) { var x = E.clue(G, k), o = f.off.indexOf(k) > -1; return '<button type="button" class="cb-arm' + (o ? " off" : "") + '" data-a="show:' + k + '"' + (o ? " disabled" : "") + "><i aria-hidden=\"true\">" + x.e + "</i><b>" + txt(x.n) + "</b><span>" + txt(x.d) + "</span></button>"; }).join("") + '</div><div class="pbtns">' + btn(ui.quit ? L("Really let them keep silent?", "Chắc chắn để họ im lặng?") : L("I cannot prove it", "Tôi không chứng minh được"), "quit") + "</div>";
+  over(h + "</div>", confront); if (!ui.hit) { var first = $("cbOver").querySelector(".cb-arm:not(:disabled)"); if (first) first.focus({ preventScroll: true }); }
+}
+/* a case is over: the score, and what goes into your career. A duel does not count */
+function record() {
+  if (D || !G.done || G.noted) return; var s = E.score(G), id = C.id, f = G.face, l = M.log[id] || (M.log[id] = { help: [] }); G.noted = 1; M.best[id] = Math.max(M.best[id] || 0, s.total);
+  if (f && f.end === 1 && !f.miss) l.face = 1; if (G.eye === 1) l.eye = 1; if (s.main && !(G.hp || (G.hl && G.hl.id))) l.clean = 1; if (l.help.indexOf(G.helper) < 0) l.help.push(G.helper); keep();
+}
+/* ---------- two detectives ---------- */
+function tag(i) { return "①②"[i] + " " + T(E.HELPERS[D.st[i].helper].n); }
+/* the page between two turns hides everything, so that nobody sees the other's notebook */
+function handed(first) {
+  var h = E.HELPERS[G.helper]; ui.lock = 1; over('<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + L("Hand over", "Chuyền máy") + '">' + face(h) + "<small>" + (first || L("Hand over the device", "Hãy chuyền thiết bị")) + "</small><h3>" + L("Your turn: ", "Đến lượt: ") + tag(D.turn) + "</h3><p>" + L("One lead, and as much thinking as you like. The other one looks away!", "Một đầu mối, còn suy nghĩ bao lâu tùy bạn. Người kia đừng nhìn nhé!") + '</p><div class="pbtns">' + btn(L("I am ready", "Tôi sẵn sàng") + " ▶", "ready", "gold") + "</div></div>", function () { handed(first); }); $("cbOver").classList.add("veil");
+}
+function pass(first) { var other = E.pass(D); keep(); if (!other) { render(); return; } G = D.st[D.turn]; fresh(); ui.page = -1; ui.view = G.seen.length - 1; K.forget(); handed(first); render(); }
+function compare() {
+  var w = E.winner(D), s = D.st.map(E.score), i; ui.lock = 0; if (!D.noted) { D.noted = 1; M.duels = (M.duels || 0) + 1; keep(); } G = D.st[w < 0 ? 0 : w];
+  function row(l, f) { return "<tr><td>" + l + "</td><td>" + f(0) + "</td><td>" + f(1) + "</td></tr>"; }
+  over('<div class="cb-sheet wide cb-duel" role="dialog" aria-modal="true" aria-label="' + L("The duel", "Cuộc đấu") + '"><small>⚔️ ' + C.ic + " " + txt(C.n) + "</small><h3>" + (w < 0 ? L("A draw between two great minds", "Hai bộ óc lớn hòa nhau") : tag(w) + L(" wins!", " thắng!")) + '</h3><div class="cb-pair">' + [0, 1].map(function (i) { return '<div class="' + (w === i ? "on" : "") + '">' + face(E.HELPERS[D.st[i].helper]) + "<b>" + s[i].total + "</b><small>" + tag(i) + "</small></div>"; }).join("") + "</div><table>" + row(L("Right answers", "Trả lời đúng"), function (i) { return s[i].right + "/" + s[i].of; }) + row(L("Leads", "Đầu mối"), function (i) { return E.leads(D.st[i]); }) + row(L("Mistakes and hints", "Ghép sai và gợi ý"), function (i) { return s[i].miss + s[i].hint; }) + row(L("Ending", "Kết thúc"), function (i) { var e = E.ending(D.st[i]); return e.ic + " " + txt(e.n); }) + '</table><div class="pbtns">' + btn(L("Back to the cases", "Về danh sách vụ án"), "home") + btn(L("The truth", "Sự thật") + " ▶", "res:0", "gold") + "</div></div>", compare);
 }
 /* what follows the answers: the truth and what became of everybody. If the case was solved, the truth comes first; if not, you see what your
    mistake leads to and then what really happened */
 function result(n) {
   var s = E.score(G), e = E.ending(G), f = C.fin[e.id], won = s.main, last = C.end.length + 1, at = won ? last - 1 : 0, k = won ? n : n - 1;
-  ui.res = Math.min(n, last);
+  ui.res = Math.min(n, last); ui.hit = 0; record();
   if (n < last) {
     over((n === at ? '<div class="cb-sheet cb-end e-' + e.id + '" role="dialog" aria-modal="true" aria-label="' + txt(f.n) + '"><i class="cb-big" aria-hidden="true">' + e.ic + "</i><small>" + L("Ending: ", "Kết thúc: ") + txt(e.n) + "</small><h3>" + txt(f.n) + "</h3><p>" + txt(f.t) + "</p>" :
       '<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + L("The solution", "Lời giải") + '">' + face(E.HELPERS.conan) + "<small>" + (won ? L("The solution", "Lời giải") : L("What really happened", "Sự thật là")) + " " + (k + 1) + "/" + C.end.length + "</small><h3>" + txt(C.n) + "</h3><p>" + txt(C.end[k]) + "</p>") +
-      '<div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "res:" + (n - 1)) : "") + btn((n < last - 1 ? L("Next", "Tiếp") : L("Your score", "Điểm của bạn")) + " ▶", "res:" + (n + 1), "gold") + "</div></div>");
+      '<div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "res:" + (n - 1)) : "") + btn((n < last - 1 ? L("Next", "Tiếp") : L("Your score", "Điểm của bạn")) + " ▶", "res:" + (n + 1), "gold") + "</div></div>", function () { result(ui.res); });
     $("cbOver").querySelector(".gold").focus({ preventScroll: true }); SY.tell($("cbOver").querySelector(".cb-sheet p"));
     if (n === at) SY.stamp($("cbOver").querySelector(".cb-sheet"), won ? L("Case closed", "Đã phá án") : e.id === "sad" ? L("Too late", "Quá muộn") : L("Unsolved", "Chưa phá án"), won ? "good" : e.id); return;
   }
   function row(a, b) { return "<tr><td>" + a + "</td><td>" + (b > 0 ? "+" : "") + b + "</td></tr>"; }
   over('<div class="cb-sheet wide" role="dialog" aria-modal="true" aria-label="' + L("Your score", "Điểm của bạn") + '"><div class="cb-score"><b data-n="score">' + s.total + "</b><span><small>" + L("Your score", "Điểm của bạn") + "</small><strong>" + txt(E.rank(s.total)) + "</strong></span></div><table>" + row(L("Right answers: ", "Trả lời đúng: ") + s.right + "/" + s.of, s.pts) +
-    row(L("Leads: you ", "Đầu mối: bạn ") + E.leads(G) + ", Conan " + C.path.length, s.walk) + (s.miss ? row(L("Clues that did not fit", "Ghép sai manh mối"), s.miss) : "") + "</table>" +
+    row(L("Leads: you ", "Đầu mối: bạn ") + E.leads(G) + ", Conan " + C.path.length, s.walk) + (s.miss ? row(L("Clues that did not fit", "Dùng sai manh mối"), s.miss) : "") + (s.hint ? row(L("Hints", "Gợi ý"), s.hint) : "") + "</table>" + (s.guess ? '<p class="cb-note">📌 ' + L("Right, but not proved (half the points): ", "Đúng nhưng chưa chứng minh được (nửa số điểm): ") + s.guess + "</p>" : "") + (G.face ? '<p class="cb-note">' + (G.face.end === 1 ? (G.face.miss ? "🗣️ " + L("A confession.", "Hung thủ đã thú tội.") : "🗣️ " + L("A confession, without one wrong clue!", "Thú tội, không sai một manh mối nào!")) : "🤐 " + L("The culprit kept silent.", "Hung thủ giữ im lặng.")) + "</p>" : "") +
     '<ul class="cb-ans">' + C.q.map(function (q, i) { var ok = G.ans[i] === 0; return "<li class=\"" + (ok ? "ok" : "no") + '"><b>' + (ok ? "✓" : "✗") + "</b><span>" + txt(q.q) + "<strong>" + txt(q.o[0]) + "</strong><small>" + q.why.map(function (w) { var c = E.clue(G, w); return c.e + " " + txt(c.n); }).join(" · ") + "</small></span></li>"; }).join("") + "</ul>" +
-    '<div class="cb-route"><small>' + L("Conan's leads", "Đường đi của Conan") + "</small>" + C.path.map(function (k) { return "<span" + (E.been(G, k) ? ' class="on"' : "") + ">" + (E.place(k).e || "🏠") + " " + txt(E.name(k)) + "</span>"; }).join("<i>→</i>") + '</div><small class="cb-gap">' + L("Endings found: ", "Kết thúc đã tìm thấy: ") + (M.ends[C.id] || []).length + '/4</small><ul class="cb-endlist">' + ends(C.id, 1) + '</ul><div class="pbtns">' + btn("◀ " + L("The solution", "Lời giải"), "res:0") + btn(L("Back to the cases", "Về danh sách vụ án"), "home", "gold") + "</div></div>");
+    '<div class="cb-route"><small>' + L("Conan's leads", "Đường đi của Conan") + "</small>" + C.path.map(function (k) { return "<span" + (E.been(G, k) ? ' class="on"' : "") + ">" + (E.place(k).e || "🏠") + " " + txt(E.name(k)) + "</span>"; }).join("<i>→</i>") + '</div><small class="cb-gap">' + L("Endings found: ", "Kết thúc đã tìm thấy: ") + (M.ends[C.id] || []).length + '/4</small><ul class="cb-endlist">' + ends(C.id, 1) + '</ul><div class="pbtns">' + btn("◀ " + L("The solution", "Lời giải"), "res:0") + (D ? btn(L("The duel", "Cuộc đấu"), "duel", "gold") : btn(L("Back to the cases", "Về danh sách vụ án"), "home", "gold")) + "</div></div>", function () { result(ui.res); });
 }
 
 /* ---------- the map ---------- */
@@ -108,23 +173,32 @@ function mapHtml() {
   /* a case with several maps: which one lies on the table. Traveling costs nothing */
   return (A.maps ? '<div class="cb-houses' + (A.maps.length > 4 ? " crowded" : "") + '" role="group" aria-label="' + L("Maps", "Bản đồ") + '">' + A.maps.map(function (m) { var n = G.seen.filter(function (v) { return E.place(v.k).map === m.id; }).length; return '<button type="button" class="chip" data-a="map:' + m.id + '" aria-pressed="' + (ui.map === m.id) + '">' + "<i>" + m.e + "</i> " + txt(m.n) + (n ? " <small>" + n + "</small>" : "") + "</button>"; }).join("") + "</div>" : "") + '<svg viewBox="0 0 ' + (K.phone() ? A.h * 100 + " " + A.w * 100 : A.w * 100 + " " + A.h * 100) + '" preserveAspectRatio="none" aria-hidden="true">' + way + "</svg>" + ks.map(function (k) {
     var p = E.place(k), b = E.been(G, k), n = G.seen.findIndex(function (v) { return v.k === k; }) + 1;
-    return '<button type="button" class="cb-pin' + (p.who ? " home" : "") + (b ? " been" : "") + (ui.place === k ? " on" : "") + (ui.hint === k ? " hint" : "") + '" data-a="place:' + k + '" data-k="p-' + k + '" style="--x:' + p.x + ";--y:" + p.y + '" aria-pressed="' + (ui.place === k) + '"><i aria-hidden="true">' + (p.e || "🏠") + "</i><b>" + txt(E.name(k)) + "</b>" + (b ? "<em>" + n + "</em>" : "") + "</button>";
+    return '<button type="button" class="cb-pin' + (p.who ? " home" : "") + (b ? " been" : shut(k) ? " shut" : "") + (ui.place === k ? " on" : "") + (ui.hint === k ? " hint" : "") + '" data-a="place:' + k + '" data-k="p-' + k + '" style="--x:' + p.x + ";--y:" + p.y + '" aria-pressed="' + (ui.place === k) + '"><i aria-hidden="true">' + (p.e || "🏠") + "</i><b>" + txt(E.name(k)) + "</b>" + (b ? "<em>" + n + "</em>" : shut(k) ? "<em>🔒</em>" : "") + "</button>";
   }).join("") + (ui.last && on(ui.last) ? '<span class="cb-me" id="cbMe" style="--x:' + E.place(ui.last).x + ";--y:" + E.place(ui.last).y + '">🔎</span>' : "");
 }
+/* in a duel: this turn has had its lead */
+function spent() { return D && !G.done && !E.canGo(D); }
+function passBtn() { return btn(L("Hand over", "Chuyền máy") + " ▶", "pass", "gold"); }
 function placeBar() {
-  var k = ui.place, P = k && E.place(k); if (!k) return "<p>" + L("Tap a place on the map. Every new visit is one lead; the fewer you need, the better.", "Chạm một nơi trên bản đồ. Mỗi nơi mới là một đầu mối; dùng càng ít càng tốt.") + "</p>";
-  var b = E.been(G, k); return face(P) + "<div><b>" + txt(E.name(k)) + "</b><p>" + (P.d ? txt(P.d) : L("A private home.", "Nhà riêng.")) + "</p></div>" + (b ? btn(L("Read again", "Đọc lại"), "read:" + k) : G.done ? "" : btn(G.bike ? L("Go (free)", "Đến (miễn phí)") : L("Go there", "Đến đó"), "go:" + k, "gold"));
+  var k = ui.place, P = k && E.place(k); if (!k) return "<p>" + L("Tap a place on the map. Every new visit is one lead; the fewer you need, the better.", "Chạm một nơi trên bản đồ. Mỗi nơi mới là một đầu mối; dùng càng ít càng tốt.") + "</p>" + (spent() ? passBtn() : hintBtn());
+  var b = E.been(G, k); return face(P) + "<div><b>" + txt(E.name(k)) + "</b><p>" + (!b && shut(k) ? L("Too late: nobody here can tell you anything any more.", "Quá muộn: ở đây không còn ai kể được gì nữa.") : P.d ? txt(P.d) : L("A private home.", "Nhà riêng.")) + "</p></div>" + (spent() ? passBtn() : b ? btn(L("Read again", "Đọc lại"), "read:" + k) : G.done || shut(k) ? "" : btn(G.bike ? L("Go (free)", "Đến (miễn phí)") : L("Go there", "Đến đó"), "go:" + k, "gold"));
 }
 
 /* ---------- the desk ---------- */
 function clueCard(id, big) {
   var c = E.clue(G, id); return '<button type="button" class="cb-clue' + (c.paper ? " paper" : c.con ? " con" : "") + (ui.sel === id ? " on" : "") + (G.mark.indexOf(id) > -1 ? " mark" : "") + (ui.pair && ui.pair.indexOf(id) > -1 ? " hint" : "") + '" data-a="clue:' + id + '" data-u="' + id + '" data-z="c" data-s="0" aria-pressed="' + (ui.sel === id) + '"><i aria-hidden="true">' + c.e + "</i><b>" + txt(c.n) + "</b><span>" + txt(c.d) + "</span></button>";
 }
+/* beside the story of a visit: your partner's word, the scene, and what happened meanwhile */
+function beside(v, s) {
+  var w = E.word(G, v), h = E.HELPERS[G.helper], p = E.PLAY[C.id], l = p.look.k === s.k;
+  return (w ? '<div class="cb-buddy">' + pic(h.im) + "<p><small>" + txt(h.n) + "</small>" + txt(w) + "</p></div>" : "") + (l && (!G.done || G.eye) ? '<button type="button" class="cb-look' + (G.eye ? " seen" : "") + '" data-a="look"><b>🔍 ' + (G.eye ? L("What you saw here", "Điều bạn thấy ở đây") : L("Look around", "Quan sát hiện trường")) + "</b><small>" + (G.eye ? (G.eye > 0 ? "👁️ " : "") + txt(p.look.t) : L("Something here is odd.", "Ở đây có gì đó không ổn.")) + "</small></button>" : "") +
+    (G.ev || []).filter(function (x) { return x.at === v; }).map(function (x) { return '<div class="cb-mean' + (x.i ? " late" : "") + '"><i aria-hidden="true">' + p.ev[x.i].e + "</i><p>" + txt(p.ev[x.i].t) + "<small>" + where(x.i) + "</small></p></div>"; }).join("");
+}
 function book() {
   var v = ui.view, s = G.seen[v], h;
-  if (s) { var P = E.place(s.k), e = E.entry(G, s.k); h = '<article class="cb-text">' + face(P) + "<div><small>" + L("Lead ", "Đầu mối ") + (v + 1) + (s.free ? " · " + L("free", "miễn phí") : "") + "</small><h3>" + txt(E.name(s.k)) + "</h3></div><p>" + txt(e.t) + "</p>" + (e.c.length ? '<div class="cb-found"><small>' + L("In your notebook", "Đã ghi vào sổ") + "</small>" + e.c.map(function (c) { var x = C.clues[c]; return '<button type="button" class="chip" data-a="see:' + c + '">' + x.e + " " + txt(x.n) + "</button>"; }).join("") + "</div>" : "") + "</article>"; }
+  if (s) { var P = E.place(s.k), e = E.entry(G, s.k); h = '<article class="cb-text">' + face(P) + "<div><small>" + L("Lead ", "Đầu mối ") + (v + 1) + (s.free ? " · " + L("free", "miễn phí") : "") + "</small><h3>" + txt(E.name(s.k)) + "</h3></div><p>" + txt(e.t) + "</p>" + (e.c.length ? '<div class="cb-found"><small>' + L("In your notebook", "Đã ghi vào sổ") + "</small>" + e.c.map(function (c) { var x = C.clues[c]; return '<button type="button" class="chip" data-a="see:' + c + '">' + x.e + " " + txt(x.n) + "</button>"; }).join("") + "</div>" : "") + "</article>" + beside(v, s); }
   else h = '<article class="cb-text"><i class="cb-big" aria-hidden="true">' + C.ic + "</i><div><small>" + txt(E.PAPERS[C.paper].date) + "</small><h3>" + txt(C.n) + "</h3></div>" + C.open.map(function (p) { return "<p>" + txt(p) + "</p>"; }).join("") + "</article>";
-  return h + '<div class="cb-log"><button type="button" class="chip" data-a="view:-1" aria-pressed="' + (v < 0) + '">' + C.ic + " " + L("How it began", "Khởi đầu") + "</button>" + G.seen.map(function (x, i) { return '<button type="button" class="chip" data-a="view:' + i + '" aria-pressed="' + (i === v) + '">' + (i + 1) + ". " + txt(E.name(x.k)) + "</button>"; }).join("") + "</div>";
+  return h + (spent() ? '<p class="cb-pass"><span>' + L("Your lead is used. Join clues if you like, then hand over.", "Bạn đã dùng đầu mối của lượt này. Cứ ghép manh mối nếu muốn, rồi chuyền máy.") + "</span>" + passBtn() + "</p>" : "") + '<div class="cb-log"><button type="button" class="chip" data-a="view:-1" aria-pressed="' + (v < 0) + '">' + C.ic + " " + L("How it began", "Khởi đầu") + "</button>" + G.seen.map(function (x, i) { return '<button type="button" class="chip" data-a="view:' + i + '" aria-pressed="' + (i === v) + '">' + (i + 1) + ". " + txt(E.name(x.k)) + "</button>"; }).join("") + "</div>";
 }
 function paper() {
   var l = E.papers(G), p = l[ui.issue];
@@ -133,7 +207,7 @@ function paper() {
   }).join("") + "</div>";
 }
 function clues() {
-  return '<p class="cb-tip">' + (ui.msg ? "<b class=\"" + ui.msg[0] + '">' + ui.msg[1] + "</b>" : ui.sel ? L("Now tap the clue that belongs to it.", "Giờ hãy chạm manh mối khớp với nó.") : L("Tap two clues that belong together to draw a conclusion. A pair that does not fit costs ", "Chạm hai manh mối khớp nhau để rút ra suy luận. Ghép sai bị trừ ") + E.PTS.miss + L(" points. Newspaper articles you cut out are clues too.", " điểm. Bài báo bạn cắt ra cũng là manh mối.") + (C.links.some(function (l) { return l.gives; }) ? L(" In this case a conclusion 💡 can be joined with another clue.", " Trong vụ này, một suy luận 💡 có thể ghép tiếp với manh mối khác.") : "")) + "</p>" +
+  return '<p class="cb-tip">' + (ui.msg ? "<b class=\"" + ui.msg[0] + '">' + ui.msg[1] + "</b>" : ui.sel ? L("Now tap the clue that belongs to it.", "Giờ hãy chạm manh mối khớp với nó.") : L("Tap two clues that belong together to draw a conclusion. A pair that does not fit costs ", "Chạm hai manh mối khớp nhau để rút ra suy luận. Ghép sai bị trừ ") + E.PTS.miss + L(" points. Newspaper articles you cut out are clues too.", " điểm. Bài báo bạn cắt ra cũng là manh mối.") + (C.links.some(function (l) { return l.gives; }) ? L(" In this case a conclusion 💡 can be joined with another clue.", " Trong vụ này, một suy luận 💡 có thể ghép tiếp với manh mối khác.") : "")) + "</p>" + (G.done ? "" : '<div class="cb-hints">' + hintBtn() + "</div>") +
     (G.links.length ? '<div class="cb-links">' + G.links.map(function (i) { var l = C.links[i], a = E.clue(G, l.a), b = E.clue(G, l.b); return '<div class="cb-link" data-l="' + i + '"><small>' + a.e + " " + txt(a.n) + " + " + b.e + " " + txt(b.n) + "</small><p>💡 " + txt(l.t) + "</p></div>"; }).join("") + "</div>" : "") + '<div class="cb-clues">' + G.got.map(function (c) { return clueCard(c); }).join("") + "</div>";
 }
 function directory() {
@@ -147,7 +221,7 @@ function render() {
   /* the finale is heroic, unless the culprit gets away (another object, so that the music may turn once more) */
   var open = !$("cbOver").hidden; K.mood(G.done ? C.fin : G, [{ sol: open && (G.done || !!ui.solving), mine: !G.done || E.ending(G).id !== "bad", near: false }]);
   $("cbStage").dataset.pane = ui.pane; var A = E.area(C.id), mp = $("cbMap"); $("cbStage").dataset.area = C.area || "beika"; mp.style.setProperty("--w", A.w); mp.style.setProperty("--h", A.h); mp.classList.toggle("multi", !!A.maps); $("cbStage").dataset.scene = C.scene || ""; SY.set($("cbView"), C.area || C.scene, A.maps ? ui.map : "");
-  put($("cbTop"), '<button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><b class="cb-name">' + C.ic + " " + txt(C.n) + '</b><span class="cb-lead" title="' + L("Leads used", "Đầu mối đã dùng") + '">👣 <b data-n="leads" data-c="' + n + '">' + n + "</b><small> " + L("leads", "đầu mối") + "</small></span>" +
+  put($("cbTop"), '<button type="button" class="ar-menu" data-k="menu" aria-label="Menu">☰</button><b class="cb-name">' + (D ? "①②"[D.turn] + " " : "") + C.ic + " " + txt(C.n) + '</b><span class="cb-lead" title="' + L("Leads used", "Đầu mối đã dùng") + '">👣 <b data-n="leads" data-c="' + n + '">' + n + "</b><small> " + L("leads", "đầu mối") + "</small></span>" +
     '<button type="button" class="cb-help" data-a="help"' + (G.used || G.done ? " disabled" : "") + ' title="' + txt(h.d) + '">' + pic(h.im) + "<span><b>" + txt(h.s) + "</b><small>" + (G.used ? L("used", "đã dùng") : txt(h.n)) + "</small></span></button>" + btn(G.done ? L("The result", "Kết quả") : L("Solve", "Phá án"), "solve", "gold"));
   /* a phone shows the map or the desk; the hidden one is left alone and drawn when its tab is opened */
   var one = K.phone(), map = ui.pane === "map";
@@ -167,8 +241,8 @@ function pop(sel) { [].forEach.call($("cbDesk").querySelectorAll(sel), function 
 function follow(k) { var m = E.place(k).map; if (m) ui.map = m; }
 var busy = false;
 function go(k) {
-  if (busy) return; var from = ui.last, r = E.visit(G, k); if (!r) return; keep(); ui.last = k; follow(k); ui.hint = null; ui.pair = null; FX.sound("steps");
-  var end = function () { busy = false; if (!G) return; ui.view = G.seen.length - 1; pane("book"); FX.sound(r.c.length ? "evidence" : "turn"); SY.tell($("cbDesk").querySelector(".cb-text>p")); pop(".cb-found .chip"); };
+  if (busy || shut(k) || (D && !E.canGo(D))) return; var from = ui.last, r = D ? E.walk(D, k) : E.visit(G, k); if (!r) return; var ev = E.tick(G), me0 = G; keep(); ui.last = k; follow(k); ui.hint = null; ui.pair = null; FX.sound("steps");
+  var end = function () { busy = false; if (!G) return; ui.view = G.seen.length - 1; pane("book"); FX.sound(r.c.length ? "evidence" : "turn"); SY.tell($("cbDesk").querySelector(".cb-text>p")); pop(".cb-found .chip"); if (ev.length) setTimeout(function () { if (G === me0 && !G.done && $("cbOver").hidden) { news(ev[ev.length - 1]); render(); } }, FX.on() ? FX.dur(900) : 0); };
   if (!FX.on()) { end(); return; }
   /* the magnifying glass walks over the map first */
   var here = from && $("cbMap").querySelector('[data-a="place:' + from + '"]'); busy = true; ui.pane = "map"; follow(k); render(); if (here && here.isConnected) SY.walk(here, $("cbMap").querySelector('[data-a="place:' + k + '"]')); var me = $("cbMe"), a = me.getBoundingClientRect(), f = from && $("cbMap").querySelector('[data-a="place:' + from + '"]'), b = f ? f.getBoundingClientRect() : null;
@@ -180,8 +254,8 @@ function tapClue(id) {
   if (r === "known") ui.msg = ["ok", L("You have already drawn that conclusion.", "Bạn đã rút ra suy luận này rồi.")];
   else if (r === "near") ui.msg = ["ok", L("These two are on the same trail, but alone they prove nothing yet. No points lost.", "Hai manh mối này cùng một hướng, nhưng riêng chúng chưa chứng minh được gì. Không bị trừ điểm.")];
   else if (r === "again") ui.msg = ["no", L("You have tried this pair before.", "Bạn đã thử cặp này rồi.")];
-  else if (r === -1) { ui.msg = ["no", "−" + E.PTS.miss + " · " + L("These two have nothing to do with each other.", "Hai manh mối này không liên quan đến nhau.")]; FX.sound("robbed"); }
-  else if (r !== "same") { ui.msg = ["ok", L("That fits! A new conclusion:", "Khớp rồi! Một suy luận mới:")]; FX.sound("ready"); }
+  else if (r === -1) { ui.msg = ["no", "−" + E.PTS.miss + " · " + L("These two have nothing to do with each other.", "Hai manh mối này không liên quan đến nhau.") + " " + txt(E.SAY[G.helper].wrong)]; FX.sound("robbed"); }
+  else if (r !== "same") { ui.msg = ["ok", L("That fits! A new conclusion:", "Khớp rồi! Một suy luận mới:") + " " + txt(E.SAY[G.helper].join)]; FX.sound("ready"); }
   if (typeof r === "number" && r > -1) {
     var show = function () { busy = false; if (!G) return; render(); $("cbDesk").scrollTop = 0; pop('[data-l="' + r + '"]'); FX.burst(FX.rectOf($("cbDesk").querySelector('[data-l="' + r + '"]'))); };
     if (!FX.on()) { show(); return; }
@@ -190,7 +264,7 @@ function tapClue(id) {
   }
   render(); if (r === -1) anim($("cbDesk").querySelector(".cb-tip"), [{ transform: "none" }, { transform: "translateX(-8px)" }, { transform: "translateX(7px)" }, { transform: "none" }], 300);
 }
-function flash(t) { var f = $("cbFlash"); f.textContent = t; f.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(function () { f.hidden = true; }, 3600); }
+function flash(t, ms) { var f = $("cbFlash"); f.textContent = t; f.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(function () { f.hidden = true; }, ms || 3600); }
 function skill() {
   if (G.helper === "akai") { flash(L("Akai helps at the end: open the questions and choose one.", "Akai giúp ở phần cuối: mở các câu hỏi và chọn một câu.")); return; }
   var r = E.help(G); if (!r) { flash({ kid: L("Visit a place first.", "Hãy ghé một nơi trước đã."), furuya: L("Nothing you have so far belongs together. Find more clues first.", "Những gì bạn có chưa khớp với nhau. Hãy tìm thêm manh mối."), haibara: L("Nothing here to analyze yet.", "Chưa có gì để phân tích.") }[G.helper] || L("That does not help now.", "Lúc này chưa giúp được.")); return; }
@@ -207,14 +281,22 @@ $("cbStage").addEventListener("click", function (e) {
   else if (a === "pane") { if (v === "book" && ui.view < 0 && G.seen.length) ui.view = G.seen.length - 1; pane(v); } else if (a === "issue") { ui.issue = +v; pane("paper"); }
   else if (a === "cut") { E.cut(G, v); keep(); FX.sound("draw"); FX.orbs(FX.rectOf(b), FX.rectOf($("cbTabs").querySelector(".t-clues")), 2); render(); } else if (a === "clue") tapClue(v); else if (a === "see") { pane("clues"); pop('[data-u="' + v + '"]'); }
   else if (a === "help") skill(); else if (a === "open") opening(+v);
-  else if (a === "solve") { if (G.done) result(C.end.length + 1); else { ui.solving = true; questions(); } render(); } else if (a === "shut") { ui.solving = false; over(null); render(); }
-  else if (a === "ans" || a === "akai") { if (a === "ans") ui.ans[+v] = +p[2]; else if (E.help(G, +v)) { keep(); FX.sound("slash"); if (G.out.indexOf(ui.ans[+v], 1) > 0) delete ui.ans[+v]; } var y = $("cbOver").scrollTop; questions(); $("cbOver").scrollTop = y; var q = $("cbOver").querySelector('[data-a="' + b.dataset.a + '"]'); if (q) q.focus({ preventScroll: true }); }
-  else if (a === "finish") { var s = E.finish(G, ui.ans), id = C.id, en = E.ending(G).id, l = M.ends[id] || (M.ends[id] = []); if (l.indexOf(en) < 0) l.push(en); M.best[id] = Math.max(M.best[id] || 0, s.total); keep(); result(0); render(); FX.sound(s.main ? "win" : "lose"); if (FX.on()) FX.banner(s.main ? L("Case Solved!", "Phá án!") : en === "sad" ? L("Not the whole truth", "Chưa hết sự thật") : L("The truth was different", "Sự thật lại khác"), s.right + "/" + s.of, s.main ? "win" : "op"); }
+  else if (a === "solve") { if (G.done) { if (D) compare(); else if (G.face && !G.face.end) confront(); else result(C.end.length + 1); } else { ui.solving = true; questions(); } render(); } else if (a === "shut") { ui.solving = false; over(null); render(); }
+  else if (a === "pick") { ui.pick = +v; again(); } else if (a === "proof") { ui.proof[+v] = p[2]; ui.pick = null; FX.sound("draw"); again("pick:" + v); }
+  else if (a === "look") { scene(); render(); } else if (a === "spot") { var sp = E.look(G, v); keep(); FX.sound(sp ? "evidence" : "robbed"); if (sp) FX.burst(FX.rectOf(b)); scene(); render(); }
+  else if (a === "hint") { var h = E.hint(G); keep(); if (h) { FX.sound("ability"); if (h.kind === "place" && h.lvl === 3) { ui.hint = ui.place = h.place; follow(h.place); } if (h.kind === "pair" && h.lvl === 3) ui.pair = h.pair; flash("💡 " + hintText(h), 7000); render(); } }
+  else if (a === "show") { ui.quit = 0; var ok = E.show(G, v); keep(); if (ok) { ui.hit = 1; FX.sound("clash"); } else FX.sound("robbed"); confront(); if (ok) { FX.shake($("cbOver").querySelector(".cb-sheet")); anim($("cbOver").querySelector(".cb-say"), [{ transform: "scale(1.5)", opacity: 0 }, { transform: "none", opacity: 1 }], 380); } if (ok && G.face.end) { FX.sound("win"); if (FX.on()) FX.banner(L("Confession!", "Thú tội!"), txt(E.PLAY[C.id].face.n), "win"); } }
+  else if (a === "press") { ui.hit = 0; confront(); } else if (a === "quit") { if (!ui.quit) { ui.quit = 1; var qy = $("cbOver").scrollTop; confront(); $("cbOver").scrollTop = qy; $("cbOver").querySelector('[data-a="quit"]').focus({ preventScroll: true }); } else { ui.quit = 0; E.show(G, null); keep(); result(0); } }
+  else if (a === "pass") pass(); else if (a === "ready") { ui.lock = 0; over(null); render(); } else if (a === "duel") compare();
+  else if (a === "ans" || a === "akai") { if (a === "ans") ui.ans[+v] = +p[2]; else if (E.help(G, +v)) { keep(); FX.sound("slash"); if (G.out.indexOf(ui.ans[+v], 1) > 0) delete ui.ans[+v]; } again(b.dataset.a); }
+  else if (a === "finish") { var s = E.finish(G, ui.ans, ui.proof), id = C.id, en = E.ending(G).id; ui.solving = false;
+    if (D) { keep(); if (D.st[0].done && D.st[1].done) { compare(); render(); FX.sound("win"); } else pass(L("The answers are locked away.", "Câu trả lời đã được niêm phong.")); return; }
+    var l = M.ends[id] || (M.ends[id] = []); if (l.indexOf(en) < 0) l.push(en); keep(); if (E.face(G)) { keep(); confront(); render(); FX.sound("ready"); if (FX.on()) FX.banner(L("The confrontation", "Đối chất"), T(E.PLAY[id].face.n), "op"); return; } result(0); render(); FX.sound(s.main ? "win" : "lose"); if (FX.on()) FX.banner(s.main ? L("Case Solved!", "Phá án!") : en === "sad" ? L("Not the whole truth", "Chưa hết sự thật") : L("The truth was different", "Sự thật lại khác"), s.right + "/" + s.of, s.main ? "win" : "op"); }
   else if (a === "res") { result(+v); if (+v > C.end.length) SY.count($("cbOver").querySelector(".cb-score b"), E.score(G).total); if (+v > C.end.length) anim($("cbOver").querySelector(".cb-score b"), [{ transform: "scale(3)", opacity: 0 }, { transform: "none", opacity: 1 }], 520); }
-  else if (a === "home") { delete M.open[C.id]; var next = E.CASES[E.CASES.indexOf(C) + 1]; if (next && M.best[next.id] === undefined) M.pick = next.id; keep(); K.leave(); }
+  else if (a === "home") { if (D) delete M.duel[C.id]; else { record(); delete M.open[C.id]; } var next = E.CASES[E.CASES.indexOf(C) + 1]; if (next && M.best[next.id] === undefined) M.pick = next.id; keep(); K.leave(); }
 });
-document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !G || !K.on()) return; if (!$("cbOver").hidden) { if (ui.page < 0 && !G.done) { ui.solving = false; over(null); render(); } } else if (ui.sel) { ui.sel = null; render(); } });
+document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !G || !K.on()) return; if (!$("cbOver").hidden) { if (ui.page < 0 && !G.done && !ui.lock) { ui.solving = false; over(null); render(); } } else if (ui.sel) { ui.sel = null; render(); } });
 var turned = K.phone(); window.addEventListener("resize", function () { if (K.phone() !== turned) { turned = K.phone(); if (G) render(); } });
-document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cbOver").hidden) { if (ui.page > -1) opening(ui.page); else if (!G.done) questions(); else result(ui.res); } });
+document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cbOver").hidden) { if (ui.again) ui.again(); } });
 menu();
 })();

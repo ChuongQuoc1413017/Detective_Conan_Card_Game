@@ -135,7 +135,7 @@ run("beika", () => {
 
 /* ---------- the Casebook ---------- */
 run("casebook", () => {
-  const E = require("../assets/casebook-atlas.js"), H = Object.keys(E.HELPERS); let top = 0;
+  require("../assets/casebook-play.js"); const E = require("../assets/casebook-atlas.js"), H = Object.keys(E.HELPERS); let top = 0;
   for (let g = 0; g < N * 10; g++) {
     const C = E.CASES[g % E.CASES.length], P = Object.keys(E.town(C.id)), st = E.start(C.id, pick(H)), news = E.PAPERS.flatMap(p => p.a.map(a => a.id));
     for (let k = 0; k < 50; k++) {
@@ -146,7 +146,8 @@ run("casebook", () => {
       assert(uniq(st.got) && uniq(st.links) && uniq(st.seen.map(v => v.k)));
       st.got.forEach(c => assert(E.clue(st, c)));
     }
-    const s = E.finish(st, C.q.map(q => pick(q.o.map((o, i) => i)))); assert(s.total >= 0 && s.total <= 110); top = Math.max(top, s.total); assert(E.ending(st) && E.rank(s.total)); assert.strictEqual(E.finish(st, C.q.map(() => 0)).total, s.total, "one answer only");
+    const paid = st.hp, h = Math.random() < .5 && E.hint(st); if (h) { assert(st.hp >= paid && st.hp <= paid + 3); } E.tick(st).forEach(i => assert(i === 0 || i === 1)); assert(st.ev.length <= 2 && (st.gone || []).length <= 1); if (Math.random() < .5) E.look(st, pick(E.PLAY[C.id].look.o)); st.seen.forEach((v, i) => assert(E.word(st, i)));
+    const s = E.finish(st, C.q.map(q => pick(q.o.map((o, i) => i))), Math.random() < .5 ? C.q.map(() => pick(st.got)) : undefined); if (E.face(st)) for (let i = 0; i < 9; i++) E.show(st, pick(st.got)); assert(s.total >= 0 && s.total <= 110); top = Math.max(top, s.total); assert(E.ending(st) && E.rank(s.total)); { const n = E.finish(st, C.q.map(() => 0)); assert.strictEqual(n.pts, s.pts, "one answer only"); assert(n.total <= s.total && n.total >= 0); }
   }
   console.log("Casebook: ok, best clumsy score", top);
 });

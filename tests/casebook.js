@@ -82,5 +82,46 @@ st = E.start("notes", "kid"); st.got.push("n_ears", "p_conductor"); st.tried = [
 st = E.start(C.id, "kid"); E.visit(st, P[3]); assert.strictEqual(E.finish(st, [0, 0, 0, 0, 1, 1]).total, 90); st = E.start(C.id, "kid"); assert.strictEqual(E.finish(st, [1, 1, 1, 1, 1, 1]).total, 0);
 st = JSON.parse(JSON.stringify(E.start(C.id, "kid"))); assert(E.visit(st, "post").c.length, "survives saving");
 assert.strictEqual(E.rank(110)[0], E.RANKS[0][1][0]); assert.strictEqual(E.rank(0)[0], E.RANKS[E.RANKS.length - 1][1][0]);
+/* ---------- the play beside the stories ---------- */
+require("../assets/casebook-play.js"); const PL = E.PLAY; assert.deepStrictEqual(Object.keys(PL).sort(), E.CASES.map(c => c.id).sort());
+const conan = (C, who) => { const s = E.start(C.id, who || "conan"); C.path.forEach(k => { assert(E.visit(s, k).hit, C.id + " " + k + ": Conan's way stays open"); E.tick(s); }); E.papers(s).forEach(p => p.a.forEach(a => E.cut(s, a.id))); C.links.forEach(l => { if (!l.more) E.link(s, l.a, l.b); }); return s; };
+for (const C of E.CASES) {
+  const w = C.id, p = PL[w], T = E.when(w), zero = C.q.map(() => 0), s = conan(C); two(p.face.n, w); two(p.face.last, w); assert.strictEqual(p.face.lies.length, 3); assert.strictEqual(p.ev.length, 2);
+  /* the culprit of the confrontation is the one in the answer */
+  for (const l of [0, 1]) { const a = p.face.n[l].replace(/^(Dr\.|Bác sĩ|Count|Bá tước|Sir|Ngài) /, ""); assert(C.q[C.key].o[0][l].includes(a), w + ": " + a); }
+  p.face.lies.forEach(l => { two(l.t, w); two(l.r, w); assert(l.by.every(c => E.clue(s, c)), w); assert(l.by.some(c => s.got.includes(c)), w + ": Conan can break it"); });
+  p.ev.forEach(e => { two(e.t, w); assert(e.e); }); assert(E.town(w)[p.ev[1].k] && C.at[p.ev[1].k].c.length, w + ": something is lost"); assert(!C.path.includes(p.ev[1].k), w); assert.deepStrictEqual(s.ev.map(x => x.i), [0, 1], w + ": both events happen on Conan's way"); assert(T[0] < T[1] && T[1] <= C.path.length);
+  assert(C.path.includes(p.look.k)); two(p.look.q, w); two(p.look.t, w); assert.strictEqual(new Set(p.look.o).size, 9); assert(p.look.o.includes(p.look.odd));
+  /* too late */
+  const late = E.start(w, "conan"); C.path.slice(0, T[1]).forEach(k => { E.visit(late, k); E.tick(late); }); const gone = E.visit(late, p.ev[1].k); assert.strictEqual(gone.hit, 0); assert.strictEqual(gone.c.length, 0); assert.strictEqual(E.entry(s, C.path[0]).hit, 1);
+  const early = E.start(w, "conan"); E.visit(early, p.ev[1].k); C.path.forEach(k => { E.visit(early, k); E.tick(early); }); assert.strictEqual(E.entry(early, p.ev[1].k).hit, 1, "who was there in time keeps it");
+  /* theory: with proof Conan still has 100; without it a right answer is half a guess */
+  const proof = C.q.map((q, i) => q.bonus ? undefined : q.why.find(c => s.got.includes(c))); C.q.forEach((q, i) => { if (!q.bonus) { assert(q.why.every(c => E.fits(w, i, c)), w); assert(s.got.some(c => !E.fits(w, i, c)), w + ": not everything is a proof"); } }); assert(!E.fits(w, 0, undefined));
+  const g = conan(C); E.finish(g, zero, []); assert.strictEqual(E.score(g).total, 60, w); assert.strictEqual(E.score(g).guess, 4);
+  assert.strictEqual(E.finish(s, zero, proof).total, 100, w); assert.strictEqual(E.score(s).guess, 0);
+  /* confrontation */
+  p.face.lies.forEach((l, i) => { const f = E.face(s), bad = s.got.find(c => !l.by.includes(c)); if (!i) { assert.strictEqual(E.show(s, bad), 0); assert.strictEqual(E.show(s, bad), null, "the same clue costs nothing again"); } assert.strictEqual(f.i, i); assert.strictEqual(E.show(s, l.by.find(c => s.got.includes(c))), 1); });
+  assert.strictEqual(s.face.end, 1); assert.strictEqual(E.score(s).total, 98); assert.strictEqual(E.show(s, s.got[0]), null);
+  const no = conan(C); E.finish(no, zero.map((x, i) => i === C.key ? 1 : 0), proof); assert.strictEqual(E.face(no), null, "an innocent does not confess");
+  for (let m = 1; m < 64; m++) { const x = conan(C); E.finish(x, zero.map((z, i) => m >> i & 1), proof); assert.strictEqual(!!E.face(x), ["best", "good"].includes(E.ending(x).id), w + ": a confession only goes with an ending that knows of it"); }
+  const mute = conan(C); E.finish(mute, zero, proof); E.face(mute); E.show(mute, null); assert.strictEqual(mute.face.end, -1); assert.strictEqual(E.score(mute).total, 100);
+  /* hints alone lead to the solution, and each step is clearer */
+  const h = E.start(w, "conan"); let n = 0, a; while ((a = E.hint(h)).kind !== "solve") { assert(++n < 200, w); if (a.lvl < 3) continue; if (a.kind === "place") { assert(C.path.includes(a.place)); E.visit(h, a.place); E.tick(h); } else if (a.kind === "paper") E.cut(h, a.art); else assert(E.link(h, a.pair[0], a.pair[1]) > -1); }
+  assert(C.q.every(q => q.bonus || q.why.every(c => h.got.includes(c))), w + ": hints find every proof"); assert.strictEqual(h.miss, 0); assert.strictEqual(E.leads(h), C.path.length); assert(h.hp <= E.HINTS); E.finish(h, zero, C.q.map(q => q.why.find(c => h.got.includes(c)))); assert(E.score(h).total >= 60 && E.score(h).total < 100, w + ": hints cost something, but never everything");
+  /* the scene */
+  const e = E.start(w, "conan"); assert.strictEqual(E.look(e, p.look.odd), null, "not before you are there"); E.visit(e, p.look.k); const wrong = p.look.o.filter(x => x !== p.look.odd); assert.strictEqual(E.look(e, wrong[0]), 0); assert.strictEqual(E.look(e, p.look.odd), 1); assert.strictEqual(E.price(e), 0); E.hint(e); assert.strictEqual(e.hp, 0); assert.strictEqual(E.price(e), 2);
+  const e2 = E.start(w, "conan"); E.visit(e2, p.look.k); E.look(e2, wrong[0]); E.look(e2, wrong[1]); assert.strictEqual(e2.eye, -1); assert.strictEqual(E.look(e2, p.look.odd), null);
+  Object.keys(E.HELPERS).forEach(k => { const x = E.start(w, k); C.path.forEach((q, i) => { E.visit(x, q); two(E.word(x, i), k); }); });
+}
+for (const [k, s] of Object.entries(E.SAY)) { assert(E.HELPERS[k]); ["clue", "talk", "none"].forEach(x => s[x].forEach(l => two(l, k))); two(s.join, k); two(s.wrong, k); Object.entries(s.at).forEach(([c, l]) => { assert(E.def(c), c); two(l, k); }); }
+/* clues that plainly break a lie are taken, although they were first thought of for another one */
+for (const [id, n, c] of [["sparrow", 1, "s_letter"], ["balloons", 0, "p_birthday"], ["twice", 0, "k_sign"], ["twice", 1, "k_shrimp"], ["feathers", 0, "f_gold"], ["train", 0, "t_granny"], ["midnights", 0, "m_summer"], ["novel", 0, "b_hot"], ["novel", 1, "b_ink"], ["sailor", 1, "d_patient"], ["statues", 1, "s_radio"], ["ring", 0, "r_petal"]]) assert(PL[id].face.lies[n].by.includes(c), id + " " + c);
+/* old saved games have none of this and go on as before */
+{ const s = E.start("sparrow", "conan"); delete s.ev; delete s.hp; E.visit(s, "toda"); assert.deepStrictEqual(E.tick(s), []); E.finish(s, [0, 0, 0, 0, 0, 0]); assert.strictEqual(E.score(s).total, 110); assert.strictEqual(E.face(s), null); }
+/* two detectives: one lead each in turn, and nobody waits for one who has answered */
+{ const D = E.duel("sparrow", "conan", "heiji"); assert(E.walk(D, "toda")); assert.strictEqual(E.walk(D, "maki"), null, "one lead in a turn"); assert(E.pass(D)); assert.strictEqual(D.turn, 1); E.help(D.st[1]); assert(E.walk(D, "toda")); assert(E.walk(D, "maki"), "a free visit is not a lead"); assert(!E.walk(D, "post")); E.pass(D); E.finish(D.st[0], [1, 1, 1, 1, 1, 1], []); E.pass(D); assert(E.walk(D, "post")); assert(E.walk(D, "theater"), "alone now"); assert.strictEqual(E.pass(D), false); E.finish(D.st[1], [0, 0, 0, 0, 0, 0], []); assert.strictEqual(E.winner(D), 1); assert.strictEqual(E.winner(E.duel("sparrow", "conan", "kid")), -1); assert(JSON.parse(JSON.stringify(D)).st[1].done); }
+/* career */
+{ const n = E.career({}); assert.strictEqual(n.pts, 0); assert(n.stamps.every(s => !s.on)); const m = { best: {}, ends: {}, log: {}, duels: 1 }; E.CASES.forEach((c, i) => { m.best[c.id] = 100; m.ends[c.id] = ["best", "good", "sad", "bad"]; m.log[c.id] = { face: 1, eye: 1, clean: 1, help: [Object.keys(E.HELPERS)[i % 6]] }; }); const a = E.career(m); assert(a.stamps.every(s => s.on), "every stamp can be earned"); assert.strictEqual(a.next, 0); a.stamps.forEach(s => { two(s.n); two(s.d); }); assert.strictEqual(E.career({ ends: { gone: ["best"] }, best: { gone: 50 } }).pts, 0); }
+
 const words = E.CASES.reduce((s, c) => s + [...c.open, ...c.end, ...Object.values(c.fin).map(f => f.t), ...Object.values(c.at).map(a => a.t)].reduce((n, p) => n + p[0].split(/\s+/).length, 0), 0);
 console.log(`The Beika Casebook: ${E.CASES.length} cases with ${E.ENDS.length} endings each, ${E.CASES.reduce((s, c) => s + Object.keys(c.at).length, 0)} written visits, about ${words} words of story. All checks passed.`);
