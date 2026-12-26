@@ -173,8 +173,8 @@ function score(st) {
   var over = leads(st) - C.path.length, walk = over > 0 ? -over * LEAD : Math.min(-over, 2) * (C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) ? LEAD : 0), total = Math.max(0, pts + walk - miss - hint);
   return { right: right, of: C.q.length, pts: pts, walk: walk, miss: -miss, hint: -hint, guess: guess, total: total, main: C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) };
 }
-/* ---------- your theory: a clue as proof for each main question. It fits if it proves the answer, or belongs to a clue that does. A right answer without proof is a guess: half the points ---------- */
-function fits(id, q, c) { var C = def(id), w = C.q[q].why; return !!c && (w.indexOf(c) > -1 || C.links.some(function (l) { return (l.gives === c && (w.indexOf(l.a) > -1 || w.indexOf(l.b) > -1)) || (l.a === c && w.indexOf(l.b) > -1) || (l.b === c && w.indexOf(l.a) > -1); })); }
+/* ---------- your theory: a clue as proof for each main question. It fits if it proves the answer, or belongs to a clue that does, or is named in ok (casebook-play.js). A right answer without proof is a guess: half the points ---------- */
+function fits(id, q, c) { var C = def(id), w = C.q[q].why, p = root.Casebook.PLAY && root.Casebook.PLAY[id]; return !!c && (w.indexOf(c) > -1 || (!!p && !!p.ok && (p.ok[q] || "").split(" ").indexOf(c) > -1) || C.links.some(function (l) { return (l.gives === c && (w.indexOf(l.a) > -1 || w.indexOf(l.b) > -1)) || (l.a === c && w.indexOf(l.b) > -1) || (l.b === c && w.indexOf(l.a) > -1); })); }
 /* ---------- the case goes on without you: a warning, and later the event itself, which closes one place. That place is never on Conan's way (casebook-play.js) ---------- */
 function when(id) { var n = def(id).path.length; return n > 6 ? [3, 6] : [2, 4]; }
 function play(st) { return root.Casebook.PLAY && root.Casebook.PLAY[st.id]; }
@@ -235,6 +235,18 @@ var STAMPS = [
   ["⚔️", ["Rivals", "Kỳ phùng địch thủ"], ["Play a case as two detectives", "Chơi một vụ với hai thám tử"], 1, function (m) { return m.duels || 0; }],
   ["📚", ["The whole casebook", "Trọn bộ sổ vụ án"], ["Solve every case", "Phá mọi vụ án"], CASES.length, function (m) { return solved(m); }]];
 function career(m) { var p = Object.keys(m.best || {}).reduce(function (n, k) { return n + (def(k) ? m.best[k] : 0); }, 0), i = CAREER.filter(function (r) { return p >= r[0]; }).length - 1; return { pts: p, rank: CAREER[i][1], from: CAREER[i][0], next: CAREER[i + 1] ? CAREER[i + 1][0] : 0, stamps: STAMPS.map(function (s) { var n = Math.min(s[3], s[4](m)); return { e: s[0], n: s[1], d: s[2], of: s[3], has: n, on: n >= s[3] }; }) }; }
+/* ---------- a saved attempt may be damaged. whole: can it be used at all; known: does everything in it still exist (the story has to be loaded) ---------- */
+function whole(st, id) { return !!st && typeof st === "object" && st.id === id && !!def(id) && !!HELPERS[st.helper] && ["seen", "got", "links", "tried", "ans", "out", "mark"].every(function (k) { return Array.isArray(st[k]); }) && typeof st.miss === "number"; }
+function known(st) {
+  var C = def(st.id), T = town(st.id); return st.seen.every(function (v) { return !!v && !!T[v.k]; }) && st.got.every(function (c) { return !!C.clues[c] || !!article(c); }) && st.links.every(function (i) { return !!C.links[i]; }) && (st.ev || []).every(function (x) { return !!x && x.i >= 0 && x.i < 2; });
+}
+/* the saved game m, with everything that is sound; what is broken is left out */
+function sound(m) {
+  function obj(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } function only(o, ok) { o = obj(o); Object.keys(o).forEach(function (k) { if (!def(k) || !ok(o[k], k)) delete o[k]; }); return o; }
+  m.open = only(m.open, whole); m.best = only(m.best, function (n) { return typeof n === "number"; }); m.ends = only(m.ends, Array.isArray); m.log = only(m.log, function (l) { return !!l && typeof l === "object"; }); Object.keys(m.log).forEach(function (k) { if (!Array.isArray(m.log[k].help)) m.log[k].help = []; });
+  m.duel = only(m.duel, function (d, k) { return !!d && Array.isArray(d.st) && d.st.length === 2 && d.st.every(function (s) { return whole(s, k); }) && (d.turn === 0 || d.turn === 1); });
+  if (!HELPERS[m.helper2] || m.helper2 === m.helper) m.helper2 = m.helper === "heiji" ? "conan" : "heiji"; return m;
+}
 /* ---------- two detectives, one device: two attempts at the same case; a turn is one lead ---------- */
 function duel(id, a, b) { return { id: id, turn: 0, went: 0, st: [start(id, a), start(id, b)] }; }
 /* may the one whose turn it is still go somewhere? If the other has already answered, there is nobody to wait for */
@@ -245,6 +257,6 @@ function pass(D) { D.went = 0; if (D.st[1 - D.turn].done) return false; D.turn =
 /* 0 or 1: who won; -1: nobody. The same points: whoever needed fewer leads */
 function winner(D) { var a = score(D.st[0]).total, b = score(D.st[1]).total, x = leads(D.st[1]) - leads(D.st[0]); return a !== b ? (a > b ? 0 : 1) : x ? (x > 0 ? 0 : 1) : -1; }
 
-root.Casebook = { fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);

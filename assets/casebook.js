@@ -13,9 +13,9 @@ function btn(l, a, cls, off) { return '<button type="button" class="btn ' + (cls
 
 /* ---------- what is remembered: one open attempt for each case, and the best score ---------- */
 var M = { v: 1, pick: E.CASES[0].id, helper: "conan", open: {}, best: {} };
-try { var o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1 && E.def(o.pick) && E.HELPERS[o.helper]) { M = o; Object.keys(M.open).forEach(function (k) { if (!E.def(k)) delete M.open[k]; }); } } catch (e) {}
+try { var o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1 && E.def(o.pick) && E.HELPERS[o.helper]) M = o; } catch (e) {}
 function keep() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {} }
-if (!M.ends) M.ends = {}; if (!M.log) M.log = {}; if (!M.duel) M.duel = {}; if (!E.HELPERS[M.helper2] || M.helper2 === M.helper) M.helper2 = M.helper === "heiji" ? "conan" : "heiji"; Object.keys(M.duel).forEach(function (k) { if (!E.def(k)) delete M.duel[k]; });
+E.sound(M);
 /* D: two detectives on one device; G is then the attempt of the one whose turn it is */
 var G = null, C = null, D = null, ui = {};
 /* the four endings of a case, those you have found in color; long: with what the others ask for */
@@ -69,7 +69,7 @@ function play() {
     var id = waiting = C.id; ui.note = L("Opening the case…", "Đang mở vụ án…"); menu();
     need(C, function (ok) { if (waiting !== id || G) return; waiting = ""; if (ok) { ui.note = ""; play(); } else { ui.note = L("The case could not be loaded. Check your connection and try again.", "Không tải được vụ án. Hãy kiểm tra kết nối rồi thử lại."); menu(); } }); return;
   }
-  waiting = ""; D = M.two ? M.duel[C.id] || null : null; var isNew = M.two ? !D : !M.open[C.id]; if (M.two) { if (isNew) D = M.duel[C.id] = E.duel(C.id, M.helper, M.helper2); G = D.st[D.turn]; } else { G = M.open[C.id]; if (isNew) G = M.open[C.id] = E.start(C.id, M.helper); else if (!G.done) E.mend(G); } fresh(); if (!isNew) { ui.page = -1; ui.view = G.seen.length - 1; }
+  waiting = ""; if (M.open[C.id] && !E.known(M.open[C.id])) delete M.open[C.id]; if (M.duel[C.id] && !M.duel[C.id].st.every(E.known)) delete M.duel[C.id]; D = M.two ? M.duel[C.id] || null : null; var isNew = M.two ? !D : !M.open[C.id]; if (M.two) { if (isNew) D = M.duel[C.id] = E.duel(C.id, M.helper, M.helper2); G = D.st[D.turn]; } else { G = M.open[C.id]; if (isNew) G = M.open[C.id] = E.start(C.id, M.helper); else if (!G.done) E.mend(G); } fresh(); if (!isNew) { ui.page = -1; ui.view = G.seen.length - 1; }
   keep(); K.forget(); $("cbStage").classList.remove("idle"); $("cbOver").hidden = true;
   K.enter($("cbStage"), { pages: pages, music: function () { return C ? E.area(C.id).music : "casebook"; }, changed: function () { if (G) render(); }, onLeave: function () { SY.clear(); $("cbStage").classList.add("idle"); G = D = null; over(null); menu(); ahead(); $("cbSetup").scrollIntoView({ block: "start" }); } });
   put($("cbSetup"), ""); $("cbHero").hidden = true; render(); if (isNew) { opening(0); SY.file({ title: T(C.n), sub: T(E.PAPERS[C.paper].date), ic: C.ic, stamp: "★".repeat(C.lvl) }); }
@@ -79,7 +79,10 @@ function play() {
 function pages() { return [{ l: L("How to play", "Cách chơi"), h: function () { return $("cbRules").outerHTML.replace(' id="cbRules"', ""); } }]; }
 
 /* ---------- pages over the table: the opening, the questions, the solution ---------- */
-function over(h, again) { ui.again = h ? again : null; var b = $("cbOver"); b.classList.remove("veil"); if (h) $("cbFlash").hidden = true; b.hidden = !h; $("cbStage").classList.toggle("covered", !!h); put(b, h || ""); if (h) { b.scrollTop = 0; var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
+/* a double tap must not do twice what costs points or cannot be taken back, nor hit something on a page that has only just opened */
+var hold = 0, ONCE = ["hint", "show", "quit", "spot", "finish", "pass", "ready", "go", "help"];
+function twice(e, a) { if (ONCE.indexOf(a) < 0) return false; if (e.detail > 1 || (e.isTrusted && performance.now() < hold)) return true; hold = performance.now() + 350; return false; }
+function over(h, again) { if (h) hold = performance.now() + 350; var T = $("cbStage").querySelector(".cb-table"), was = T.inert; T.inert = !!h; if (!h && was && G) $("cbDesk").focus({ preventScroll: true }); ui.again = h ? again : null; var b = $("cbOver"); b.classList.remove("veil"); if (h) $("cbFlash").hidden = true; b.hidden = !h; $("cbStage").classList.toggle("covered", !!h); put(b, h || ""); if (h) { b.scrollTop = 0; var f = b.querySelector(".btn"); if (f) f.focus({ preventScroll: true }); } }
 function opening(n) {
   ui.page = n; if (n >= C.open.length) { ui.page = -1; over(null); render(); return; }
   over('<div class="cb-sheet" role="dialog" aria-modal="true" aria-label="' + txt(C.n) + '"><i class="cb-big" aria-hidden="true">' + C.ic + "</i><small>" + txt(E.PAPERS[C.paper].date) + "</small><h3>" + txt(C.n) + "</h3><p>" + txt(C.open[n]) + '</p><div class="cb-dots" aria-hidden="true">' + C.open.map(function (x, i) { return "<i" + (i <= n ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="pbtns">' + (n ? btn("◀ " + L("Back", "Lại"), "open:" + (n - 1)) : "") + btn(n < C.open.length - 1 ? L("Next", "Tiếp") + " ▶" : L("Investigate", "Bắt đầu điều tra") + " ▶", "open:" + (n + 1), "gold") + "</div></div>");
@@ -274,7 +277,7 @@ function skill() {
   if (r.pair) { ui.pair = r.pair; ui.pane = "clues"; } if (r.mark) { ui.pane = "clues"; flash(L("The marked clues belong to a deduction.", "Manh mối được đánh dấu thuộc về một suy luận.")); } render();
 }
 $("cbStage").addEventListener("click", function (e) {
-  var b = e.target.closest("[data-a]"); if (!b || b.disabled || !G || busy) return; var p = b.dataset.a.split(":"), a = p[0], v = p[1];
+  var b = e.target.closest("[data-a]"); if (!b || b.disabled || !G || busy) return; var p = b.dataset.a.split(":"), a = p[0], v = p[1]; if (twice(e, a)) return;
   if (a === "place") { ui.place = ui.place === v && ui.pane !== "dir" ? null : v; follow(v); if (K.phone() && ui.pane === "dir") ui.pane = "map"; render(); }
   else if (a === "map") { ui.map = v; if (ui.place && E.place(ui.place).map !== v) ui.place = null; render(); }
   else if (a === "go") go(v); else if (a === "read") { ui.view = G.seen.findIndex(function (x) { return x.k === v; }); pane("book"); } else if (a === "view") { ui.view = +v; pane("book"); }
