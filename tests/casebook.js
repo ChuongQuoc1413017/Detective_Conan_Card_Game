@@ -1,7 +1,7 @@
 /* The Beika Casebook: every case can really be solved from what the player can find, in both languages; and the rules count correctly.
    node tests/casebook.js */
 "use strict";
-const E = require("../assets/casebook-orbit.js"), assert = require("assert"), fs = require("fs"), path = require("path");
+const E = require("../assets/casebook-j8.js"), assert = require("assert"), fs = require("fs"), path = require("path");
 const IM = path.join(__dirname, "..", "Card_List", "small"), two = (p, w) => assert(Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.trim()), "both languages: " + w);
 const im = (x, w) => assert(!x.im || fs.existsSync(path.join(IM, x.im + ".webp")), w + ": picture");
 
@@ -9,7 +9,7 @@ const im = (x, w) => assert(!x.im || fs.existsSync(path.join(IM, x.im + ".webp")
 const spots = new Set();
 for (const [k, p] of Object.entries(E.PLACES)) { two(E.name(k), k); im(p, k); assert(p.x >= 0 && p.x < 8 && p.y >= 0 && p.y < 4, k); spots.add(p.x + "," + p.y); if (!p.who) { two(p.d, k); two(p.m, k); assert(p.e, k); } }
 assert.strictEqual(spots.size, 32); assert.strictEqual(Object.keys(E.PLACES).length, 32); two(E.NOBODY);
-for (const [k, h] of Object.entries(E.HELPERS)) { two(h.n, k); two(h.s, k); two(h.d, k); im(h, k); }
+for (const [k, h] of Object.entries(E.HELPERS)) { two(h.n, k); if (h.guest) { two(h.b, k); assert(h.e && E.HELPERS[h.as] && !E.HELPERS[h.as].guest, k); assert.strictEqual(E.CASES.filter(c => c.who === k).length, 1, k + " leads one episode"); } two(h.s, k); two(h.d, k); im(h, k); }
 /* the trips: a smaller map each, no key used twice, and a text for every place that its cases never use */
 const keys = new Set(Object.keys(E.PLACES));
 for (const [a, A] of Object.entries(E.AREAS)) {
@@ -83,15 +83,29 @@ st = E.start(C.id, "kid"); E.visit(st, P[3]); assert.strictEqual(E.finish(st, [0
 st = JSON.parse(JSON.stringify(E.start(C.id, "kid"))); assert(E.visit(st, "post").c.length, "survives saving");
 assert.strictEqual(E.rank(110)[0], E.RANKS[0][1][0]); assert.strictEqual(E.rank(0)[0], E.RANKS[E.RANKS.length - 1][1][0]);
 /* ---------- the play beside the stories ---------- */
-require("../assets/casebook-play.js"); const PL = E.PLAY; assert.deepStrictEqual(Object.keys(PL).sort(), E.CASES.map(c => c.id).sort());
+require("../assets/casebook-play.js"); const PL = E.PLAY; const ALL = E.CASES, OLD = ALL.filter(c => !c.ep), SAGA = ALL.filter(c => c.ep); assert.deepStrictEqual(Object.keys(PL).sort(), OLD.map(c => c.id).sort()); assert.deepStrictEqual(Object.keys(E.EXTRA).sort(), SAGA.map(c => c.id).sort());
 const conan = (C, who) => { const s = E.start(C.id, who || "conan"); C.path.forEach(k => { assert(E.visit(s, k).hit, C.id + " " + k + ": Conan's way stays open"); E.tick(s); }); E.papers(s).forEach(p => p.a.forEach(a => E.cut(s, a.id))); C.links.forEach(l => { if (!l.more) E.link(s, l.a, l.b); }); return s; };
+/* a trial: only a statement that is really a lie can be broken, asking is free, and what was hidden comes out */
+function trial(C, t, s) {
+  const w = C.id, f = E.face(s), breaks = r => r.s.map((x, j) => x.by ? j : -1).filter(j => j > -1); two(t.last, w); t.who.forEach(x => two(x.n, w)); assert(t.who.length > 1, w + ": several witnesses"); assert.strictEqual(new Set(t.rounds.flatMap(r => r.s.map(x => x.w))).size, t.who.length, w + ": each of them speaks"); assert(t.rounds.length > 2);
+  /* each of the culprits is named in the right answer */
+  for (const l of [0, 1]) t.who.forEach(x => { const a = x.n[l].replace(/^(Dr\.|Rev\.|Prof\.|Col\.|General|Abbot|Madam|Khun Ying|Don|Bác sĩ|Mục sư|Giáo sư|Đại tá|Tướng quân|Trụ trì) /, ""), k = C.q[C.key].o[0][l]; assert(k.includes(a) || a.split(" ").some(y => y.length > 2 && k.includes(y)), w + ": " + a); });
+  t.rounds.forEach((r, i) => {
+    const L = breaks(r); assert(L.length && L.length < r.s.length, w + ": not every statement is a lie"); assert(r.s.some(x => x.w !== r.s[L[0]].w), w + ": somebody supports the liar");
+    r.s.forEach((x, j) => { two(x.t, w); if (x.by) { two(x.r, w); assert(x.by.every(c => E.clue(s, c)), w); assert(x.by.some(c => s.got.includes(c)), w + ": round " + i + " can be won on the way of " + (C.who || "Conan")); } if (x.ask) { two(x.ask.t, w); if (x.ask.add !== undefined) assert(r.s[x.ask.add].hid, w); } assert(x.hid ? r.s.some(y => y.ask && y.ask.add === j) : x.ask, w + ": something can always be asked"); });
+    assert.strictEqual(E.round(s), r); r.s.forEach((x, j) => { if (x.hid) { assert(!E.said(s).includes(j)); assert.strictEqual(E.object(s, j, x.by[0]), null, "not said yet"); } }); const miss = f.miss; r.s.forEach((x, j) => { if (!x.hid) assert.strictEqual(E.ask(s, j), x.ask.add !== undefined ? 2 : 1); }); assert.strictEqual(f.miss, miss, "asking is free"); assert.strictEqual(E.said(s).length, r.s.length);
+    if (!i) { const j = r.s.findIndex(x => !x.by), c = s.got[0]; assert.strictEqual(E.object(s, j, c), 0); assert.strictEqual(E.object(s, j, c), null, "the same objection costs nothing again"); }
+    L.forEach((j, n) => assert.strictEqual(E.object(s, j, r.s[j].by.find(c => s.got.includes(c))), n === L.length - 1 ? 2 : 1, w));
+  });
+}
 for (const C of E.CASES) {
-  const w = C.id, p = PL[w], T = E.when(w), zero = C.q.map(() => 0), s = conan(C); two(p.face.n, w); two(p.face.last, w); assert.strictEqual(p.face.lies.length, 3); assert.strictEqual(p.ev.length, 2);
+  const w = C.id, p = E.of(w), T = E.when(w), zero = C.q.map(() => 0), s = conan(C); assert.strictEqual(p.ev.length, 2); assert.strictEqual(!!p.trial, !!C.ep); if (p.face) { two(p.face.n, w); two(p.face.last, w); assert.strictEqual(p.face.lies.length, 3);
   /* the culprit of the confrontation is the one in the answer */
   for (const l of [0, 1]) { const a = p.face.n[l].replace(/^(Dr\.|Bác sĩ|Count|Bá tước|Sir|Ngài) /, ""); assert(C.q[C.key].o[0][l].includes(a), w + ": " + a); }
-  p.face.lies.forEach(l => { two(l.t, w); two(l.r, w); assert(l.by.every(c => E.clue(s, c)), w); assert(l.by.some(c => s.got.includes(c)), w + ": Conan can break it"); });
-  p.ev.forEach(e => { two(e.t, w); assert(e.e); }); assert(E.town(w)[p.ev[1].k] && C.at[p.ev[1].k].c.length, w + ": something is lost"); assert(!C.path.includes(p.ev[1].k), w); assert.deepStrictEqual(s.ev.map(x => x.i), [0, 1], w + ": both events happen on Conan's way"); assert(T[0] < T[1] && T[1] <= C.path.length);
-  assert(C.path.includes(p.look.k)); two(p.look.q, w); two(p.look.t, w); assert.strictEqual(new Set(p.look.o).size, 9); assert(p.look.o.includes(p.look.odd));
+  p.face.lies.forEach(l => { two(l.t, w); two(l.r, w); assert(l.by.every(c => E.clue(s, c)), w); assert(l.by.some(c => s.got.includes(c)), w + ": Conan can break it"); }); }
+  p.ev.forEach(e => { two(e.t, w); assert(e.e); }); /* the next episode of The Journey opens only with the best ending, so there nothing that it needs is lost */
+  assert(E.town(w)[p.ev[1].k]); assert.strictEqual(!!((C.at[p.ev[1].k] || {}).c || []).length, !C.ep, w + ": something is lost"); assert(!C.path.includes(p.ev[1].k), w); assert.deepStrictEqual(s.ev.map(x => x.i), [0, 1], w + ": both events happen on Conan's way"); assert(T[0] < T[1] && T[1] <= C.path.length);
+  assert(C.ep ? C.at[p.look.k] : C.path.includes(p.look.k)); two(p.look.q, w); two(p.look.t, w); assert.strictEqual(new Set(p.look.o).size, 9); assert(p.look.o.includes(p.look.odd));
   /* too late */
   const late = E.start(w, "conan"); C.path.slice(0, T[1]).forEach(k => { E.visit(late, k); E.tick(late); }); const gone = E.visit(late, p.ev[1].k); assert.strictEqual(gone.hit, 0); assert.strictEqual(gone.c.length, 0); assert.strictEqual(E.entry(s, C.path[0]).hit, 1);
   const early = E.start(w, "conan"); E.visit(early, p.ev[1].k); C.path.forEach(k => { E.visit(early, k); E.tick(early); }); assert.strictEqual(E.entry(early, p.ev[1].k).hit, 1, "who was there in time keeps it");
@@ -100,7 +114,7 @@ for (const C of E.CASES) {
   const g = conan(C); E.finish(g, zero, []); assert.strictEqual(E.score(g).total, 60, w); assert.strictEqual(E.score(g).guess, 4);
   assert.strictEqual(E.finish(s, zero, proof).total, 100, w); assert.strictEqual(E.score(s).guess, 0);
   /* confrontation */
-  p.face.lies.forEach((l, i) => { const f = E.face(s), bad = s.got.find(c => !l.by.includes(c)); if (!i) { assert.strictEqual(E.show(s, bad), 0); assert.strictEqual(E.show(s, bad), null, "the same clue costs nothing again"); } assert.strictEqual(f.i, i); assert.strictEqual(E.show(s, l.by.find(c => s.got.includes(c))), 1); });
+  if (C.ep) trial(C, p.trial, s); else p.face.lies.forEach((l, i) => { const f = E.face(s), bad = s.got.find(c => !l.by.includes(c)); if (!i) { assert.strictEqual(E.show(s, bad), 0); assert.strictEqual(E.show(s, bad), null, "the same clue costs nothing again"); } assert.strictEqual(f.i, i); assert.strictEqual(E.show(s, l.by.find(c => s.got.includes(c))), 1); });
   assert.strictEqual(s.face.end, 1); assert.strictEqual(E.score(s).total, 98); assert.strictEqual(E.show(s, s.got[0]), null);
   const no = conan(C); E.finish(no, zero.map((x, i) => i === C.key ? 1 : 0), proof); assert.strictEqual(E.face(no), null, "an innocent does not confess");
   for (let m = 1; m < 64; m++) { const x = conan(C); E.finish(x, zero.map((z, i) => m >> i & 1), proof); assert.strictEqual(!!E.face(x), ["best", "good"].includes(E.ending(x).id), w + ": a confession only goes with an ending that knows of it"); }
@@ -115,7 +129,7 @@ for (const C of E.CASES) {
 }
 for (const [k, s] of Object.entries(E.SAY)) { assert(E.HELPERS[k]); ["clue", "talk", "none"].forEach(x => s[x].forEach(l => two(l, k))); two(s.join, k); two(s.wrong, k); Object.entries(s.at).forEach(([c, l]) => { assert(E.def(c), c); two(l, k); }); }
 /* further proofs: known clues, only for main questions, and never one that was accepted already */
-for (const [id, p] of Object.entries(PL)) for (const [q, l] of Object.entries(p.ok || {})) { const C = E.def(id); assert(C.q[q] && !C.q[q].bonus, id); l.split(" ").forEach(c => { assert(C.clues[c], id + " " + c); assert(E.fits(id, +q, c)); const ok = p.ok; delete p.ok; assert(!E.fits(id, +q, c), id + " " + c + " is there already"); p.ok = ok; }); }
+for (const [id, p] of Object.entries(PL).concat(Object.entries(E.EXTRA))) for (const [q, l] of Object.entries(p.ok || {})) { const C = E.def(id); assert(C.q[q] && !C.q[q].bonus, id); l.split(" ").forEach(c => { assert(C.clues[c] || E.article(c), id + " " + c); assert(E.fits(id, +q, c)); const ok = p.ok; delete p.ok; assert(!E.fits(id, +q, c), id + " " + c + " is there already"); p.ok = ok; }); }
 assert(E.fits("feathers", 0, "f_flat") && E.fits("mask", 2, "y_ice") && !E.fits("mask", 3, "y_ice"));
 /* clues that plainly break a lie are taken, although they were first thought of for another one */
 for (const [id, n, c] of [["sparrow", 1, "s_letter"], ["balloons", 0, "p_birthday"], ["twice", 0, "k_sign"], ["twice", 1, "k_shrimp"], ["feathers", 0, "f_gold"], ["train", 0, "t_granny"], ["midnights", 0, "m_summer"], ["novel", 0, "b_hot"], ["novel", 1, "b_ink"], ["sailor", 1, "d_patient"], ["statues", 1, "s_radio"], ["ring", 0, "r_petal"]]) assert(PL[id].face.lies[n].by.includes(c), id + " " + c);
@@ -128,11 +142,24 @@ for (const [id, n, c] of [["sparrow", 1, "s_letter"], ["balloons", 0, "p_birthda
 /* two detectives: one lead each in turn, and nobody waits for one who has answered */
 { const D = E.duel("sparrow", "conan", "heiji"); assert(E.walk(D, "toda")); assert.strictEqual(E.walk(D, "maki"), null, "one lead in a turn"); assert(E.pass(D)); assert.strictEqual(D.turn, 1); E.help(D.st[1]); assert(E.walk(D, "toda")); assert(E.walk(D, "maki"), "a free visit is not a lead"); assert(!E.walk(D, "post")); E.pass(D); E.finish(D.st[0], [1, 1, 1, 1, 1, 1], []); E.pass(D); assert(E.walk(D, "post")); assert(E.walk(D, "theater"), "alone now"); assert.strictEqual(E.pass(D), false); E.finish(D.st[1], [0, 0, 0, 0, 0, 0], []); assert.strictEqual(E.winner(D), 1); assert.strictEqual(E.winner(E.duel("sparrow", "conan", "kid")), -1); assert(JSON.parse(JSON.stringify(D)).st[1].done); }
 /* career */
-{ const n = E.career({}); assert.strictEqual(n.pts, 0); assert(n.stamps.every(s => !s.on)); const m = { best: {}, ends: {}, log: {}, duels: 1 }; E.CASES.forEach((c, i) => { m.best[c.id] = 101; m.ends[c.id] = ["best", "good", "sad", "bad"]; m.log[c.id] = { face: 1, eye: 1, clean: 1, help: [Object.keys(E.HELPERS)[i % 6]] }; }); const a = E.career(m); assert(a.stamps.every(s => s.on), "every stamp can be earned"); assert.strictEqual(a.next, 0); a.stamps.forEach(s => { two(s.n); two(s.d); });
+{ const C6 = Object.keys(E.HELPERS).filter(k => !E.HELPERS[k].guest), n = E.career({}); assert.strictEqual(n.pts, 0); assert(n.stamps.every(s => !s.on)); const m = { best: {}, ends: {}, log: {}, duels: 1 }; E.CASES.forEach((c, i) => { m.best[c.id] = 101; m.ends[c.id] = ["best", "good", "sad", "bad"]; m.log[c.id] = { face: 1, eye: 1, clean: 1, help: [C6[i % 6]] }; }); const a = E.career(m); assert(a.stamps.every(s => s.on), "every stamp can be earned"); assert.strictEqual(a.next, 0); a.stamps.forEach(s => { two(s.n); two(s.d); });
   /* the number words in the texts are the numbers that count, in both languages */
   const NUM = [["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], ["một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"]]; a.stamps.forEach(s => { if (/^Solve all/.test(s.d[0])) { assert.strictEqual(NUM[0].indexOf(s.d[0].split(" ")[2]) + 1, s.of, s.d[0]); assert.strictEqual(NUM[1].indexOf(s.d[1].split(" ")[2]) + 1, s.of, s.d[1]); } });
-  /* every case belongs to exactly one of the three regions */
-  const reg = ["🏘️", "🧳", "🌍"].map(e => a.stamps.find(s => s.e === e).of); assert.strictEqual(reg.reduce((x, y) => x + y), E.CASES.length); assert.strictEqual(new Set(a.stamps.map(s => s.e)).size, a.stamps.length); assert.strictEqual(E.career({ ends: { gone: ["best"] }, best: { gone: 50 } }).pts, 0); }
+  /* every case belongs to exactly one of the four groups */
+  const reg = ["🏘️", "🧳", "🌍", "🖋️"].map(e => a.stamps.find(s => s.e === e).of); assert.strictEqual(reg.reduce((x, y) => x + y), E.CASES.length); assert.strictEqual(new Set(a.stamps.map(s => s.e)).size, a.stamps.length); assert.strictEqual(E.career({ ends: { gone: ["best"] }, best: { gone: 50 } }).pts, 0); }
+
+/* ---------- The Journey: one story in eight episodes ---------- */
+{ const S = SAGA; assert.deepStrictEqual(S.map(c => c.ep), [1, 2, 3, 4, 5, 6, 7, 8]); assert.deepStrictEqual(S.filter(c => !c.who).map(c => c.ep), [1, 8], "you choose your detective only in the first and in the last one");
+  /* an episode opens only with the best ending of the one before */
+  const ends = {}; S.forEach((c, i) => { S.forEach((d, j) => assert.strictEqual(E.locked({ ends }, d.id), j > i, d.id)); ends[c.id] = ["good", "sad", "bad"]; if (S[i + 1]) assert(E.locked({ ends }, S[i + 1].id)); ends[c.id].push("best"); }); OLD.forEach(c => assert(!E.locked({ ends: {} }, c.id)));
+  S.forEach(c => { const s = E.start(c.id, "heiji"); assert.strictEqual(s.helper, c.who || "heiji"); });
+  /* the seven lines are found one after another, in the best endings, and lie on the table in the last episode */
+  const V = E.def("verdict"), sq = x => x.replace(/[“”.]/g, "").toLowerCase(); for (const l of [0, 1]) S.slice(0, 7).forEach(c => { const q = c.fin.best.t[l].match(/“[^”]+”/g).map(sq); assert(q.some(x => x.length > 14 && sq(V.clues.hh_lines.d[l]).includes(x)), c.id + ": its line"); });
+  /* the Writer never asks anything: no page has a question mark, and Tịnh Văn asks for the first time in the very last words of the trial */
+  const mark = /\?/; [["page", "open", 0], ["call", "open", 2], ["mirror", "open", 2], ["envelope", "open", 2], ["ashes", "open", 2], ["cup", "open", 2], ["wall", "open", 2], ["verdict", "open", 2]].forEach(([id, k, n]) => { for (const l of [0, 1]) { const t = E.def(id)[k][n][l], q = t.match(/“[^”]*”/g)[id === "verdict" ? 1 : 0]; assert(!mark.test(q), id + ": " + q); } });
+  const X = E.EXTRA.verdict.trial, me = X.who.findIndex(x => x.n[0] === "Tịnh Văn"); X.rounds.forEach(r => r.s.forEach(x => { if (x.w === me) [x.t, x.r, x.ask && x.ask.t].forEach(p => p && p.forEach(t => assert(!mark.test(t), t))); })); for (const l of [0, 1]) assert(mark.test(X.last[l]));
+  [[E.def("page").at.e1_book.t, /Madam Tịnh Văn|bà Tịnh Văn/], [V.at.e8_house.t, /./]].forEach(([t]) => t.forEach(x => assert(!mark.test(x), x.slice(0, 80))));
+  S.forEach(c => c.open.concat(c.end, Object.values(c.fin).map(f => f.t)).forEach(p => p.forEach(t => assert(!/\{(?!me\})/.test(t))))); assert(!JSON.stringify(S.slice(0, 7).map(c => [c.open, c.at, c.fin])).includes("{me}")); }
 
 const words = E.CASES.reduce((s, c) => s + [...c.open, ...c.end, ...Object.values(c.fin).map(f => f.t), ...Object.values(c.at).map(a => a.t)].reduce((n, p) => n + p[0].split(/\s+/).length, 0), 0);
 console.log(`The Beika Casebook: ${E.CASES.length} cases with ${E.ENDS.length} endings each, ${E.CASES.reduce((s, c) => s + Object.keys(c.at).length, 0)} written visits, about ${words} words of story. All checks passed.`);

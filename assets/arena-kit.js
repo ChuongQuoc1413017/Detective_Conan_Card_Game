@@ -28,7 +28,7 @@ var MOOD={game:null,first:"",near:false};
 function mood(game,sides){
   if(MOOD.game!==game)MOOD={game:game,first:"",near:false};
   var on=sides.filter(function(x){return x.sol});
-  if(!on.length)MOOD.first="";else if(!MOOD.first)MOOD.first=on.some(function(x){return x.mine})?"hero":"danger";
+  if(!on.length)MOOD.first="";else if(!MOOD.first)MOOD.first=on.some(function(x){return x.mine})?on[0].style||"hero":"danger";
   MOOD.near=on.some(function(x){return x.near});tune();
 }
 function tune(){

@@ -37,7 +37,14 @@ var HELPERS = {
   kid: { im: "CT-D03/D03002", n: ["Kid", "Kid"], s: ["Never been here", "Chưa từng đến đây"], d: ["Your last visit no longer counts. You keep what you learned.", "Lần ghé vừa rồi không còn bị tính. Bạn vẫn giữ điều đã biết."] },
   akai: { im: "CT-D04/D04002", n: ["Akai", "Akai"], s: ["Clear shot", "Tầm ngắm rõ"], d: ["At the end: removes two wrong answers from one question.", "Lúc trả lời: loại hai đáp án sai của một câu hỏi."] },
   furuya: { im: "CT-D05/D05002", n: ["Furuya", "Furuya"], s: ["Cross-check", "Đối chiếu"], d: ["Shows two of your clues that belong together.", "Cho thấy hai manh mối của bạn khớp với nhau."] },
-  haibara: { im: "CT-D01/D01012", n: ["Haibara", "Haibara"], s: ["Analysis", "Phân tích"], d: ["Marks which of your clues so far belong to a deduction.", "Đánh dấu manh mối nào bạn đang có thuộc về một suy luận."] }
+  haibara: { im: "CT-D01/D01012", n: ["Haibara", "Haibara"], s: ["Analysis", "Phân tích"], d: ["Marks which of your clues so far belong to a deduction.", "Đánh dấu manh mối nào bạn đang có thuộc về một suy luận."] },
+  /* the detectives of The Journey: they lived, and long ago. What they do here is invented. as: whose kind of skill it is */
+  fabian: { guest: 1, as: "furuya", e: "🎩", n: ["Robert Fabian", "Robert Fabian"], b: ["Fabian of the Yard, 1901–1978", "Fabian của Scotland Yard, 1901–1978"], s: ["Notebook of the Yard", "Sổ tay Scotland Yard"], d: ["Shows two of your clues that belong together.", "Cho thấy hai manh mối của bạn khớp với nhau."] },
+  pinkerton: { guest: 1, as: "conan", e: "👁️", n: ["Allan Pinkerton", "Allan Pinkerton"], b: ["Founder of America's first detective agency, 1819–1884", "Người lập hãng thám tử đầu tiên của Mỹ, 1819–1884"], s: ["We never sleep", "Chúng tôi không bao giờ ngủ"], d: ["Names one place that really matters.", "Chỉ ra một nơi thật sự quan trọng."] },
+  apana: { guest: 1, as: "heiji", e: "🪢", n: ["Chang Apana", "Trịnh Bình (Chang Apana)"], b: ["Detective in Honolulu, with a whip and no gun, 1871–1933", "Thám tử Honolulu, dùng roi chứ không dùng súng, 1871–1933"], s: ["Over the roofs", "Qua những mái nhà"], d: ["Your next visit does not count as a lead.", "Lần ghé thăm kế tiếp không bị tính."] },
+  locard: { guest: 1, as: "haibara", e: "🔬", n: ["Edmond Locard", "Edmond Locard"], b: ["“Every contact leaves a trace”, 1877–1966", "“Mọi tiếp xúc đều để lại dấu vết”, 1877–1966"], s: ["Under the microscope", "Dưới kính hiển vi"], d: ["Marks which of your clues so far belong to a deduction.", "Đánh dấu manh mối nào bạn đang có thuộc về một suy luận."] },
+  cicero: { guest: 1, as: "akai", e: "📜", n: ["Marcus Tullius Cicero", "Marcus Tullius Cicero"], b: ["Advocate of Rome, 106–43 BC", "Luật sư thành Rome, 106–43 TCN"], s: ["Cui bono?", "Cui bono? (Ai được lợi?)"], d: ["At the end: removes two wrong answers from one question.", "Lúc trả lời: loại hai đáp án sai của một câu hỏi."] },
+  dee: { guest: 1, as: "kid", e: "🐉", n: ["Di Renjie", "Địch Nhân Kiệt"], b: ["Judge Dee, minister of the Tang, 630–700", "Tể tướng nhà Đường, 630–700"], s: ["In plain clothes", "Vi hành"], d: ["Your last visit no longer counts. You keep what you learned.", "Lần ghé vừa rồi không còn bị tính. Bạn vẫn giữ điều đã biết."] }
 };
 
 /* scene: the living backdrop of a Beika case (assets/scenery.js); the trips have one for their area */
@@ -48,7 +55,16 @@ var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: 
   /* the winter of the Meridian Club: three issues of one paper, and the old ones stay on the table */
   { area: "world", date: ["Thursday, 1 January", "Thứ Năm, 1 tháng 1"] }, { area: "world", date: ["Monday, 19 January", "Thứ Hai, 19 tháng 1"] }, { area: "world", date: ["Monday, 2 February", "Thứ Hai, 2 tháng 2"] },
   { area: "atlas", date: ["Monday, 2 March", "Thứ Hai, 2 tháng 3"] }, { area: "atlas", date: ["Friday, 10 April", "Thứ Sáu, 10 tháng 4"] }, { area: "atlas", date: ["Sunday, 17 May", "Chủ nhật, 17 tháng 5"] },
-  { area: "yuki", date: ["Saturday, 7 February", "Thứ Bảy, 7 tháng 2"] }, { area: "island", date: ["Saturday, 4 July", "Thứ Bảy, 4 tháng 7"] }, { area: "orbit", date: ["Monday, 8 June", "Thứ Hai, 8 tháng 6"] }, { area: "orbit", date: ["Friday, 18 September", "Thứ Sáu, 18 tháng 9"] }];
+  { area: "yuki", date: ["Saturday, 7 February", "Thứ Bảy, 7 tháng 2"] }, { area: "island", date: ["Saturday, 4 July", "Thứ Bảy, 4 tháng 7"] }, { area: "orbit", date: ["Monday, 8 June", "Thứ Hai, 8 tháng 6"] }, { area: "orbit", date: ["Friday, 18 September", "Thứ Sáu, 18 tháng 9"] },
+  /* The Journey to the First and Last Conviction: one paper for each episode */
+  { area: "j1", date: ["Friday, 6 November", "Thứ Sáu, 6 tháng 11"] },
+  { area: "j2", date: ["Monday, 13 May 1957", "Thứ Hai, 13 tháng 5 năm 1957"] },
+  { area: "j3", date: ["Thursday, 20 July 1876", "Thứ Năm, 20 tháng 7 năm 1876"] },
+  { area: "j4", date: ["Friday, 28 August 1931", "Thứ Sáu, 28 tháng 8 năm 1931"] },
+  { area: "j5", date: ["Tuesday, 5 June 1945", "Thứ Ba, 5 tháng 6 năm 1945"] },
+  { area: "j6", date: ["The Ides of September, Caesar consul for the fourth time", "Ngày Ides tháng Chín, Caesar làm chấp chính quan lần thứ tư"] },
+  { area: "j7", date: ["Ninth month, second year of Tianshou", "Tháng Chín, năm Thiên Thụ thứ hai"] },
+  { area: "j8", date: ["Sunday, 20 December", "Chủ nhật, 20 tháng 12"] }];
 /* where a case takes place. w, h: the size of its map; post: the newspaper; the places of the trips come with their stories in casebook-away.js.
    music: the piece while you investigate */
 var AREAS = {
@@ -71,10 +87,19 @@ var AREAS = {
   yuki: { w: 5, h: 3, n: ["Yukimori", "Yukimori"], post: ["The Gorge Messenger", "Tin tức Hẻm Núi"], music: "calm" },
   island: { w: 5, h: 3, n: ["Minakuri Island", "Đảo Minakuri"], post: ["The Island Times", "Thời báo Hải Đảo"], music: "deep" },
   orbit: { w: 2, h: 2, n: ["The third journey", "Hành trình thứ ba"], post: ["The Meridian Times", "Thời báo Kinh Tuyến"], music: "noir", maps: [
-    { id: "at", e: "🏛️", n: ["Athens", "Athens"] }, { id: "mk", e: "🐫", n: ["Marrakesh", "Marrakesh"] }, { id: "ba", e: "💃", n: ["Buenos Aires", "Buenos Aires"] }, { id: "bk", e: "🛕", n: ["Bangkok", "Bangkok"] }, { id: "ed", e: "🏰", n: ["Edinburgh", "Edinburgh"] }, { id: "ho", e: "🌋", n: ["Honolulu", "Honolulu"] }] }
+    { id: "at", e: "🏛️", n: ["Athens", "Athens"] }, { id: "mk", e: "🐫", n: ["Marrakesh", "Marrakesh"] }, { id: "ba", e: "💃", n: ["Buenos Aires", "Buenos Aires"] }, { id: "bk", e: "🛕", n: ["Bangkok", "Bangkok"] }, { id: "ed", e: "🏰", n: ["Edinburgh", "Edinburgh"] }, { id: "ho", e: "🌋", n: ["Honolulu", "Honolulu"] }] },
+  /* the eight episodes of The Journey (casebook-j1.js to casebook-j8.js); each has its own piece of music */
+  j1: { w: 4, h: 3, n: ["Hanoi", "Hà Nội"], post: ["The Sword Lake Evening", "Tin chiều Hồ Gươm"], music: "j1" },
+  j2: { w: 4, h: 3, n: ["Bangkok, 1957", "Bangkok, 1957"], post: ["The Bangkok Courier", "Tin nhanh Bangkok"], music: "j2" },
+  j3: { w: 3, h: 2, n: ["Philadelphia and Yamato, 1876", "Philadelphia và Yamato, 1876"], post: ["The Centennial Ledger", "Nhật ký Bách Niên"], music: "j3", maps: [{ id: "us", e: "🗽", n: ["Philadelphia", "Philadelphia"] }, { id: "jp", e: "⛩️", n: ["Yamato", "Yamato"] }] },
+  j4: { w: 2, h: 2, n: ["Three cities, 1931", "Ba thành phố, 1931"], post: ["The Straits and Harbor Mail", "Bưu tín Eo Biển"], music: "j4", maps: [{ id: "hk", e: "⛵", n: ["Hong Kong", "Hồng Kông"] }, { id: "tw", e: "🏮", n: ["Taihoku", "Đài Bắc"] }, { id: "sg", e: "🌴", n: ["Singapore", "Singapore"] }] },
+  j5: { w: 2, h: 2, n: ["Europe, 1945", "Châu Âu, 1945"], post: ["The Morning After", "Buổi Sáng Hôm Sau"], music: "j5", maps: [{ id: "de", e: "🏚️", n: ["Munich", "Munich"] }, { id: "fr", e: "🌉", n: ["Lyon", "Lyon"] }, { id: "it", e: "🌋", n: ["Naples", "Naples"] }] },
+  j6: { w: 4, h: 3, n: ["Rome, 45 BC", "Rome, 45 TCN"], post: ["The Daily Acts, copied by hand", "Nhật Báo Công Cộng, chép tay"], music: "j6" },
+  j7: { w: 2, h: 2, n: ["The Silk Road, 691", "Con đường Tơ lụa, 691"], post: ["Notices at the Western Market", "Cáo thị Chợ Tây"], music: "j7", maps: [{ id: "ca", e: "🏯", n: ["Chang'an", "Trường An"] }, { id: "du", e: "🐫", n: ["Dunhuang", "Đôn Hoàng"] }, { id: "wa", e: "🧱", n: ["The Wall", "Trường Thành"] }] },
+  j8: { w: 3, h: 2, n: ["Vietnam", "Việt Nam"], post: ["The Sword Lake Evening", "Tin chiều Hồ Gươm"], music: "j8", maps: [{ id: "hn", e: "🐢", n: ["Hà Nội", "Hà Nội"] }, { id: "ds", e: "🥁", n: ["Đông Sơn", "Đông Sơn"] }, { id: "cl", e: "🐚", n: ["Cổ Loa", "Cổ Loa"] }] }
 };
 /* what kind of story it is */
-var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]], world: ["🌍", ["Worldwide", "Toàn cầu"]] };
+var MOODS = { drama: ["🎬", ["Dramatic", "Kịch tính"]], mystery: ["🔮", ["Mysterious", "Bí ẩn"]], horror: ["🐙", ["A little horror", "Hơi rùng rợn"]], extreme: ["👑", ["Four maps, extremely hard", "Bốn bản đồ, cực khó"]], world: ["🌍", ["Worldwide", "Toàn cầu"]], journey: ["🖋️", ["Horror that has been written", "Nỗi kinh hoàng đã được viết"]] };
 var CASES = [
   { id: "sparrow", ic: "✉️", paper: 0, lvl: 1, scene: "rain", n: ["The Red Sparrow", "Con chim sẻ đỏ"],
     sum: ["A stamp worth a house disappears from a locked room during a dinner for three guests. Everybody is searched, and nobody has it.", "Một con tem đáng giá cả căn nhà biến mất khỏi phòng khóa kín giữa bữa tối có ba vị khách. Ai cũng bị khám, và không ai giữ nó."] },
@@ -123,7 +148,23 @@ var CASES = [
   { id: "doors", ic: "🚪", paper: 22, lvl: 5, area: "orbit", mood: "horror", scene: "o1", n: ["The Thief of Doors", "Kẻ trộm những cánh cửa"],
     sum: ["In five cities somebody steals one old door, and hangs a new one in its place. Every night at three, something knocks on the new doors. From the inside.", "Ở năm thành phố, có kẻ trộm một cánh cửa cũ rồi lắp cửa mới vào chỗ đó. Đêm nào cũng vậy, lúc ba giờ, có thứ gì gõ vào những cánh cửa mới. Từ bên trong."] },
   { id: "witness", ic: "🎥", paper: 23, lvl: 6, area: "orbit", mood: "world", scene: "o2", n: ["Six Thieves, One Violin", "Sáu tên trộm, một cây đàn"],
-    sum: ["Two hundred million people watch live as the most famous violin in the world is stolen. In each of six cities they saw a different thief.", "Hai trăm triệu người xem trực tiếp cây vĩ cầm nổi tiếng nhất thế giới bị đánh cắp. Ở mỗi thành phố trong sáu nơi, họ thấy một tên trộm khác nhau."] }];
+    sum: ["Two hundred million people watch live as the most famous violin in the world is stolen. In each of six cities they saw a different thief.", "Hai trăm triệu người xem trực tiếp cây vĩ cầm nổi tiếng nhất thế giới bị đánh cắp. Ở mỗi thành phố trong sáu nơi, họ thấy một tên trộm khác nhau."] },
+  { id: "page", ic: "📄", paper: 24, lvl: 5, area: "j1", ep: 1, mood: "journey", n: ["The Page That Arrived Too Early", "Trang giấy đến quá sớm"],
+    sum: ["Three great detectives of the Meridian Club die in one night in Hanoi, at nine, at ten and at eleven. The page that describes it came by post three days earlier.", "Ba thám tử lớn của Câu lạc bộ Kinh Tuyến chết trong một đêm ở Hà Nội, lúc chín giờ, mười giờ và mười một giờ. Trang giấy kể lại chuyện ấy đã đến bằng đường bưu điện từ ba ngày trước."] },
+  { id: "call", ic: "🪷", paper: 25, lvl: 5, area: "j2", ep: 2, who: "fabian", mood: "journey", n: ["Do Not Answer the Third Call", "Đừng đáp tiếng gọi thứ ba"],
+    sum: ["Bangkok, in the year 2500. At night a voice calls your name from the canal, three times. Whoever answers is dead by morning, behind sealed windows, and smiling.", "Bangkok, năm Phật lịch 2500. Đêm đêm có tiếng gọi tên bạn từ dưới kênh, ba lần. Ai đáp lời thì sáng ra đã chết, sau những ô cửa dán kín, và mỉm cười."] },
+  { id: "mirror", ic: "🪞", paper: 26, lvl: 5, area: "j3", ep: 3, who: "pinkerton", mood: "journey", n: ["The Mirror of Yamatai", "Tấm gương Yamatai"],
+    sum: ["At the World's Fair of 1876 they show the mirror of Queen Himiko. Hold it in the sun, and it throws the face of a murderer on the wall. Two men have been hanged for it.", "Tại Hội chợ Thế giới 1876, người ta trưng bày tấm gương của nữ vương Himiko. Đưa ra nắng, nó hắt khuôn mặt kẻ giết người lên tường. Hai người đã bị treo cổ vì thế."] },
+  { id: "envelope", ic: "🧧", paper: 27, lvl: 5, area: "j4", ep: 4, who: "apana", mood: "journey", n: ["The Red Envelope", "Phong bao đỏ"],
+    sum: ["In the month of the hungry ghosts, red envelopes lie on the roads of three cities. Inside is your name, and an invitation to marry somebody who is dead. You are politely asked to reply.", "Tháng cô hồn, những phong bao đỏ nằm trên đường ở ba thành phố. Bên trong có tên bạn, và lời mời kết hôn với một người đã chết. Xin vui lòng hồi âm."] },
+  { id: "ashes", ic: "🔥", paper: 28, lvl: 5, area: "j5", ep: 5, who: "locard", mood: "journey", n: ["What the Ashes Remember", "Điều tro tàn còn nhớ"],
+    sum: ["The war has been over for four weeks. In Munich, Lyon and Naples three investigators burn to ashes in their chairs. The chairs are hardly singed.", "Chiến tranh kết thúc được bốn tuần. Ở Munich, Lyon và Naples, ba điều tra viên cháy thành tro ngay trên ghế. Mà những chiếc ghế gần như không sém."] },
+  { id: "cup", ic: "🏺", paper: 29, lvl: 5, area: "j6", ep: 6, who: "cicero", mood: "journey", n: ["The Cup and the Question", "Chén độc và câu hỏi"],
+    sum: ["Rome under Caesar. At night the statue of Socrates speaks, and says a name. Three teachers have been found beside a cup of hemlock. All three used to ask too much.", "Rome dưới thời Caesar. Đêm đêm bức tượng Socrates cất tiếng, và gọi một cái tên. Ba thầy giáo được tìm thấy bên chén độc cần. Cả ba đều hay hỏi quá nhiều."] },
+  { id: "wall", ic: "🧱", paper: 30, lvl: 5, area: "j7", ep: 7, who: "dee", mood: "journey", n: ["The Wall That Weeps", "Bức tường biết khóc"],
+    sum: ["At the end of the Silk Road the Great Wall weeps at night. Three of the empress's inspectors have ridden there. Of each of them only the hat came back.", "Nơi tận cùng Con đường Tơ lụa, Trường Thành khóc trong đêm. Ba vị ngự sử của nữ hoàng đã cưỡi ngựa đến đó. Mỗi người chỉ còn chiếc mũ trở về."] },
+  { id: "verdict", ic: "⚖️", paper: 31, lvl: 6, area: "j8", ep: 8, mood: "journey", n: ["The First and Last Conviction", "Bản án đầu tiên và cuối cùng"],
+    sum: ["Seven chapters have been read, seven lines have been found. The last page has already been written. On it stands who will be convicted at dawn: the detective at your side.", "Bảy chương đã đọc xong, bảy dòng chữ đã tìm thấy. Trang cuối cùng đã được viết sẵn. Trên đó ghi ai sẽ bị kết án lúc rạng đông: chính người thám tử bên cạnh bạn."] }];
 /* puts the stories in: papers: the articles of each issue, cases: {id: the rest of the case} */
 /* from: the number of the first issue */
 function fill(papers, cases, from) { papers.forEach(function (a, i) { PAPERS[i + (from || 0)].a = a; }); CASES.forEach(function (c) { var x = cases[c.id]; for (var k in x) c[k] = x[k]; }); }
@@ -137,7 +178,7 @@ function town(id) { return area(id).places; }
 function place(k) { for (var a in AREAS) if (AREAS[a].places && AREAS[a].places[k]) return AREAS[a].places[k]; return null; }
 function name(k) { var p = place(k); return p.n || p.who; }
 /* st: everything about one attempt; plain data, so it can be saved. seen: visits in order, {k, free}; got: clues; links: which deductions; miss: wrong links */
-function start(id, helper) { return { id: id, helper: helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0, ev: [], hp: 0 }; }
+function start(id, helper) { return { id: id, helper: def(id).who || helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0, ev: [], hp: 0 }; }
 function been(st, k) { return st.seen.some(function (v) { return v.k === k; }); }
 function leads(st) { return st.seen.filter(function (v) { return !v.free; }).length; }
 function take(st, l) { var n = (l || []).filter(function (c) { return st.got.indexOf(c) < 0; }); st.got = st.got.concat(n); return n; }
@@ -163,9 +204,14 @@ function link(st, a, b) {
   if (i > -1) { if (st.links.indexOf(i) > -1) return "known"; st.links.push(i); take(st, [def(st.id).links[i].gives].filter(Boolean)); return i; }
   if (near(st, a, b)) return "near"; if (st.tried.indexOf(id) > -1) return "again"; st.tried.push(id); st.miss++; return -1;
 }
+/* the guests of The Journey have the skill of one of the six, under another name */
+function power(k) { return HELPERS[k].as || k; }
+/* The Journey: an episode is locked until the one before it has had its best ending */
+function before(id) { var n = def(id).ep; return n > 1 ? CASES.filter(function (c) { return c.ep === n - 1; })[0] : null; }
+function locked(m, id) { var b = before(id); return !!b && ((m.ends || {})[b.id] || []).indexOf("best") < 0; }
 /* the detective's skill. Answers null when it cannot help now, and is then not used up. q: the question (Akai) */
 function help(st, q) {
-  if (st.used || st.done) return null; var C = def(st.id), h = st.helper, r = null;
+  if (st.used || st.done) return null; var C = def(st.id), h = power(st.helper), r = null;
   if (h === "conan") { var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k) r = { place: k }; }
   if (h === "heiji" && !st.bike) { st.bike = 1; r = { bike: 1 }; }
   if (h === "kid") { var v = st.seen[st.seen.length - 1]; if (v && !v.free) { v.free = 1; r = { place: v.k }; } }
@@ -188,10 +234,13 @@ function score(st) {
   return { right: right, of: C.q.length, pts: pts, walk: walk, miss: -miss, hint: -hint, guess: guess, total: total, main: C.q.every(function (q, i) { return q.bonus || st.ans[i] === 0; }) };
 }
 /* ---------- your theory: a clue as proof for each main question. It fits if it proves the answer, or belongs to a clue that does, or is named in ok (casebook-play.js). A right answer without proof is a guess: half the points ---------- */
-function fits(id, q, c) { var C = def(id), w = C.q[q].why, p = root.Casebook.PLAY && root.Casebook.PLAY[id]; return !!c && (w.indexOf(c) > -1 || (!!p && !!p.ok && (p.ok[q] || "").split(" ").indexOf(c) > -1) || C.links.some(function (l) { return (l.gives === c && (w.indexOf(l.a) > -1 || w.indexOf(l.b) > -1)) || (l.a === c && w.indexOf(l.b) > -1) || (l.b === c && w.indexOf(l.a) > -1); })); }
+function fits(id, q, c) { var C = def(id), w = C.q[q].why, p = of(id); return !!c && (w.indexOf(c) > -1 || (!!p && !!p.ok && (p.ok[q] || "").split(" ").indexOf(c) > -1) || C.links.some(function (l) { return (l.gives === c && (w.indexOf(l.a) > -1 || w.indexOf(l.b) > -1)) || (l.a === c && w.indexOf(l.b) > -1) || (l.b === c && w.indexOf(l.a) > -1); })); }
 /* ---------- the case goes on without you: a warning, and later the event itself, which closes one place. That place is never on Conan's way (casebook-play.js) ---------- */
 function when(id) { var n = def(id).path.length; return n > 6 ? [3, 6] : [2, 4]; }
-function play(st) { return root.Casebook.PLAY && root.Casebook.PLAY[st.id]; }
+function play(st) { return of(st.id); }
+/* what is played beside a story: in casebook-play.js, and for The Journey in the file of the episode */
+var EXTRA = {};
+function of(id) { return EXTRA[id] || (root.Casebook.PLAY && root.Casebook.PLAY[id]); }
 /* what happens after this visit; at: the visit during which it happened */
 function tick(st) {
   var p = play(st), n = leads(st), T = when(st.id); if (!p || !st.ev || st.done) return []; return p.ev.map(function (e, i) { return i; }).filter(function (i) { return n >= T[i] && !st.ev.some(function (x) { return x.i === i; }); }).map(function (i) {
@@ -215,7 +264,18 @@ function hint(st) { if (st.done) return null; var a = aim(st), c = price(st), h 
 /* ---------- the confrontation: only if all main answers are right. Whoever has the culprit but not the whole truth gets no confession: that is what the bittersweet endings tell. Three lies; show the clue that breaks each. A wrong clue costs as much as a wrong pair ---------- */
 function face(st) { var p = play(st); if (!p || !st.done || !st.proof || !score(st).main) return null; return st.face || (st.face = { i: 0, miss: 0, off: [], end: 0 }); }
 /* 1: that breaks it; 0: it does not; c null: you give up, and the rest stays unsaid */
-function show(st, c) { var f = face(st), l; if (!f || f.end) return null; if (!c) { f.end = -1; return null; } l = play(st).face.lies[f.i]; if (st.got.indexOf(c) < 0 || f.off.indexOf(c) > -1) return null; if (l.by.indexOf(c) < 0) { f.miss++; f.off.push(c); return 0; } f.i++; f.off = []; if (f.i === 3) f.end = 1; return 1; }
+function show(st, c) { var f = face(st), l; if (!f || f.end) return null; if (!c) { f.end = -1; return null; } if (!play(st).face) return null; l = play(st).face.lies[f.i]; if (st.got.indexOf(c) < 0 || f.off.indexOf(c) > -1) return null; if (l.by.indexOf(c) < 0) { f.miss++; f.off.push(c); return 0; } f.i++; f.off = []; if (f.i === 3) f.end = 1; return 1; }
+/* ---------- the trial (The Journey): several witnesses stand together and speak for each other. In each round one or two of their statements (by) can be broken with a clue;
+   asking more about a statement costs nothing, and sometimes makes another witness flinch: then a statement (hid) comes out that was not there before ---------- */
+function round(st) { var f = face(st), t = play(st).trial; return f && t ? t.rounds[Math.min(f.i, t.rounds.length - 1)] : null; }
+function said(st) { var f = face(st), R = round(st); return R.s.map(function (x, j) { return j; }).filter(function (j) { return !R.s[j].hid || (f.open || []).indexOf(j) > -1; }); }
+function ask(st, j) { var f = face(st), R = round(st), x = R && R.s[j]; if (!f || f.end || !x || said(st).indexOf(j) < 0) return null; f.asked = f.asked || []; if (f.asked.indexOf(j) < 0) f.asked.push(j); if (x.ask && x.ask.add !== undefined) { f.open = f.open || []; if (f.open.indexOf(x.ask.add) < 0) { f.open.push(x.ask.add); return 2; } } return 1; }
+/* 1: broken; 2: broken, and with it the round; 0: wrong */
+function object(st, j, c) {
+  var f = face(st), R = round(st), x = R && R.s[j], id = j + ":" + c; if (!f || f.end || !x || said(st).indexOf(j) < 0 || st.got.indexOf(c) < 0 || f.off.indexOf(id) > -1 || (f.hit || []).indexOf(j) > -1) return null;
+  if (!x.by || x.by.indexOf(c) < 0) { f.miss++; f.off.push(id); return 0; } f.hit = (f.hit || []).concat(j); f.was = [f.i, j];
+  if (R.s.every(function (y, n) { return !y.by || f.hit.indexOf(n) > -1; })) { f.i++; f.off = []; f.hit = []; f.open = []; f.asked = []; if (f.i === play(st).trial.rounds.length) f.end = 1; return 2; } return 1;
+}
 /* ---------- what your partner says about a visit; always the same for the same place ---------- */
 function word(st, i) {
   var S = root.Casebook.SAY && root.Casebook.SAY[st.helper], v = st.seen[i], e, l, n = 0, j; if (!S || !v) return null; if (i === 0 && S.at[st.id]) return S.at[st.id]; e = entry(st, v.k); l = e.c.length ? S.clue : e.hit ? S.talk : S.none; for (j = 0; j < v.k.length; j++) n += v.k.charCodeAt(j); return l[(n + i) % l.length];
@@ -234,13 +294,14 @@ function rank(n) { return RANKS.filter(function (r) { return n >= r[0]; })[0][1]
 /* the cases of the Meridian Club, around the world */
 function wide(c) { return ["world", "atlas", "orbit"].indexOf(c.area) > -1; }
 /* ---------- a career: all best scores together, and stamps. m: best: {case: score}, ends: {case: [endings]}, log: {case: {face, eye, clean, help}}, duels ---------- */
-var CAREER = [[0, ["Newcomer", "Tân binh"]], [100, ["Junior detective", "Thám tử tập sự"]], [400, ["Detective", "Thám tử"]], [800, ["Kogoro's secret weapon", "Vũ khí bí mật của Kogoro"]], [1300, ["Great detective", "Đại thám tử"]], [2000, ["Legend of Beika", "Huyền thoại Beika"]]];
+var CAREER = [[0, ["Newcomer", "Tân binh"]], [100, ["Junior detective", "Thám tử tập sự"]], [400, ["Detective", "Thám tử"]], [800, ["Kogoro's secret weapon", "Vũ khí bí mật của Kogoro"]], [1300, ["Great detective", "Đại thám tử"]], [2000, ["Legend of Beika", "Huyền thoại Beika"]], [2900, ["The one who asks", "Người đặt câu hỏi"]]];
 function count(o, f) { return Object.keys(o || {}).filter(function (k) { return def(k) && f(o[k], k); }).length; }
 function solved(m, f) { return count(m.ends, function (l, k) { return (l.indexOf("best") > -1 || l.indexOf("good") > -1) && (!f || f(def(k))); }); }
 /* how many cases there are of a kind: counted, so that a new case changes the stamps by itself. The number word in the text is checked by the test */
 function many(f) { return CASES.filter(f).length; }
 function home(c) { return !c.area; }
-function trip(c) { return !!c.area && !wide(c); }
+function trip(c) { return !!c.area && !wide(c) && !c.ep; }
+function saga(c) { return !!c.ep; }
 function ghost(c) { return c.mood === "horror"; }
 function six(c) { return c.lvl > 5; }
 var STAMPS = [
@@ -248,14 +309,16 @@ var STAMPS = [
   ["🏘️", ["Hero of Beika", "Người hùng Beika"], ["Solve all eight cases in Beika", "Phá cả tám vụ ở Beika"], many(home), function (m) { return solved(m, home); }],
   ["🧳", ["Far from home", "Xa nhà"], ["Solve all eight cases away from Tokyo", "Phá cả tám vụ bên ngoài Tokyo"], many(trip), function (m) { return solved(m, trip); }],
   ["🌍", ["Citizen of the world", "Công dân thế giới"], ["Solve all eight worldwide cases", "Phá cả tám vụ toàn cầu"], many(wide), function (m) { return solved(m, wide); }],
-  ["👑", ["Extreme", "Cực hạn"], ["Solve all four six-star cases", "Phá cả bốn vụ sáu sao"], many(six), function (m) { return solved(m, six); }],
+  ["👑", ["Extreme", "Cực hạn"], ["Solve all five six-star cases", "Phá cả năm vụ sáu sao"], many(six), function (m) { return solved(m, six); }],
   ["👻", ["Not afraid of the dark", "Không sợ bóng tối"], ["Solve all three horror cases", "Phá cả ba vụ rùng rợn"], many(ghost), function (m) { return solved(m, ghost); }],
+  ["🖋️", ["The Journey", "Hành trình"], ["See the best ending of all eight episodes", "Xem kết thúc trọn vẹn của cả tám tập"], many(saga), function (m) { return count(m.ends, function (l, k) { return saga(def(k)) && l.indexOf("best") > -1; }); }],
+  ["⚖️", ["The jury nods", "Bồi thẩm gật đầu"], ["Win three trials without a wrong objection", "Thắng ba phiên đối chất mà không phản đối sai lần nào"], 3, function (m) { return count(m.log, function (l, k) { return l.face && saga(def(k)); }); }],
   ["🏅", ["Conan's equal", "Ngang tài Conan"], ["Score 100 or more in five cases", "Đạt từ 100 điểm trong năm vụ"], 5, function (m) { return count(m.best, function (b) { return b >= 100; }); }],
   ["🚀", ["Faster than Conan", "Nhanh hơn Conan"], ["Score more than 100 in three cases", "Đạt trên 100 điểm trong ba vụ"], 3, function (m) { return count(m.best, function (b) { return b > 100; }); }],
   ["🗣️", ["They all confess", "Ai cũng thú tội"], ["Break all three lies without a mistake, in five cases", "Lật tẩy cả ba lời nói dối không sai lần nào, trong năm vụ"], 5, function (m) { return count(m.log, function (l) { return l.face; }); }],
   ["👁️", ["Sharp eye", "Mắt tinh"], ["Find the odd thing in ten scenes", "Tìm ra điểm lạ ở mười hiện trường"], 10, function (m) { return count(m.log, function (l) { return l.eye; }); }],
   ["🧠", ["On my own", "Tự lực"], ["Solve five cases without a hint", "Phá năm vụ không cần gợi ý"], 5, function (m) { return count(m.log, function (l) { return l.clean; }); }],
-  ["🤝", ["Six friends", "Sáu người bạn"], ["Close a case with each of the six partners", "Khép lại một vụ cùng mỗi người trong sáu cộng sự"], 6, function (m) { var h = {}; Object.keys(m.log || {}).forEach(function (k) { (m.log[k].help || []).forEach(function (x) { h[x] = 1; }); }); return Object.keys(h).length; }],
+  ["🤝", ["Six friends", "Sáu người bạn"], ["Close a case with each of the six partners", "Khép lại một vụ cùng mỗi người trong sáu cộng sự"], 6, function (m) { var h = {}; Object.keys(m.log || {}).forEach(function (k) { (m.log[k].help || []).forEach(function (x) { if (HELPERS[x] && !HELPERS[x].guest) h[x] = 1; }); }); return Object.keys(h).length; }],
   ["🎭", ["Four fates", "Bốn số phận"], ["See all four endings of one case", "Xem đủ bốn kết thúc của một vụ"], 4, function (m) { return Math.max.apply(null, [0].concat(Object.keys(m.ends || {}).map(function (k) { return m.ends[k].length; }))); }],
   ["🎬", ["Every story told", "Trọn mọi câu chuyện"], ["See every ending of every case", "Xem mọi kết thúc của mọi vụ"], CASES.length * ENDS.length, function (m) { return Object.keys(m.ends || {}).reduce(function (n, k) { return n + (def(k) ? m.ends[k].length : 0); }, 0); }],
   ["⚔️", ["Rivals", "Kỳ phùng địch thủ"], ["Play a case as two detectives", "Chơi một vụ với hai thám tử"], 1, function (m) { return m.duels || 0; }],
@@ -267,7 +330,7 @@ function known(st) {
   var C = def(st.id), T = town(st.id); return st.seen.every(function (v) { return !!v && !!T[v.k]; }) && st.got.every(function (c) { return !!C.clues[c] || !!article(c); }) && st.links.every(function (i) { return !!C.links[i]; }) && (st.ev || []).every(function (x) { return !!x && x.i >= 0 && x.i < 2; });
 }
 /* the saved game m, with everything that is sound; what is broken is left out */
-function sound(m) {
+function sound(m) { if (!HELPERS[m.helper] || HELPERS[m.helper].guest) m.helper = "conan"; if (m.helper2 && HELPERS[m.helper2] && HELPERS[m.helper2].guest) m.helper2 = "heiji";
   function obj(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } function only(o, ok) { o = obj(o); Object.keys(o).forEach(function (k) { if (!def(k) || !ok(o[k], k)) delete o[k]; }); return o; }
   m.open = only(m.open, whole); m.best = only(m.best, function (n) { return typeof n === "number"; }); m.ends = only(m.ends, Array.isArray); m.log = only(m.log, function (l) { return !!l && typeof l === "object"; }); Object.keys(m.log).forEach(function (k) { if (!Array.isArray(m.log[k].help)) m.log[k].help = []; });
   m.duel = only(m.duel, function (d, k) { return !!d && Array.isArray(d.st) && d.st.length === 2 && d.st.every(function (s) { return whole(s, k); }) && (d.turn === 0 || d.turn === 1); });
@@ -283,6 +346,21 @@ function pass(D) { D.went = 0; if (D.st[1 - D.turn].done) return false; D.turn =
 /* 0 or 1: who won; -1: nobody. The same points: whoever needed fewer leads */
 function winner(D) { var a = score(D.st[0]).total, b = score(D.st[1]).total, x = leads(D.st[1]) - leads(D.st[0]); return a !== b ? (a > b ? 0 : 1) : x ? (x > 0 ? 0 : 1) : -1; }
 
-root.Casebook = { wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+/* ---------- an episode of The Journey in short form (casebook-j1.js explains it): every text is written as English, Vietnamese ---------- */
+function book(n, o) {
+  var C = CASES.filter(function (c) { return c.ep === n; })[0], A = AREAS["j" + n], i = 0, x = { near: o.near || "", path: o.path.split(" "), start: o.start.split(" "), key: 0, clues: {}, at: {}, fin: {} }; A.places = {};
+  function two(l, k) { return [l[k], l[k + 1]]; }
+  o.places.forEach(function (p) { if (typeof p === "string") { i = 0; o.map = p; return; } var q = A.places[p[0]] = { x: i % A.w, y: Math.floor(i / A.w), e: p[1], n: two(p, 2), d: two(p, 4) }; if (p[6]) q.m = two(p, 6); if (o.map) q.map = o.map; i++; });
+  o.clues.forEach(function (c) { var con = c[0][0] === "*", k = c[0].replace("*", ""); x.clues[k] = { e: c[1], n: two(c, 2), d: two(c, 4) }; if (con) x.clues[k].con = 1; });
+  x.links = o.links.map(function (l) { var r = { a: l[0], b: l[1], t: two(l, 3) }; if (l[2]) r.gives = l[2]; if (l[5]) r.more = 1; return r; });
+  Object.keys(o.at).forEach(function (k) { x.at[k] = { t: two(o.at[k], 0) }; if (o.at[k][2]) x.at[k].c = o.at[k][2].split(" "); });
+  x.q = o.q.map(function (q, k) { var l = [], j; for (j = 0; j < q[3].length; j += 2) l.push(two(q[3], j)); var r = { q: two(q, 0), why: q[2].split(" "), o: l }; if (k > 3) r.bonus = 1; return r; });
+  x.open = o.open; x.end = o.end; ["best", "good", "sad", "bad"].forEach(function (k) { x.fin[k] = { n: two(o.fin[k], 0), t: two(o.fin[k], 2) }; });
+  PAPERS[C.paper].a = o.paper.map(function (p) { return { id: p[0], h: two(p, 1), t: two(p, 3) }; }); for (var k in x) C[k] = x[k];
+  EXTRA[C.id] = { ev: [{ e: o.ev[1], t: two(o.ev, 2) }, { e: o.ev[4], t: two(o.ev, 5), k: o.ev[0] }], look: { k: o.look[0], o: o.look[1].split(" "), odd: o.look[2], q: two(o.look, 3), t: two(o.look, 5) }, ok: o.ok || {},
+    trial: { who: o.who.map(function (w) { return { e: w[0], n: two(w, 1) }; }), last: o.last, rounds: o.trial.map(function (R) { return { s: R.map(function (y) { var r = { w: y[0], t: two(y, 1) }; if (y[3]) { r.by = y[3].split(" "); r.r = two(y, 4); } if (y[6]) { r.ask = { t: two(y, 6) }; if (y[8] !== undefined) r.ask.add = y[8]; } if (y[9]) r.hid = 1; return r; }) }; }) } };
+}
+
+root.Casebook = { book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);

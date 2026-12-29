@@ -317,7 +317,7 @@ var TITLE={calm:["Moonlit Heist","Phi vụ dưới trăng"],hero:["One Truth","M
 var PLAY={calm:calmBar,hero:heroBar,danger:dangerBar,manor:manorBar,worlds:worldsBar,duel:duelBar,ultimate:fiveBar,noir:noirBar,past:pastBar,present:presentBar,future:futureBar,casebook:casebBar,deep:deepBar};
 /* evens out how loud the pieces are next to each other */
 var LEVEL={manor:1.05,worlds:1.45,noir:1.15,past:2.1,future:2,casebook:1.4};
-function hard(s){return s==="hero"||s==="danger"}
+function hard(s){return s==="hero"||s==="danger"||s==="trial"}
 function era(s){return s==="past"||s==="present"||s==="future"}
 
 /* ---------- playing it ---------- */
@@ -358,6 +358,8 @@ document.addEventListener("visibilitychange",function(){if(!playing)return;if(do
 /* S: the game's settings */
 function wanted(S){return S.music===null||S.music===undefined?!!S.sound:!!S.music}
 window.ConanMusic={wanted:wanted,
+  /* pieces from another file (music-journey.js): make is given the instruments and answers {name: {n: title, bar: function, vol}} */
+  add:function(make){var p=make({I:I,hz:hz,env:env,osc:osc,low:low,sing:sing,echo:echo,box:box,koto:koto,LITE:LITE});Object.keys(p).forEach(function(k){PLAY[k]=p[k].bar;TITLE[k]=p[k].n;LEVEL[k]=p[k].vol||1;if(ConanMusic.score.styles.indexOf(k)<0)ConanMusic.score.styles.push(k)})},
   volume:function(){if(master)master.gain.setTargetAtTime(loud(),AC.currentTime,0.03)},
   /* the name of the piece for what is on the table, in both languages */
   title:function(){return TITLE[style]},
