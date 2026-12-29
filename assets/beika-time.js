@@ -202,10 +202,10 @@ var CHAPTERS = [
           { n: ["Under the water, where it is dry", "Dưới làn nước, nơi khô ráo"], need: 2, msg: 2, at: "well", t: ["Go under the well by the way from the past, with 2 messages from the future.", "Xuống giếng bằng lối đi từ quá khứ, cùng 2 tin nhắn từ tương lai."] }],
         plan: [{ n: ["Ice on the wires", "Băng trên dây điện"], d: 5, end: ["The power fails. In the snow outside there are more footprints than before.", "Mất điện. Ngoài tuyết có nhiều dấu chân hơn lúc trước."], go: frighten("watcher", "kitchen") }, { n: ["The storm closes the road", "Bão tuyết chặn đường"], d: 8, lose: 1 }],
         win: ["The box under the well is dry. Inside is a notebook, and a drawing of three groups of people on one staircase.", "Chiếc hộp dưới giếng vẫn khô. Bên trong là một cuốn sổ, và bức vẽ ba nhóm người trên cùng một cầu thang."], lose: ["You have to leave before the pass closes. The well keeps its secret.", "Bạn phải rời đi trước khi đèo bị chặn. Cái giếng giữ lại bí mật."] },
-      { acts: [{ n: ["A garden in the ruins", "Khu vườn giữa đống đổ nát"], need: 3, t: ["Somebody still waters the plants. Find out who.", "Vẫn có người tưới cây. Hãy tìm hiểu đó là ai."], end: ["An old woman puts down her watering can. “You are late,” she says. “I have waited twenty years.”", "Một bà lão đặt bình tưới xuống. “Các vị tới trễ,” bà nói. “Tôi đã chờ hai mươi năm.”"] },
+      { acts: [{ n: ["A garden in the ruins", "Khu vườn giữa đống đổ nát"], need: 3, t: ["Somebody still waters the plants. Find out who.", "Vẫn có người tưới cây. Hãy tìm hiểu đó là ai."], end: ["A woman with the first gray in her hair puts down her watering can. “You are late,” she says. “I have waited twenty years.”", "Một người phụ nữ tóc vừa điểm sợi bạc đặt bình tưới xuống. “Các vị tới trễ,” cô nói. “Tôi đã chờ hai mươi năm.”"] },
           { n: ["The last notebook", "Cuốn sổ cuối cùng"], need: 4, t: ["Help Tokita's daughter put the last notebook together.", "Giúp con gái Tokita ghép lại cuốn sổ cuối cùng."] }],
         plan: [{ n: ["Smoke is visible from far away", "Khói bốc lên thấy từ xa"], d: 5, end: ["Three lights come over the mountain, much too straight for birds.", "Ba đốm sáng bay qua núi, quá thẳng để là chim."], go: frighten("drone") }, { n: ["The company buys the mountain", "Công ty mua cả ngọn núi"], d: 7, lose: 1 }],
-        win: ["“Give my father my regards,” she says, and hands you the notebook. “He should be home soon.”", "“Gửi lời chào tới cha tôi nhé,” bà nói và trao cuốn sổ. “Ông ấy sắp về nhà rồi.”"], lose: ["She sends you away through the greenhouse, and stays behind to slow them down.", "Bà đưa bạn thoát qua nhà kính, còn mình ở lại cầm chân chúng."] }] },
+        win: ["“Give my father my regards,” she says, and hands you the notebook. “He should be home soon.”", "“Gửi lời chào tới cha tôi nhé,” cô nói và trao cuốn sổ. “Ông ấy sắp về nhà rồi.”"], lose: ["She sends you away through the greenhouse, and stays behind to slow them down.", "Bà đưa bạn thoát qua nhà kính, còn mình ở lại cầm chân chúng."] }] },
 
   { ic: "🕐", n: ["Thirteen o'clock", "Mười ba giờ"],
     sum: ["All three times meet inside the tower. Save the clockmaker, catch the masked culprit, switch off the machine, and then name the culprit.", "Cả ba thời đại gặp nhau trong tòa tháp. Hãy cứu thợ đồng hồ, bắt thủ phạm đeo mặt nạ, tắt cỗ máy, rồi gọi tên thủ phạm."],
@@ -237,7 +237,7 @@ var ENDS = [
   { id: "stars", ic: "✨", mood: "good", when: function (c) { return c.right && c.future; }, n: ["Stars over Beika", "Sao trên bầu trời Beika"], hint: ["Name the right person and free the future.", "Gọi đúng tên và giải phóng tương lai."], t: ["The clockmaker is still missing, but the one who took him is behind bars, and the future is quiet. A last message comes through the radio: “Thank you. You won't hear from us again. That's a good sign.”", "Người thợ vẫn mất tích, nhưng kẻ bắt ông đã ngồi tù, và tương lai yên bình. Tin nhắn cuối vang lên từ radio: “Cảm ơn. Các bạn sẽ không nghe tin chúng tôi nữa. Đó là dấu hiệu tốt.”"] },
   { id: "late", ic: "⌛", mood: "mixed", when: function (c) { return c.right; }, n: ["The right name, too late", "Đúng tên, nhưng quá muộn"], hint: ["Name the right person when most is lost.", "Gọi đúng tên khi gần như đã mất tất cả."], t: ["You were right, and everybody knows it. But the past did not change, and the future does not answer. Some cases are solved without being won.", "Bạn đã đúng, và ai cũng biết điều đó. Nhưng quá khứ không đổi, và tương lai không trả lời. Có những vụ án được phá mà không ai thắng."] },
   { id: "wrong", ic: "🥀", mood: "bad", when: function (c) { return c.past + c.now + c.future > 1; }, n: ["The wrong name", "Gọi nhầm tên"], hint: ["Win the tower, but name the wrong person.", "Thắng ở tòa tháp, nhưng gọi nhầm tên."], t: ["The person you named goes pale and says nothing. Weeks later a postcard arrives without a sender. It shows a clock, and the clock is smiling. It was {s}.", "Người bị bạn gọi tên tái mặt, không nói gì. Vài tuần sau, một tấm bưu thiếp không tên người gửi được chuyển tới. Trên đó là chiếc đồng hồ đang mỉm cười. Đó là {s}."] },
-  { id: "broken", ic: "🌀", mood: "bad", when: function () { return true; }, n: ["Broken time", "Thời gian vỡ vụn"], hint: ["Lose the tower and name the wrong person.", "Thua ở tòa tháp và gọi nhầm tên."], t: ["The clock stops at midnight in the past, in the present and in the future. If you listen closely, you can still hear three groups of detectives on the stairs, looking for {s}.", "Đồng hồ dừng lúc nửa đêm ở quá khứ, hiện tại và tương lai. Nếu lắng nghe, bạn vẫn nghe tiếng ba nhóm thám tử trên cầu thang, tìm kiếm {s}."] }];
+  { id: "broken", ic: "🌀", mood: "bad", when: function () { return true; }, n: ["Broken time", "Thời gian vỡ vụn"], hint: ["Lose most of the tower and name the wrong person.", "Thua gần hết ở tòa tháp và gọi nhầm tên."], t: ["Almost everywhere in time the clock stops at midnight. If you listen closely, you can still hear three groups of detectives on the stairs, looking for {s}.", "Gần như ở mọi thời đại, đồng hồ dừng lại lúc nửa đêm. Nếu lắng nghe, bạn vẫn nghe tiếng ba nhóm thám tử trên cầu thang, tìm kiếm {s}."] }];
 D.TIME = { ERAS: ERAS, SUSPECTS: SUSPECTS, TRAITS: TRAITS, CHAPTERS: CHAPTERS, CASES: CASES, ENDS: ENDS, LIMIT: LIMIT };
 
 /* ============================== THE RULES BETWEEN THE TIMES ============================== */
@@ -328,6 +328,15 @@ function finish(X) {
 /* who still fits every trace */
 function fits(X, s) { return X.facts.every(function (f) { return f.clear !== undefined ? f.clear !== s : SUSPECTS[s].t[f.trait] === f.v; }); }
 function name(X, s) { if (X.ch < CHAPTERS.length || X.named > -1 || !SUSPECTS[s]) return "none"; X.named = s; return ""; }
+/* is a saved campaign sound? If only the open chapter is damaged, the chapter begins again */
+function sane(X) {
+  try {
+    var b = campaign([["conan"], ["conan"], ["conan"]], "normal", 1), n = SUSPECTS.length, no = function (k) { return typeof k === "number" && k % 1 === 0 && k >= 0; };
+    if (!E.like(X, b, ["w"]) || !no(X.ch) || X.ch > CHAPTERS.length || !no(X.who) || X.who >= n || X.named >= n || X.eras.length !== 3 || !X.eras.every(function (C) { return E.saneC(C, function (c) { return no(c) && (c < 7 || (c > 99 && c < 100 + CHAPTERS.length * 3 + 1)); }); }) || !X.res.every(function (r) { return r && Array.isArray(r.won); })) return false;
+    if (X.w) { var f = begin(JSON.parse(JSON.stringify(X))); if (X.ch >= CHAPTERS.length || !E.like(X.w, f, []) || X.w.st.length !== 3 || !X.w.st.every(function (s, e) { return E.sane(X.eras[e], s, true); }) || !X.w.seen.every(function (s) { return E.like(s, f.seen[0], []); })) X.w = null; }
+    return true;
+  } catch (e) { return false; }
+}
 function ending(X) { var r = X.res[CHAPTERS.length - 1].won, c = { right: X.named === X.who, past: r[0], now: r[1], future: r[2] }; return ENDS.filter(function (x) { return x.when(c); })[0]; }
 
 /* ---------- hints, and a player for the tests ---------- */
@@ -342,6 +351,6 @@ function autoplay(X) {
 }
 function guess(X) { var l = SUSPECTS.map(function (z, k) { return k; }).filter(function (s) { return fits(X, s); }); return l[X.seed % l.length]; }
 
-var TE = { campaign: campaign, begin: begin, can: can, move: move, answer: answer, sync: sync, finish: finish, fits: fits, name: name, ending: ending, advice: advice, autoplay: autoplay, guess: guess, live: live, ahead: ahead, heir: heir };
+var TE = { sane: sane, campaign: campaign, begin: begin, can: can, move: move, answer: answer, sync: sync, finish: finish, fits: fits, name: name, ending: ending, advice: advice, autoplay: autoplay, guess: guess, live: live, ahead: ahead, heir: heir };
 root.BeikaTime = TE; if (typeof module !== "undefined" && module.exports) module.exports = TE;
 })(typeof window === "undefined" ? globalThis : window);

@@ -125,4 +125,6 @@ for (const S of STORIES) {
   const st = E.newGame(["sato", "sera", "ran"], ["rum"], "normal", 9); st.F[0].plan = [{ t: "hit", i: 2, n: 1 }]; st.lost = 10; st.counter = 1; st.scene = "crowd"; st.F[0].al = 0;
   E.endTurn(st); while (E.foeStep(st)); E.nextRound(st); assert(E.DET.sato.solve(st, 0)[0] >= 12); assert(!st.T[0].solved); E.endTurn(st); assert(st.T[0].solved);
 }
+/* the inn: only Vodka is locked up, so Korn may come back; and only the missing guests were in the cellar */
+{ const I = STORIES.find(S => S.id === "inn").ch; assert(!/lock the two/.test(I[0].win[0]) && I[1].foes.includes("korn")); assert(!/nine guests climb/.test(I[4].win[0])); }
 console.log("Battle Royale: all checks passed.");

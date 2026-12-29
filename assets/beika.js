@@ -19,10 +19,10 @@ function errText(e) { return T(ERR[e] || [e, e]); }
 
 /* ---------- the campaign, kept in this browser after every move ---------- */
 var C = null, G = null, CG = null, TEAM = ["conan", "heiji"], LEVEL = "normal", LAST = "conan", me = 0, sel = null, com = [], busy = false, sure = false, shopper = 0, done = null;
-try { var o = JSON.parse(localStorage.getItem("conanBeika")); if (o && o.v === 1 && o.C && o.C.team.every(function (m) { return D.DET[m.k]; }) && D.BAG[o.C.lvl]) { C = o.C; G = o.G && !o.G.over && D.CASES[o.G.cs] ? o.G : null; } } catch (e) { C = G = null; }
+try { var o = JSON.parse(localStorage.getItem("conanBeika")); if (o && o.v === 1 && E.saneC(o.C, function (n) { return n % 1 === 0 && n >= 0 && n <= D.CASES.length; })) { C = o.C; G = o.G && D.CASES[C.cs] && E.sane(C, o.G) ? o.G : null; } } catch (e) { C = G = null; }
 /* the campaign in three times: X (see beika-time.js); era: the time on show, G its game; feed: what has just reached the other times */
 var CAMP = "crow", X = null, era = 0, meOf = [0, 0, 0], feed = [], TEAMS = [["akai", "furuya"], ["conan", "heiji"], ["haibara", "kid"]], slot = 1, culprit = -1;
-try { var o2 = JSON.parse(localStorage.getItem("conanBeikaTime")); if (o2 && o2.v === 1 && o2.X && o2.X.eras.length === 3 && o2.X.eras.every(function (c) { return c.team.every(function (m) { return D.DET[m.k]; }); })) X = o2.X; if (localStorage.getItem("conanBeikaCamp") === "time") { CAMP = "time"; CG = G; G = null; LAST = TEAMS[1][0]; } } catch (e) { X = null; }
+try { var o2 = JSON.parse(localStorage.getItem("conanBeikaTime")); if (o2 && o2.v === 1 && TE.sane(o2.X)) X = o2.X; if (localStorage.getItem("conanBeikaCamp") === "time") { CAMP = "time"; CG = G; G = null; LAST = TEAMS[1][0]; } } catch (e) { X = null; }
 /* the page of variants links straight to one of the two campaigns */
 function byLink() { var w = { "#time": "time", "#cases": "crow" }[location.hash]; if (w && w !== CAMP) { CAMP = w; if (timed()) { CG = G; G = null; LAST = TEAMS[slot][0]; } else { G = CG; LAST = TEAM[0]; } } }
 byLink();
@@ -31,7 +31,7 @@ function eraName(e) { return T(TM.ERAS[e].n); }
 function keep() { if (timed()) { try { if (X) localStorage.setItem("conanBeikaTime", JSON.stringify({ v: 1, X: X })); else localStorage.removeItem("conanBeikaTime"); localStorage.setItem("conanBeikaCamp", CAMP); } catch (e) {} return; } try { localStorage.setItem("conanBeikaCamp", CAMP); if (C) localStorage.setItem("conanBeika", JSON.stringify({ v: 1, C: C, G: G && !G.over ? G : null })); else localStorage.removeItem("conanBeika"); } catch (e) {} }
 
 /* the endings found so far, also kept when a new campaign begins */
-var FOUND = []; try { FOUND = JSON.parse(localStorage.getItem("conanBeikaEnds")) || []; if (!Array.isArray(FOUND)) FOUND = []; } catch (e) { FOUND = []; }
+var FOUND = []; try { FOUND = JSON.parse(localStorage.getItem("conanBeikaEnds")) || []; if (!Array.isArray(FOUND)) FOUND = []; FOUND = FOUND.filter(function (x) { return typeof x === "string"; }); } catch (e) { FOUND = []; }
 function foundEnd(id) { if (FOUND.indexOf(id) > -1) return; FOUND.push(id); try { localStorage.setItem("conanBeikaEnds", JSON.stringify(FOUND)); } catch (e) {} }
 function mood(m) { return { best: L("Best ending", "Kết thúc đẹp nhất"), good: L("Happy ending", "Kết thúc có hậu"), mixed: L("Bittersweet ending", "Kết thúc buồn vui lẫn lộn"), bad: L("Bad ending", "Kết thúc buồn") }[m]; }
 function endList() {

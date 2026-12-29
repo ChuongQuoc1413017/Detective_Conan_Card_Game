@@ -124,3 +124,14 @@ console.log("  three times, groups that win: " + JSON.stringify(tr)); assert(tr.
   assert.strictEqual(E.move(st, 0, "fight", f.id), ""); st.ask.diff = 0; E.answer(st, {}); assert(!d.out && st.ask && st.ask.t === "pick", "only the decision is left"); E.answer(st, { n: 0 }); assert(st.over.won);
 }
 console.log("Beika After Dark: all checks passed.");
+/* saved games: a sound one is accepted at every step; a damaged one is left out, or can be played to its end */
+{
+  const J = x => JSON.parse(JSON.stringify(x)), BE = E, BT = require("../assets/beika-time.js"), okC = n => n >= 0 && n <= 3; let tried = 0, kept = 0;
+  const V = [null, -1, 99, 1.5, "x", [], {}, [null], true], hurt = (o, f) => { for (const k of Object.keys(o)) for (const v of V.concat(undefined)) { const was = o[k]; if (v === undefined) delete o[k]; else o[k] = v; f(k, v); o[k] = was; } };
+  const C0 = BE.campaign(["conan", "kid"], "normal", 12), s = BE.start(C0); for (let i = 0; i < 40 && !s.over; i++) { assert(BE.saneC(J(C0), okC) && BE.sane(J(C0), J(s)), "a sound game is kept"); if (s.ask) BE.answer(s, BE.reply(s)); else BE.move(s, ...BE.advice(s)); }
+  const g = J(s), check = (k, v) => { tried++; const c = J(g); if (!BE.sane(J(C0), c)) return; kept++; assert.doesNotThrow(() => BE.autoplay(c), k + " " + JSON.stringify(v)); }; hurt(g, check); hurt(g.T[0], check); if (g.F[0]) hurt(g.F[0], check); hurt(g.L, check);
+  const c1 = J(C0); hurt(c1, (k, v) => { tried++; const c = J(c1); if (BE.saneC(c, okC) && c.cs < 3) assert.doesNotThrow(() => BE.autoplay(BE.start(c)), k + " " + JSON.stringify(v)); });
+  const X = BT.campaign([["akai", "furuya"], ["conan", "heiji"], ["haibara", "kid"]], "normal", 5); assert(BT.sane(J(X))); BT.begin(X); let y = J(X); assert(BT.sane(y) && y.w, "an open chapter is kept");
+  hurt(X, () => { tried++; assert.doesNotThrow(() => BT.sane(J(X))); }); y = J(X); y.w.st[1].T[0].hand = null; assert(BT.sane(y) && y.w === null, "only the damaged chapter begins again");
+  assert(!BT.sane(null) && !BE.saneC(null, okC) && !BE.sane(C0, null)); console.log("damaged saves: " + tried + " tried, " + kept + " harmless ones kept");
+}

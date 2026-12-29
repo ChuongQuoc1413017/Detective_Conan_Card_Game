@@ -385,6 +385,26 @@ function think(st, i, A) {
 function reply(st) { var q = st.ask; return q.t === "test" ? { us: commit(st, q) } : q.t === "pick" ? { n: st.seed & 1 } : {}; }
 function autoplay(st) { var n = 0; while (!st.over && n++ < 3000) { if (st.ask) answer(st, reply(st)); else { var a = advice(st), e = move(st, a[0], a[1], a[2], a[3]); if (e) throw new Error("advice gave a bad move: " + JSON.stringify(a) + " " + e); } } return st; }
 
-var E = { D: D, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
+/* ---------- a saved game may be damaged: only what has the shape of a fresh one, and names only cards, places and people that exist, is played on ---------- */
+function kind(x) { return x === null ? "null" : Array.isArray(x) ? "list" : typeof x; }
+function like(a, b, but) { return kind(a) === "object" && Object.keys(b).every(function (k) { return but.indexOf(k) > -1 || (kind(a[k]) === kind(b[k]) && (typeof b[k] !== "number" || isFinite(a[k]))); }); }
+/* of: which case numbers belong to this campaign */
+function saneC(C, of) {
+  try {
+    return like(C, campaign([], "normal", 1), []) && !!D.BAG[C.lvl] && C.cs % 1 === 0 && of(C.cs) && C.team.length > 0 && C.team.length < 3 && C.res.every(function (r) { return kind(r) === "object" && Array.isArray(r.caught); }) &&
+      C.team.every(function (m) { return like(m, { k: "", add: [], hp: 0, nv: 0, xp: 0 }, []) && !!D.DET[m.k] && m.add.every(function (c) { return !!D.CARDS[c]; }); });
+  } catch (e) { return false; }
+}
+/* done: a game that is over may stay (in the campaign in three times the others go on) */
+function sane(C, st, done) {
+  try {
+    var b = start(JSON.parse(JSON.stringify(C))), S = caseOf(C.cs), card = function (c) { return kind(c) === "object" && !!D.CARDS[c.c] && !!c.u; }, int = function (n, m) { return typeof n === "number" && n % 1 === 0 && n >= 0 && n < m; };
+    return st.cs === C.cs && like(st, b, ["ask", "over", "swap", "last"]) && int(st.act, S.acts.length) && int(st.plan, S.plan.length) && st.T.length === C.team.length && (done || !st.over) &&
+      st.T.every(function (d, i) { return like(d, b.T[i], []) && d.k === C.team[i].k && !!S.L[d.at] && [d.hand, d.deck, d.pile, d.play].every(function (l) { return l.every(card); }); }) &&
+      st.F.every(function (f) { return like(f, { id: 0, k: "", at: "", hp: 0, max: 0, on: 0, tired: 0 }, []) && !!D.FOE[f.k] && !!S.L[f.at] && int(f.on + 1, st.T.length + 1); }) && Object.keys(b.L).every(function (k) { return like(st.L[k], { clues: 0, seen: 0, dark: 0, used: 0 }, []); }) &&
+      st.enc.concat(st.encPile).every(function (k) { return !!D.TROUBLE[k]; }) && st.bag.length > 0 && st.bag.every(function (t) { return typeof t === "string"; }) && st.log.every(function (l) { return kind(l) === "object" && typeof l.en === "string" && typeof l.vi === "string"; }) && st.q.every(function (x) { return typeof x === "string"; }) && (st.ask === null ? done || !st.q.length : (kind(st.ask) === "object" && ["ok", "pick", "test"].indexOf(st.ask.t) > -1 && (st.ask.i === undefined || int(st.ask.i, st.T.length)) && (st.ask.t !== "test" || (!!D.SK[st.ask.sk] && kind(st.ask.why) === "object" && isFinite(st.ask.base) && isFinite(st.ask.diff)))));
+  } catch (e) { return false; }
+}
+var E = { D: D, like: like, saneC: saneC, sane: sane, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
 root.BeikaEngine = E; if (typeof module !== "undefined" && module.exports) module.exports = E;
 })(typeof window === "undefined" ? globalThis : window);
