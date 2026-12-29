@@ -60,7 +60,7 @@ var PAPERS = [{ date: ["Wednesday, 4 June", "Thứ Tư, 4 tháng 6"] }, { date: 
   { area: "j1", date: ["Friday, 6 November", "Thứ Sáu, 6 tháng 11"] },
   { area: "j2", date: ["Monday, 13 May 1957", "Thứ Hai, 13 tháng 5 năm 1957"] },
   { area: "j3", date: ["Thursday, 20 July 1876", "Thứ Năm, 20 tháng 7 năm 1876"] },
-  { area: "j4", date: ["Friday, 28 August 1931", "Thứ Sáu, 28 tháng 8 năm 1931"] },
+  { area: "j4", date: ["Monday, 17 August 1931", "Thứ Hai, 17 tháng 8 năm 1931"] },
   { area: "j5", date: ["Tuesday, 5 June 1945", "Thứ Ba, 5 tháng 6 năm 1945"] },
   { area: "j6", date: ["The Ides of September, Caesar consul for the fourth time", "Ngày Ides tháng Chín, Caesar làm chấp chính quan lần thứ tư"] },
   { area: "j7", date: ["Ninth month, second year of Tianshou", "Tháng Chín, năm Thiên Thụ thứ hai"] },
@@ -258,6 +258,10 @@ function aim(st) {
   var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k) { var q = C.q.findIndex(function (q) { return !q.bonus && q.why.some(function (w) { return (C.at[k].c || []).indexOf(w) > -1; }); }); return { kind: "place", id: k, place: k, q: q }; }
   C.q.forEach(function (q) { if (!q.bonus) q.why.forEach(function (w) { if (article(w) && !has(w)) need.push(w); }); }); return need.length ? { kind: "paper", id: need[0], art: need[0] } : { kind: "solve", id: "solve" };
 }
+/* The Journey: the next episode opens only if the two extra questions are right as well. A place that proves one of them and has not been visited yet */
+function extra(st) {
+  var C = def(st.id), r = null; if (!C.ep) return null; C.q.forEach(function (q) { if (q.bonus && !r) q.why.forEach(function (w) { if (!r && st.got.indexOf(w) < 0) Object.keys(C.at).forEach(function (k) { if ((C.at[k].c || []).indexOf(w) > -1 && !been(st, k) && (st.gone || []).indexOf(k) < 0) r = k; }); }); }); return r;
+}
 /* what the next hint would cost. All hints of a case together never cost more than HINTS, so whoever is stuck can still finish with a score */
 function price(st) { var a = aim(st), h = st.hl; if (a.kind === "solve" || st.free) return 0; return Math.min(HINTS - (st.hp || 0), h && h.id === a.id ? (h.lvl > 2 ? 0 : HINT[h.lvl]) : HINT[0]); }
 function hint(st) { if (st.done) return null; var a = aim(st), c = price(st), h = st.hl; if (a.kind !== "solve") { var again = h && h.id === a.id; if (!(again && h.lvl > 2)) { if (st.free) st.free = 0; else st.hp = (st.hp || 0) + c; } st.hl = { id: a.id, lvl: again ? Math.min(3, h.lvl + 1) : 1 }; a.lvl = st.hl.lvl; } a.cost = c; return a; }
@@ -326,7 +330,15 @@ var STAMPS = [
 function career(m) { var p = Object.keys(m.best || {}).reduce(function (n, k) { return n + (def(k) ? m.best[k] : 0); }, 0), i = CAREER.filter(function (r) { return p >= r[0]; }).length - 1; return { pts: p, rank: CAREER[i][1], from: CAREER[i][0], next: CAREER[i + 1] ? CAREER[i + 1][0] : 0, stamps: STAMPS.map(function (s) { var n = Math.min(s[3], s[4](m)); return { e: s[0], n: s[1], d: s[2], of: s[3], has: n, on: n >= s[3] }; }) }; }
 /* ---------- a saved attempt may be damaged. whole: can it be used at all; known: does everything in it still exist (the story has to be loaded) ---------- */
 function whole(st, id) { return !!st && typeof st === "object" && st.id === id && !!def(id) && !!HELPERS[st.helper] && ["seen", "got", "links", "tried", "ans", "out", "mark"].every(function (k) { return Array.isArray(st[k]); }) && typeof st.miss === "number"; }
+/* is the confrontation or the trial in this attempt sound? */
+function fair(st) {
+  var f = st.face, p = play(st), t = p && p.trial, N = t ? t.rounds.length : 3, W = t && f && f.was; function int(x, n) { return typeof x === "number" && x % 1 === 0 && x >= 0 && x < n; }
+  if (!f || typeof f !== "object" || !int(f.i, N + 1) || !int(f.miss, 1e6) || [-1, 0, 1].indexOf(f.end) < 0 || (f.i === N) !== (f.end === 1) || !Array.isArray(f.off)) return false; if (!t) return true;
+  var S = t.rounds[Math.min(f.i, N - 1)].s.length; return ["asked", "open", "hit"].every(function (k) { return f[k] === undefined || (Array.isArray(f[k]) && f[k].every(function (j) { return int(j, S); })); }) && (W === undefined || (Array.isArray(W) && int(W[0], N) && int(W[1], t.rounds[W[0]].s.length)));
+}
 function known(st) {
+  /* a broken confrontation begins again; everything else of the attempt is kept */
+  if (st.face && !fair(st)) delete st.face;
   var C = def(st.id), T = town(st.id); return st.seen.every(function (v) { return !!v && !!T[v.k]; }) && st.got.every(function (c) { return !!C.clues[c] || !!article(c); }) && st.links.every(function (i) { return !!C.links[i]; }) && (st.ev || []).every(function (x) { return !!x && x.i >= 0 && x.i < 2; });
 }
 /* the saved game m, with everything that is sound; what is broken is left out */
@@ -355,12 +367,12 @@ function book(n, o) {
   x.links = o.links.map(function (l) { var r = { a: l[0], b: l[1], t: two(l, 3) }; if (l[2]) r.gives = l[2]; if (l[5]) r.more = 1; return r; });
   Object.keys(o.at).forEach(function (k) { x.at[k] = { t: two(o.at[k], 0) }; if (o.at[k][2]) x.at[k].c = o.at[k][2].split(" "); });
   x.q = o.q.map(function (q, k) { var l = [], j; for (j = 0; j < q[3].length; j += 2) l.push(two(q[3], j)); var r = { q: two(q, 0), why: q[2].split(" "), o: l }; if (k > 3) r.bonus = 1; return r; });
-  x.open = o.open; x.end = o.end; ["best", "good", "sad", "bad"].forEach(function (k) { x.fin[k] = { n: two(o.fin[k], 0), t: two(o.fin[k], 2) }; });
+  x.open = o.open; x.end = o.end; if (o.pre) x.pre = o.pre; if (o.post) x.post = o.post; ["best", "good", "sad", "bad"].forEach(function (k) { x.fin[k] = { n: two(o.fin[k], 0), t: two(o.fin[k], 2) }; });
   PAPERS[C.paper].a = o.paper.map(function (p) { return { id: p[0], h: two(p, 1), t: two(p, 3) }; }); for (var k in x) C[k] = x[k];
   EXTRA[C.id] = { ev: [{ e: o.ev[1], t: two(o.ev, 2) }, { e: o.ev[4], t: two(o.ev, 5), k: o.ev[0] }], look: { k: o.look[0], o: o.look[1].split(" "), odd: o.look[2], q: two(o.look, 3), t: two(o.look, 5) }, ok: o.ok || {},
     trial: { who: o.who.map(function (w) { return { e: w[0], n: two(w, 1) }; }), last: o.last, rounds: o.trial.map(function (R) { return { s: R.map(function (y) { var r = { w: y[0], t: two(y, 1) }; if (y[3]) { r.by = y[3].split(" "); r.r = two(y, 4); } if (y[6]) { r.ask = { t: two(y, 6) }; if (y[8] !== undefined) r.ask.add = y[8]; } if (y[9]) r.hid = 1; return r; }) }; }) } };
 }
 
-root.Casebook = { book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);
