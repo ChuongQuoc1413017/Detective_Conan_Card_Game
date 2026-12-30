@@ -157,23 +157,27 @@ A.DRILL = [
 ];
 
 /* medals: [icon, [name], [how], M => earned]. M is what the page remembers */
+/* the eight single cases, without the episodes of the series */
+var base = A.base = function () { return A.CASES.filter(function (c) { return !c.ep; }); };
 var N = function (o) { return Object.keys(o || {}).length; };
 A.MEDALS = [
   ["🔰", ["First case", "Vụ đầu tiên"], ["Name a culprit.", "Chỉ ra một thủ phạm."], function (M) { return N(M.solved) > 0; }],
   ["🐦‍⬛", ["The Magpie falls", "Ác Là sa lưới"], ["Solve the last case.", "Phá vụ án cuối cùng."], function (M) { return !!M.solved.magpie; }],
   ["💯", ["Perfect trace", "Dấu vết hoàn hảo"], ["100 points in one case.", "Đạt 100 điểm trong một vụ."], function (M) { return Object.keys(M.best).some(function (k) { return M.best[k] === 100; }); }],
-  ["👑", ["Nothing escapes you", "Không gì lọt khỏi mắt bạn"], ["100 points in every case.", "Đạt 100 điểm ở mọi vụ."], function (M) { return A.CASES.every(function (c) { return M.best[c.id] === 100; }); }],
+  ["👑", ["Nothing escapes you", "Không gì lọt khỏi mắt bạn"], ["100 points in all eight single cases.", "Đạt 100 điểm ở cả tám vụ lẻ."], function (M) { return base().every(function (c) { return M.best[c.id] === 100; }); }],
   ["🧤", ["Clean hands", "Bàn tay sạch"], ["Solve a case without a mistake or a hint.", "Phá một vụ không lỗi, không gợi ý."], function (M) { return N(M.clean) > 0; }],
   ["⚔️", ["Line of defence", "Tuyến phòng thủ"], ["Win a last attack.", "Thắng một màn đấu cuối."], function (M) { return N(M.duel) > 0; }],
   ["🛡️", ["Unbreakable", "Bất khả xâm phạm"], ["Win one with three hearts, against the clock.", "Thắng với đủ ba trái tim, có tính giờ."], function (M) { return Object.keys(M.duel || {}).some(function (k) { return M.duel[k] === 3; }); }],
-  ["🏰", ["Fortress Beika", "Pháo đài Beika"], ["Win the last attack in every case.", "Thắng màn đấu cuối ở mọi vụ."], function (M) { return N(M.duel) >= A.CASES.length; }],
-  ["👁️", ["Not today", "Không phải hôm nay"], ["See through every surprise message.", "Nhìn thấu mọi tin nhắn bất ngờ."], function (M) { return N(M.bait) >= A.CASES.length; }],
+  ["🏰", ["Fortress Beika", "Pháo đài Beika"], ["Win the last attack in all eight single cases.", "Thắng màn đấu cuối ở cả tám vụ lẻ."], function (M) { return base().every(function (c) { return M.duel[c.id]; }); }],
+  ["👁️", ["Not today", "Không phải hôm nay"], ["See through the surprise message in all eight single cases.", "Nhìn thấu tin nhắn bất ngờ ở cả tám vụ lẻ."], function (M) { return base().every(function (c) { return M.bait[c.id]; }); }],
   ["📨", ["Sharp nose", "Mũi thính"], ["8 of 8 in the inbox drill.", "Đúng 8/8 khi luyện hộp thư."], function (M) { return M.drill >= 8; }],
   ["🎛️", ["Nobody’s puppet", "Không ai giật dây được"], ["Recognise six levers out of six.", "Nhận ra đúng cả sáu đòn bẩy."], function (M) { return M.lever >= 6; }],
   ["🔥", ["Three days", "Ba ngày liền"], ["Do the daily five on three days in a row.", "Làm năm tin mỗi ngày trong ba ngày liền."], function (M) { return (M.day || {}).top >= 3; }],
+  ["🌅", ["The mirage fades", "Ảo ảnh tan biến"], ["Stop Operation Mirage.", "Chặn đứng Chiến dịch Ảo Ảnh."], function (M) { return !!M.solved.s8; }],
+  ["🎖️", ["Eight clean episodes", "Tám tập trọn vẹn"], ["100 points in every episode of the series.", "Đạt 100 điểm ở mọi tập của loạt truyện."], function (M) { return A.CASES.some(function (c) { return c.ep; }) && A.CASES.every(function (c) { return !c.ep || M.best[c.id] === 100; }); }],
   ["🏡", ["Safe at home", "An toàn ở nhà"], ["Do ten things from the handbook in real life.", "Làm mười việc trong cẩm nang ngoài đời."], function (M) { return Object.keys(M.done).filter(function (n) { return A.NOTES[n]; }).length >= 10; }]
 ];
-A.titleOf = function (M) { var n = A.CASES.reduce(function (s, c) { return s + (M.best[c.id] || 0); }, 0); n = n / A.CASES.length; return n >= 100 ? ["Legend of the wires", "Huyền thoại mạng lưới"] : n >= 75 ? ["Chief of the Cyber Desk", "Trưởng phòng An ninh mạng"] : n >= 50 ? ["Inspector", "Thanh tra"] : n >= 25 ? ["Investigator", "Điều tra viên"] : n > 0 ? ["Junior sleuth", "Thám tử tập sự"] : ["New recruit", "Tân binh"]; };
+A.titleOf = function (M) { if (M.solved.s8) return ["Guardian of the country", "Người bảo vệ đất nước"]; var n = base().reduce(function (s, c) { return s + (M.best[c.id] || 0); }, 0); n = n / base().length; return n >= 100 ? ["Legend of the wires", "Huyền thoại mạng lưới"] : n >= 75 ? ["Chief of the Cyber Desk", "Trưởng phòng An ninh mạng"] : n >= 50 ? ["Inspector", "Thanh tra"] : n >= 25 ? ["Investigator", "Điều tra viên"] : n > 0 ? ["Junior sleuth", "Thám tử tập sự"] : ["New recruit", "Tân binh"]; };
 /* the five messages of a day are the same for everybody; day: whole days since 1970 in the player's own time zone */
 A.daily = function (day) { var s = (day * 48271 + 11) % 2147483647, r = function (n) { s = (s * 48271) % 2147483647; return s % n; }, p = A.DRILL.map(function (x, i) { return i; }), l = []; while (l.length < 5) { var i = p.splice(r(p.length), 1)[0]; if (l.length === 4 && l.every(function (j) { return A.DRILL[j][3] === A.DRILL[i][3]; })) continue; l.push(i); } return l; };
 A.streak = function (D, day) { D = D || {}; var n = D.last === day ? D.n : D.last === day - 1 ? D.n + 1 : 1; return { last: day, n: n, top: Math.max(D.top || 0, n) }; };

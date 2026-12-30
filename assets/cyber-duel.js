@@ -40,11 +40,11 @@ var ATT = [
   ["🔧", ["An update changes one line that nobody can read", "Một bản cập nhật sửa một dòng không ai đọc được"], "two", ["strip", "old"], ["magpie"], ["“Checked by: nobody” is an open window.", "“Người kiểm tra: không ai” là một cửa sổ mở."]],
   ["🧩", ["The download page shows “SHA-256 41c9…”. Your file is ready to be opened", "Trang tải ghi “SHA-256 41c9…”. Tệp của bạn đã sẵn sàng để mở"], "hash", ["own", "strip"], ["magpie"], ["That row of signs is there for you: if your file gives another one, throw it away.", "Dãy ký tự đó để dành cho bạn: nếu tệp của bạn ra dãy khác, hãy vứt nó đi."]]
 ];
-var HP = 6, HEARTS = 3, TIME = [0, 18, 16, 14, 13];
-/* eight attacks: first those of this case, then others (six hits and two misses are the longest duel) */
+var HP = 6, HEARTS = 3, TIME = [0, 18, 16, 14, 13, 12];
+/* id: a case, or several (an episode names the cases whose attacks fit). Eight attacks: first those of this case, then others (six hits and two misses are the longest duel) */
 function draw(id, rnd) {
   var mix = function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }, own = [], rest = [];
-  ATT.forEach(function (a, i) { (a[4].indexOf(id) > -1 ? own : rest).push(i); }); return mix(own).concat(mix(rest)).slice(0, HP + HEARTS - 1).map(function (i) { return { i: i, o: mix([ATT[i][2]].concat(ATT[i][3])) }; });
+  ATT.forEach(function (a, i) { ([].concat(id).some(function (c) { return a[4].indexOf(c) > -1; }) ? own : rest).push(i); }); return mix(own).concat(mix(rest)).slice(0, HP + HEARTS - 1).map(function (i) { return { i: i, o: mix([ATT[i][2]].concat(ATT[i][3])) }; });
 }
 var DATA = { DEF: DEF, ATT: ATT, HP: HP, HEARTS: HEARTS, TIME: TIME, draw: draw };
 if (typeof module !== "undefined" && module.exports) { module.exports = DATA; return; }

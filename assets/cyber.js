@@ -19,9 +19,10 @@ function sound(id) {
   n.bad = list(g.bad).filter(function (x) { return typeof x === "string"; }); n.miss = n.bad.length; n.hints = list(g.hints).filter(function (k) { return E.own(C.facts, k); }); n.line = g.line === true || g.line === false ? g.line : null; n.bait = g.bait === true || g.bait === false ? g.bait : null; n.used = !!g.used; n.pardon = g.used && n.mate === "agasa" ? 2 : 0; n.free = g.used && n.mate === "boys" ? 1 : 0; n.sent = Math.max(0, Math.min(20, Math.floor(+g.sent) || 0)); n.sus = g.sus && typeof g.sus === "object" ? g.sus : {}; n.open = g.open && typeof g.open === "object" ? g.open : {}; return n;
 }
 var G = null, C = null, ui = {};
-function solvedN() { return E.CASES.filter(function (c) { return M.solved[c.id]; }).length; }
+function solvedN() { return E.base().filter(function (c) { return M.solved[c.id]; }).length; }
 var NEED = 3;
-function locked(c) { return !!c.final && solvedN() < NEED; }
+/* the last single case waits for any three others; an episode waits for the one before it */
+function locked(c) { return c.ep ? c.ep > 1 && !M.solved["s" + (c.ep - 1)] : !!c.final && solvedN() < NEED; }
 
 /* ---------- pictures ---------- */
 var ART = {
@@ -39,7 +40,7 @@ var ART = {
 var SHADOW = '<svg class="cy-shadow" viewBox="0 0 120 120" aria-hidden="true"><path d="M8 120q2-34 30-40l10-6q-20-14-18-38 2-28 30-28t30 28q2 24-18 38l10 6q28 6 30 40z"/><path class="e" d="M42 40q8-7 15 0-7 7-15 0zM63 40q7-7 15 0-8 7-15 0z"/><circle cx="50" cy="40" r="2.200"/><circle cx="70" cy="40" r="2.200"/><path class="e" d="M46 56q14 12 28 0-14 5-28 0z"/></svg>';
 /* what stands on Haibara's board: it grows with the number of solved cases, in whatever order they are played */
 var BIRD = [null, ["🐦 A small black-and-white bird was hidden in the culprit’s tools. Haibara draws it on the board.", "🐦 Trong công cụ của thủ phạm giấu một con chim nhỏ đen trắng. Haibara vẽ nó lên bảng."], ["🐦🐦 The same bird again, in quite another crime. “That is no coincidence,” says Haibara.", "🐦🐦 Lại con chim đó, trong một vụ hoàn toàn khác. “Không phải trùng hợp,” Haibara nói."], ["🐦‍⬛ Three birds. Haibara writes one word below them: MAGPIE. Somebody sells crimes like bread rolls. The last case is open.", "🐦‍⬛ Ba con chim. Haibara viết bên dưới một chữ: MAGPIE (Ác Là). Có kẻ bán tội ác như bán bánh mì. Vụ cuối cùng đã mở."], ["🐦‍⬛ More and more customers of the Magpie are in custody, and he is getting nervous.", "🐦‍⬛ Ngày càng nhiều khách hàng của Ác Là bị bắt, và hắn bắt đầu lo lắng."], ["🐦‍⬛ All his customers are gone. Only the Magpie himself is left.", "🐦‍⬛ Khách hàng của hắn đã hết. Chỉ còn lại chính Ác Là."], ["🕊️ The board is empty. For now.", "🕊️ Tấm bảng đã trống. Tạm thời là vậy."]];
-function bird() { var n = solvedN(); return M.solved.magpie ? BIRD[6] : n >= E.CASES.length - 1 ? BIRD[5] : BIRD[Math.min(4, n)]; }
+function bird() { var n = solvedN(); return M.solved.magpie ? BIRD[6] : n >= E.base().length - 1 ? BIRD[5] : BIRD[Math.min(4, n)]; }
 function art(n) { return '<svg viewBox="0 0 320 200" aria-hidden="true">' + ART[n] + "</svg>"; }
 
 /* ---------- the tools ---------- */
@@ -75,7 +76,7 @@ function mark(s) { return T(s).replace(/\[\[([a-zA-Z0-9]+)\|([^\]]+)\]\]/g, func
 function tokens() { return G.got.map(function (k) { return C.facts[k][3]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }); }
 function chips(kind) {
   var t = tokens(), url = function (x) { return /^[\w.-]+\.example$|^\d+(\.\d+){3}$/.test(x); };
-  if (kind === "who") t = t.filter(url).concat(t.some(function (x) { return /@/.test(x); }) ? ["postbox.example"] : []); if (kind === "people") t = t.filter(function (x) { return /^[a-z0-9_]+$/.test(x); }); if (kind === "code") t = t.filter(function (x) { return /%[0-9A-F]{2}|=$/.test(x); }); if (kind === "web") t = t.filter(function (x) { return !/%[0-9A-F]{2}|=$/.test(x); });
+  if (kind === "who") t = t.filter(url).concat(t.some(function (x) { return /@/.test(x); }) ? ["postbox.example"] : []); if (kind === "people") t = t.filter(function (x) { return /^[a-z0-9_]+$/.test(x); }); /* secret writing goes into the decoder, everything else into the search */ var secret = function (x) { return /%[0-9A-F]{2}|=$/.test(x) || !!E.own(C.code, x); }; if (kind === "code") t = t.filter(secret); if (kind === "web") t = t.filter(function (x) { return !secret(x); });
   if (kind === "pass") t = t.filter(function (x) { return E.own(C.pass, x); }); if (kind === "code" && C.files) C.files.forEach(function (f) { var m = /[A-Za-z0-9+/]{24,}={0,2}/.exec(f.rows.map(function (r) { return T(r[1]); }).join(" ")); if (m && G.open["files:" + f.id] && t.indexOf(m[0]) < 0) t.push(m[0]); });
   return t.length ? '<div class="cy-chips"><small>' + L("Found so far:", "Đã tìm được:") + "</small>" + t.map(function (x) { return '<button type="button" class="chip" data-a="use:' + esc(x) + '">' + esc(x.length > 34 ? x.slice(0, 32) + "…" : x) + "</button>"; }).join("") + "</div>" : "";
 }
@@ -93,7 +94,7 @@ function sheetView(id) {
 }
 function photoView() {
   var p = current("photo"), tab = ui.ptab || "look", say = ui.say && ui.say[0] === p.id ? ui.say[1] : "";
-  return tabs("photo", items("photo"), p) + '<h3 class="cy-h">' + T(p.n) + '</h3><div class="cy-pic" data-a="nospot">' + art(p.art) + p.spots.map(function (s, i) { return '<button type="button" class="cy-spot' + (G.open["spot:" + p.id + i] ? " on" : ui.glow === "spot" + i ? " glow" : "") + '" style="left:' + s.x + "%;top:" + s.y + "%;--r:" + s.r + '%" data-a="spot:' + i + '" aria-label="' + T(s.n) + '"></button>'; }).join("") + '</div><p class="cy-say" aria-live="polite">' + (say || L("What stands out?", "Có gì đáng chú ý?")) + "</p>" +
+  return tabs("photo", items("photo"), p) + '<h3 class="cy-h">' + T(p.n) + '</h3><div class="cy-pic" data-a="nospot">' + (p.svg ? '<svg viewBox="0 0 320 200" aria-hidden="true">' + p.svg + "</svg>" : art(p.art)) + p.spots.map(function (s, i) { return '<button type="button" class="cy-spot' + (G.open["spot:" + p.id + i] ? " on" : ui.glow === "spot" + i ? " glow" : "") + '" style="left:' + s.x + "%;top:" + s.y + "%;--r:" + s.r + '%" data-a="spot:' + i + '" aria-label="' + T(s.n) + '"></button>'; }).join("") + '</div><p class="cy-say" aria-live="polite">' + (say || L("What stands out?", "Có gì đáng chú ý?")) + "</p>" +
     '<div class="cy-two"><div><h4>' + L("Data in the file", "Dữ liệu trong tệp") + "</h4><dl>" + p.meta.map(function (m) { return "<div><dt>" + T(m[0]) + "</dt><dd>" + (m[2] ? '<button type="button" class="cy-mark' + (got(m[2]) ? " on" : "") + '" data-a="pin:' + m[2] + '">' + T(m[1]) + "</button>" : T(m[1])) + "</dd></div>"; }).join("") + "</dl></div><div><h4>" + L("Reverse search", "Tìm kiếm ngược") + "</h4>" + (G.open["rev:" + p.id] ? "<p>" + mark(p.rev) + "</p>" : btn("rev", "🔄 " + L("Search with this picture", "Tìm bằng bức ảnh này"))) + "</div></div>";
 }
 function filesView() {
@@ -171,8 +172,10 @@ function pin(k, from) {
 function surprise() {
   var g = G; setTimeout(function () { if (G !== g || !$("cyOver").hidden) return; if (got(C.line.at) && G.line === null) tempt(); else if (E.due(G)) lure(); }, FX.on() ? 1100 : 0);
 }
+/* a stranger is in the line: two red bars run over the window */
+function breach() { if (!FX.on()) return; var d = document.createElement("div"); d.className = "cy-breach"; d.setAttribute("aria-hidden", "true"); d.innerHTML = "<i></i><i></i><b>" + L("UNKNOWN SIGNAL", "TÍN HIỆU LẠ") + "</b>"; $("cyStage").appendChild(d); setTimeout(function () { d.remove(); }, FX.dur(900)); }
 function lure() {
-  ui.again = lure; var b = C.bait; FX.sound("swoosh"); over('<div class="cy-lure"><i>' + b.ic + "</i><span><small>" + L("Incoming, for you", "Tin đến, gửi cho bạn") + "</small><b>" + T(b.who) + "</b></span></div><p>" + T(b.t) + '</p><div class="cy-col">' + E.order(C.id + "bait", 3).map(function (i) { return btn("bait:" + i, T(b.o[i][0]), "ghost"); }).join("") + "</div>");
+  if (ui.again !== lure) breach(); ui.again = lure; var b = C.bait; FX.sound("swoosh"); over('<div class="cy-lure"><i>' + b.ic + "</i><span><small>" + L("Incoming, for you", "Tin đến, gửi cho bạn") + "</small><b>" + T(b.who) + "</b></span></div><p>" + T(b.t) + '</p><div class="cy-col">' + E.order(C.id + "bait", 3).map(function (i) { return btn("bait:" + i, T(b.o[i][0]), "ghost"); }).join("") + "</div>");
 }
 /* a page of manga: speed lines, the partner's face and the thought. A tap ends it */
 function cut(im, big, small) {
@@ -214,12 +217,16 @@ function trace(good) {
 function reveal() {
   ui.again = reveal; over('<div class="cy-reveal">' + SHADOW + "<i></i></div><h3 class=\"cy-stamp good\">" + L("It was you!", "Chính là ngươi!") + '</h3><p class="cy-score"><b class="cy-who">' + T(C.q[C.who].o[0]) + '</b></p><p class="cy-mid">' + L("The report is on its way. But one last window opens on your screen…", "Báo cáo đang được gửi đi. Nhưng một cửa sổ cuối cùng bật lên trên màn hình bạn…") + '</p><div class="pbtns">' + btn("noduel", L("Straight to the result", "Xem ngay kết quả"), "ghost") + btn("duel", "⚔️ " + L("Stop the last attack", "Chặn đòn cuối"), "gold") + "</div>", "reveal");
 }
-var DU = null, wait = null;
-function load(f, ok) { if (window.CyberDuel) { ok(true); return; } if (wait) { wait.push(ok); return; } wait = [ok]; var e = document.createElement("script"); e.src = f; e.onload = e.onerror = function () { var w = wait; wait = null; w.forEach(function (x) { x(!!window.CyberDuel); }); }; document.head.appendChild(e); }
+var DU = null, FILES = {};
+/* a script that is needed only now; ok(true) when it is there, however often it is asked for */
+function load(f, ok) {
+  var x = FILES[f]; if (x === 1) { ok(true); return; } if (x) { x.push(ok); return; } x = FILES[f] = [ok]; var e = document.createElement("script"); e.src = f;
+  e.onload = function () { FILES[f] = 1; x.forEach(function (y) { y(true); }); }; e.onerror = function () { delete FILES[f]; e.remove(); x.forEach(function (y) { y(false); }); }; document.head.appendChild(e);
+}
 function duel() {
   var g = G; load("assets/cyber-duel.js", function (ok) {
-    if (G !== g || DU) return; if (!ok) { result(); return; } var o = $("cyOver"); o.hidden = false; $("cyFlash").hidden = true; ui.again = function () { if (DU) DU.draw(); };
-    DU = CyberDuel({ box: o, id: C.id, lvl: C.lvl, name: T(C.q[C.who].o[0]).split(",")[0], foe: SHADOW, me: K.pic(E.MATES[G.mate].im), calm: M.calm, FX: FX, L: L, T: T, done: function (h, calm) { DU = null; M.calm = calm; var was = earned(); if (h > 0) { M.duel[C.id] = Math.max(M.duel[C.id] || 0, calm ? Math.min(h, 2) : h); } keep(); result(); cheer(was); } });
+    if (G !== g || DU) return; if (!ok || !window.CyberDuel) { result(); return; } var o = $("cyOver"); o.hidden = false; $("cyFlash").hidden = true; ui.again = function () { if (DU) DU.draw(); };
+    DU = CyberDuel({ box: o, id: C.duel || C.id, lvl: C.lvl, name: T(C.q[C.who].o[0]).split(",")[0], foe: SHADOW, me: K.pic(E.MATES[G.mate].im), calm: M.calm, FX: FX, L: L, T: T, done: function (h, calm) { DU = null; M.calm = calm; var was = earned(); if (h > 0) { M.duel[C.id] = Math.max(M.duel[C.id] || 0, calm ? Math.min(h, 2) : h); } keep(); result(); cheer(was); } });
   });
 }
 function earned() { return E.MEDALS.map(function (m) { return !!m[3](M); }); }
@@ -229,14 +236,16 @@ function send() {
   var was = earned();
   var s = ui.score = E.finish(G, ui.ans, ui.proof, ui.shield); M.best[C.id] = Math.max(M.best[C.id] || 0, s.total); if (s.solved) { M.solved[C.id] = 1; if (!G.miss && !G.hints.length && !G.sent) M.clean[C.id] = 1; } if (G.bait) M.bait[C.id] = 1; G.sent = (G.sent || 0) + 1; keep(); FX.sound(s.solved ? "insight" : "lose"); ui.was = was; if (s.solved) reveal(); else { result(); cheer(was); }
 }
+/* what this episode has taken away from M., and the country breathing again after the last one */
+function piece() { return C.ep === 8 ? '<div class="cy-dawn">' + nation("end") + "<p><b>" + T(E.SAGA.done) + "</b></p></div>" : '<p class="cy-piece"><i>' + C.ic + "</i><span>" + L("Taken from M.’s machine: ", "Đã gỡ khỏi cỗ máy của M.: ") + "<b>" + T(C.piece) + "</b> · " + C.ep + "/8</span></p>"; }
 function result() {
   ui.again = result; var s = ui.score, full = s.total === 100, open = full || M.best[C.id] === 100, row = function (l, n, m) { return "<div><dt>" + l + "</dt><dd>" + n + (m ? "/" + m : "") + "</dd></div>"; };
   var pts = s.q.reduce(function (a, x) { return a + (x === 2 ? E.PTS.q : x ? E.PTS.weak : 0); }, 0);
   over(trace(s.solved) + '<h3 class="cy-stamp ' + (s.solved ? "good" : "") + '">' + (s.solved ? L("Case closed", "Đã phá án") : L("The trail goes cold", "Mất dấu")) + '</h3><p class="cy-score"><b>' + s.total + "</b>/100 · " + T(E.rank(s.total)) + "</p>" +
-    (s.solved ? C.end.map(function (p) { return "<p>" + T(p) + "</p>"; }).join("") + (bird() ? '<p class="cy-law">' + T(bird()) + "</p>" : "") : "<p>" + L("The police question the wrong person, and let them go with an apology. Your evidence is still on the desk: look again. (Each further report costs 5 points.)", "Cảnh sát thẩm vấn nhầm người, rồi thả ra kèm lời xin lỗi. Bằng chứng vẫn ở trên bàn: hãy xem lại. (Mỗi báo cáo gửi thêm mất 5 điểm.)") + "</p>") +
+    (s.solved ? C.end.map(function (p) { return "<p>" + T(p) + "</p>"; }).join("") + (C.ep ? piece() : bird() ? '<p class="cy-law">' + T(bird()) + "</p>" : "") : "<p>" + L("The police question the wrong person, and let them go with an apology. Your evidence is still on the desk: look again. (Each further report costs 5 points.)", "Cảnh sát thẩm vấn nhầm người, rồi thả ra kèm lời xin lỗi. Bằng chứng vẫn ở trên bàn: hãy xem lại. (Mỗi báo cáo gửi thêm mất 5 điểm.)") + "</p>") +
     '<dl class="cy-sum">' + row(L("Answers and proof", "Câu trả lời và bằng chứng"), pts, 60) + row("🛡️ " + L("Protection", "Bảo vệ"), s.shield, 15) + row("⚖️ " + L("Within the law", "Đúng luật"), s.law, 10) + row("🧤 " + L("Careful hands", "Cẩn thận"), s.care, 15) + (s.hints ? row("💡 " + L("Hints", "Gợi ý"), "−" + s.hints) : "") + (s.again ? row("📤 " + L("Earlier reports", "Các báo cáo trước"), "−" + s.again) : "") + (s.solved ? row("⚔️ " + L("Last attack", "Đòn cuối"), M.duel[C.id] ? "❤️".repeat(M.duel[C.id]) : "–") : "") + "</dl>" +
     "<h4>" + L("Your answers", "Câu trả lời của bạn") + '</h4><ul class="cy-rev">' + C.q.map(function (q, i) { var x = s.q[i]; return '<li class="' + (x === 2 ? "ok" : x ? "half" : "no") + '"><b>' + (x ? "✓ " : "✗ ") + T(q.q) + "</b> " + (open ? "<b>" + T(q.o[0]) + ".</b> " + T(q.w) : x === 2 ? L("Right, and proved.", "Đúng, và đã chứng minh.") : x ? L("Right, but this evidence does not prove it. ", "Đúng, nhưng bằng chứng này chưa chứng minh được. ") + T(q.look) : T(q.look)) + "</li>"; }).join("") + "</ul>" + (open ? "" : '<p class="cy-seal">🔏 ' + L("The full solution is opened at 100 points.", "Lời giải đầy đủ mở ra khi bạn đạt 100 điểm.") + "</p>") +
-    "<h4>🛡️ " + L("Your protections", "Cách bảo vệ bạn chọn") + '</h4><ul class="cy-rev">' + ui.shield.map(function (i) { var x = C.shield[i]; return '<li class="' + (x.ok ? "ok" : "no") + '"><b>' + (x.ok ? "✓ " : "✗ ") + T(x.t) + ".</b> " + T(x.w) + "</li>"; }).join("") + "</ul><h4>📘 " + L("What this case teaches", "Vụ án này dạy điều gì") + '</h4><div class="cy-notes">' + C.notes.map(function (n) { return note(n); }).join("") + '</div><div class="pbtns">' + (full ? "" : btn("shut", L("Back to the desk", "Về bàn làm việc"), "ghost")) + (s.solved ? btn("duel", "⚔️ " + L("Duel", "Đấu"), "ghost") : "") + btn("again", "↻ " + L("Start this case afresh", "Làm lại từ đầu"), "ghost") + btn("home", L("All cases", "Tất cả vụ án"), "gold") + "</div>");
+    "<h4>🛡️ " + L("Your protections", "Cách bảo vệ bạn chọn") + '</h4><ul class="cy-rev">' + ui.shield.map(function (i) { var x = C.shield[i]; return '<li class="' + (x.ok ? "ok" : "no") + '"><b>' + (x.ok ? "✓ " : "✗ ") + T(x.t) + ".</b> " + T(x.w) + "</li>"; }).join("") + "</ul><h4>📘 " + L("What this case teaches", "Vụ án này dạy điều gì") + '</h4><div class="cy-notes">' + C.notes.map(function (n) { return note(n); }).join("") + '</div><div class="pbtns">' + (full ? "" : btn("shut", L("Back to the desk", "Về bàn làm việc"), "ghost")) + (s.solved ? btn("duel", "⚔️ " + L("Duel", "Đấu"), "ghost") : "") + btn("again", "↻ " + L("Start this case afresh", "Làm lại từ đầu"), "ghost") + (C.ep && C.ep < 8 && s.solved ? btn("home", L("All cases", "Tất cả vụ án"), "ghost") + btn("nextep", L("Episode ", "Tập ") + (C.ep + 1) + " →", "gold") : btn("home", L("All cases", "Tất cả vụ án"), "gold")) + "</div>");
 }
 
 /* ---------- the menu, the handbook and the drill ---------- */
@@ -247,25 +256,53 @@ function note(n) { var x = E.NOTES[n], on = !!M.done[n]; return '<details class=
 var BK = { hub: 0, note: null };
 function lit(h) { return h[3].filter(function (n) { return M.done[n]; }).length; }
 function spot(i) { var a = (i * 45 - 90) * Math.PI / 180; return [50 + 37 * Math.cos(a), 50 + 37 * Math.sin(a)]; }
-function book() {
-  var H = E.HUBS, all = Object.keys(E.NOTES).length, d = H.reduce(function (s, h) { return s + lit(h); }, 0), h = H[BK.hub], k = h[3].indexOf(BK.note) > -1 ? BK.note : h[3].filter(function (n) { return !M.done[n]; })[0] || h[3][0], x = E.NOTES[k], on = !!M.done[k];
-  var net = H.map(function (y, i) { var p = spot(i), n = lit(y); return '<path class="' + (n ? "lit" : "") + (i === BK.hub ? " on" : "") + '" d="M50 50L' + p[0].toFixed(1) + " " + p[1].toFixed(1) + '"/>'; }).join("") + H.map(function (y, i) { var a = spot(i), b = spot((i + 1) % 8); return '<path class="r" d="M' + a[0].toFixed(1) + " " + a[1].toFixed(1) + "L" + b[0].toFixed(1) + " " + b[1].toFixed(1) + '"/>'; }).join("");
-  return '<div class="cy-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + net + '</svg><button type="button" class="cy-home" data-a="next" title="' + L("What next?", "Làm gì tiếp?") + '" aria-label="' + L("Show something that is not done yet", "Cho xem một việc chưa làm") + '"><i>🏠</i><b>' + d + "/" + all + "</b></button>" +
-    H.map(function (y, i) { var p = spot(i), n = lit(y); return '<button type="button" class="cy-hub' + (n === y[3].length ? " full" : "") + '" style="left:' + p[0].toFixed(1) + "%;top:" + p[1].toFixed(1) + '%" data-a="hub:' + i + '" aria-pressed="' + (i === BK.hub) + '"><i>' + y[0] + "</i><b>" + T(y[1]) + '</b><span aria-label="' + n + "/" + y[3].length + '">' + y[3].map(function (q) { return "<u" + (M.done[q] ? ' class="on"' : "") + "></u>"; }).join("") + "</span></button>"; }).join("") + "</div>" +
-    '<div class="cy-leaf"><p class="cy-hubt"><b>' + h[0] + " " + T(h[1]) + "</b> " + T(h[2]) + '</p><div class="cy-pages" role="group">' + h[3].map(function (q) { return '<button type="button" data-a="leaf:' + q + '" aria-pressed="' + (q === k) + '"' + (M.done[q] ? ' class="done"' : "") + "><i>" + E.NOTES[q][0] + "</i> " + T(E.NOTES[q][1]) + "</button>"; }).join("") + '</div><article class="cy-lcard"><h3><i>' + x[0] + "</i> " + T(x[1]) + '</h3><p class="cy-like">' + T(E.LIKE[k]) + "</p><p>" + T(x[2]) + '</p><label><input type="checkbox" data-done="' + k + '"' + (on ? " checked" : "") + "> <span><b>" + L("Do this today:", "Làm ngay hôm nay:") + "</b> " + T(x[3]) + "</span></label></article></div>";
+/* thin line drawings instead of pictures: envelope, key, eye, mask, magnifier, parcel, scales, shield */
+var LINE = ["M3 6h18v12H3zM3 7l9 7 9-7", "M12 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 12h9v3M17 12v2.500", "M2 12q10-13 20 0-10 13-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "M4 5q8 3 16 0v7q-2 8-8 8t-8-8zM7.500 11h3M13.500 11h3M9 15.500q3 1.500 6 0", "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM14.500 14.500L21 21", "M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8", "M12 4v16M7 20h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z", "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v8M8 12h8"];
+function two(n) { return (n < 10 ? "0" : "") + n; }
+function nodes() {
+  return E.HUBS.map(function (y, i) { var p = spot(i), n = lit(y); return '<button type="button" class="cy-hub' + (n === y[3].length ? " full" : "") + '" style="left:' + p[0].toFixed(1) + "%;top:" + p[1].toFixed(1) + '%" data-a="hub:' + i + '" aria-pressed="' + (i === BK.hub) + '" aria-label="' + T(y[1]) + ", " + n + "/" + y[3].length + '"><i><svg viewBox="0 0 24 24"><path d="' + LINE[i] + '"/></svg></i><b>' + T(y[1]) + "</b><small>" + n + "/" + y[3].length + "</small></button>"; }).join("");
 }
-function books() { document.querySelectorAll(".cy-book").forEach(function (b) { put(b, book()); }); }
+function chosen() { var h = E.HUBS[BK.hub]; return h[3].indexOf(BK.note) > -1 ? BK.note : h[3].filter(function (n) { return !M.done[n]; })[0] || h[3][0]; }
+function leaf() {
+  var h = E.HUBS[BK.hub], k = chosen(), x = E.NOTES[k], on = !!M.done[k], num = function (q) { return two(BK.hub + 1) + "." + (h[3].indexOf(q) + 1); };
+  return '<p class="cy-hubt"><small>' + L("Node ", "Nút ") + two(BK.hub + 1) + " / 08</small><b>" + T(h[1]) + "</b><span>" + T(h[2]) + '</span></p><div class="cy-pages" role="group">' + h[3].map(function (q) { return '<button type="button" data-a="leaf:' + q + '" aria-pressed="' + (q === k) + '"' + (M.done[q] ? ' class="done"' : "") + "><i>" + num(q) + "</i>" + T(E.NOTES[q][1]) + "</button>"; }).join("") + '</div><article class="cy-lcard"><h3><i>' + num(k) + "</i>" + T(x[1]) + '</h3><p class="cy-like">' + T(E.LIKE[k]) + "</p><p>" + T(x[2]) + '</p><label><input type="checkbox" data-done="' + k + '"' + (on ? " checked" : "") + "> <span><b>" + L("Do this today:", "Làm ngay hôm nay:") + "</b> " + T(x[3]) + "</span></label></article>";
+}
+var NETS = [];
+/* front: bring the chosen hub to the front. Each copy of the handbook keeps its frame; only what has changed is drawn anew */
+function books(front) {
+  var all = Object.keys(E.NOTES).length, d = Object.keys(E.NOTES).filter(function (n) { return M.done[n]; }).length; NETS = NETS.filter(function (n) { if (n.net.alive()) return true; n.net.stop(); return false; });
+  document.querySelectorAll(".cy-book").forEach(function (b) {
+    if (!b.firstChild) b.innerHTML = '<div class="cy-hud"><b></b><span></span><button type="button" data-a="next"></button><i><u></u></i></div><div class="cy-map"><i class="cy-sweep"></i><canvas aria-hidden="true"></canvas><div class="cy-nodes"></div></div><div class="cy-leaf"></div>';
+    var u = b.firstChild; u.children[0].textContent = L("Knowledge network", "Mạng lưới tri thức"); u.children[1].textContent = d + "/" + all + " " + L("nodes secured", "nút đã bảo vệ"); u.children[2].textContent = L("What next?", "Làm gì tiếp?"); u.querySelector("u").style.transform = "scaleX(" + d / all + ")";
+    put(b.querySelector(".cy-nodes"), nodes()); put(b.querySelector(".cy-leaf"), leaf()); var n = NETS.filter(function (x) { return x.b === b; })[0]; if (n) n.net.update(front); else if (window.CyberNet && b.offsetWidth) { n = { b: b, net: CyberNet({ map: b.querySelector(".cy-map"), lite: FX.lite, moving: function () { return FX.settings.anim !== false && !matchMedia("(prefers-reduced-motion:reduce)").matches; }, leaf: function (id) { BK = { hub: E.HUBS.findIndex(function (h) { return h[3].indexOf(id) > -1; }), note: id }; FX.sound("turn"); books(true); }, data: function () { return { hub: BK.hub, note: chosen(), hubs: E.HUBS.map(function (h) { return { pages: h[3].map(function (q) { return { id: q, name: T(E.NOTES[q][1]), on: !!M.done[q] }; }) }; }) }; } }) }; NETS.push(n); n.net.update(true); }
+  });
+}
+function net() { if (!window.CyberNet) load("assets/cyber-net.js", function (ok) { if (ok) books(true); }); }
 function hero(c) {
   var P = [[40, 150], [110, 70], [170, 165], [250, 95], [320, 170], [395, 55], [470, 140], [545, 80], [620, 160], [700, 60], [765, 130]];
   return '<svg class="cy-net" viewBox="0 0 800 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M40 150L110 70L170 165L250 95L320 170L395 55L470 140L545 80L620 160L700 60L765 130M110 70L250 95L395 55L545 80L700 60M40 150L170 165L320 170L470 140L620 160L765 130"/>' + P.map(function (p, i) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i % 3 ? 4 : 6) + '"/>'; }).join("") + "</svg>" + [0, 1, 2, 3].map(function (i) { return '<i class="cy-blip b' + i + '"></i>'; }).join("") + '<div class="cy-foe">' + SHADOW + '</div><div class="cy-cap"><b>' + c.ic + " " + T(c.n) + "</b><p>" + T(c.sum) + "</p><small>" + "★".repeat(c.lvl) + " · 📘 " + T(c.teach) + "</small></div>";
 }
+/* the country as M. sees it: eight places, joined by lines. Red: still in M.'s hands; light: saved */
+var LAND = '<path class="land" d="M72 6q9-3 16 3l5 9-6 6-9-1-5 5-6-4-1-9zM65 32l7-3 4 5-3 10 1 8-4 10-8 3-9 1-3 5-9 0-8 5-9-1-2-4 8-4 9-2 8-1 7-6 5-10zM36 72l9-3 6 2-6 5-8 2zM16 72l8-3 5 4-2 9-5 8-6-3-3-8z"/>';
+/* id: two maps can stand on the page, and a pattern of a hidden picture is not drawn: each brings its own */
+function nation(id) {
+  var S = saga(), cur = S.filter(function (c) { return !M.solved[c.id]; })[0], way = S.map(function (c) { return c.place.join(" "); });
+  return '<svg class="cy-nation' + (M.solved.s8 ? " calm" : "") + '" viewBox="0 0 104 100" aria-hidden="true"><defs><pattern id="cyg-' + id + '" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55"/></pattern></defs>' + LAND.replace('class="land"', 'class="land" style="fill:url(#cyg-' + id + ')"') + '<path class="way" d="M' + way.join("L") + '"/>' + S.map(function (c) { var on = M.solved[c.id], now = c === cur; return '<g class="' + (on ? "ok" : now ? "now" : "far") + '" transform="translate(' + c.place.join(" ") + ')">' + (now || on ? '<circle class="wave" r="3"/>' : "") + '<circle class="pt" r="' + (now ? 2.4 : 1.8) + '"/></g>'; }).join("") + "</svg>";
+}
+function saga() { return E.CASES.filter(function (c) { return c.ep; }); }
+var DAYS = [67, 53, 40, 28, 21, 13, 6, 0];
+function series(c) {
+  var S = saga(), won = S.filter(function (x) { return M.solved[x.id]; }).length, cur = c.ep ? c : S[Math.min(7, won)], left = won === 8 ? null : DAYS[won];
+  return '<section class="cy-saga"><div class="cy-smap">' + nation("menu") + '<div class="cy-count2"><b>' + (left === null ? "✓" : left ? left : "18:00") + "</b><small>" + (left === null ? L("the country is safe", "đất nước an toàn") : left ? L("days until 20 March", "ngày nữa đến 20 tháng 3") : L("today", "hôm nay")) + '</small></div><div class="cy-machine"><b>' + L("M.’s machine", "Cỗ máy của M.") + "</b>" + S.map(function (x) { var on = M.solved[x.id]; return '<span class="' + (on ? "on" : "") + '">' + (on ? "✓ " + T(x.piece) : "?") + "</span>"; }).join("") + '</div></div><div class="cy-sbody"><small class="cy-tag">' + L("A story in eight episodes", "Câu chuyện tám tập") + "</small><h2>" + T(E.SAGA.n) + "</h2><p>" + T(won === 8 ? E.SAGA.done : E.SAGA.sum) + '</p><div class="cy-eps">' + S.map(function (x) {
+    var k = locked(x), b = M.best[x.id]; return '<button type="button" data-a="case:' + x.id + '" aria-pressed="' + (x === c) + '"' + (k ? " disabled" : "") + ' class="' + (M.solved[x.id] ? "won" : "") + '"><i>' + (k ? "🔒" : x.ic) + "</i><span><b>" + x.ep + ". " + (k ? "· · ·" : T(x.n)) + "</b><small>" + T(x.date) + (b !== undefined ? " · " + b + "/100" : k ? "" : " · " + "★".repeat(x.lvl)) + "</small></span></button>"; }).join("") + "</div>" + (c.ep ? '<div class="cy-epcard"><p><b>' + c.ic + " " + T(c.n) + ".</b> " + T(c.sum) + "</p><small>📘 " + T(c.teach) + "</small></div>" + gobar(c) : '<div class="cy-go">' + btn("case:" + cur.id, "▶ " + (won === 8 ? L("Play an episode again", "Chơi lại một tập") : won ? L("Go on with episode ", "Tiếp tục tập ") + cur.ep : L("Begin the series", "Bắt đầu loạt truyện")), "cy-play") + "</div>") + "</div></section>";
+}
+function gobar(c) { var going = M.open[c.id] && (M.open[c.id].got || []).length; return '<div class="cy-go">' + btn("play", waiting === c.id ? "📡 " + L("Loading…", "Đang tải…") : "▶ " + (going ? L("Continue the case", "Tiếp tục vụ án") : c.ep ? L("Start episode ", "Bắt đầu tập ") + c.ep : L("Open the case", "Mở vụ án")), "cy-play", waiting ? " disabled" : "") + (going ? btn("anew", "↻ " + L("Start afresh", "Làm lại từ đầu"), "ghost") : "") + "</div>" + (going ? "" : '<h2 class="cy-h2">' + L("Who sits beside you?", "Ai ngồi cạnh bạn?") + "</h2>" + mates()); }
 function mates() { return '<div class="cy-mates" role="group" aria-label="' + L("Partner", "Cộng sự") + '">' + Object.keys(E.MATES).map(function (k) { var m = E.MATES[k]; return '<button type="button" data-a="mate:' + k + '" aria-pressed="' + (M.mate === k) + '">' + K.pic(m.im) + "<span><b>" + T(m.n) + ": " + T(m.s) + "</b><small>" + T(m.d) + "</small></span></button>"; }).join("") + "</div>"; }
 function medals() { var h = earned(); return '<p class="cy-prog"><b>' + T(E.titleOf(M)) + "</b> · " + h.filter(Boolean).length + "/" + h.length + " " + L("medals", "huy chương") + '</p><div class="cy-medals">' + E.MEDALS.map(function (m, i) { return '<div class="' + (h[i] ? "on" : "") + '"><i aria-hidden="true">' + m[0] + "</i><b>" + T(m[1]) + "</b><small>" + (h[i] ? "✓ " : "") + T(m[2]) + "</small></div>"; }).join("") + "</div>"; }
 function menu() {
-  if (G) return; var c = E.of(M.pick); if (locked(c)) c = E.CASES[0], M.pick = c.id; var going = M.open[c.id] && (M.open[c.id].got || []).length;
-  $("cyHero").hidden = false; put($("cyHero"), hero(c));
-  put($("cySetup"), '<div class="cy-cases">' + E.CASES.map(function (x) { var k = locked(x), b = M.best[x.id]; return '<button type="button" class="cy-case" data-a="case:' + x.id + '" aria-pressed="' + (x === c) + '"' + (k ? " disabled" : "") + ">" + K.pic(x.img) + "<span><b>" + (k ? "🔒 " : "") + T(x.n) + "</b><small>" + (k ? L("Solve any three cases first", "Hãy phá ba vụ bất kỳ trước") : T(x.teach)) + "</small><em>" + "★".repeat(x.lvl) + (b !== undefined ? " · " + (M.solved[x.id] ? "✓ " : "") + b + "/100" : "") + "</em></span></button>"; }).join("") + "</div>" +
-    '<div class="cy-go">' + btn("play", "▶ " + (going ? L("Continue the case", "Tiếp tục vụ án") : L("Open the case", "Mở vụ án")), "cy-play") + (going ? btn("anew", "↻ " + L("Start afresh", "Làm lại từ đầu"), "ghost") : "") + "</div>" + (going ? "" : "<h2>" + L("Who sits beside you?", "Ai ngồi cạnh bạn?") + "</h2>" + mates()) + (bird() ? '<p class="cy-birds">' + T(bird()) + "</p>" : ""));
+  if (G) return; var c = E.of(M.pick); if (locked(c)) { c = c.ep ? E.of("s1") : E.CASES[0]; M.pick = c.id; }
+  $("cyHero").hidden = false; put($("cyHero"), hero(c)); put($("cySaga"), series(c));
+  put($("cySetup"), "<h2>" + L("Eight single cases", "Tám vụ lẻ") + '</h2><div class="cy-cases">' + E.base().map(function (x) { var k = locked(x), b = M.best[x.id]; return '<button type="button" class="cy-case" data-a="case:' + x.id + '" aria-pressed="' + (x === c) + '"' + (k ? " disabled" : "") + ">" + K.pic(x.img) + "<span><b>" + (k ? "🔒 " : "") + T(x.n) + "</b><small>" + (k ? L("Solve any three cases first", "Hãy phá ba vụ bất kỳ trước") : T(x.teach)) + "</small><em>" + "★".repeat(x.lvl) + (b !== undefined ? " · " + (M.solved[x.id] ? "✓ " : "") + b + "/100" : "") + "</em></span></button>"; }).join("") + "</div>" + (c.ep ? "" : gobar(c)) + (bird() ? '<p class="cy-birds">' + T(bird()) + "</p>" : ""));
   put($("cyMedals"), medals()); books(); drill(); levers();
 }
 var DR = null;
@@ -298,20 +335,28 @@ function startLevers() {
 function pull(k) { if (!LV || LV.said) return; LV.said = k; if (k === E.LINES[LV.list[LV.i]][1]) { LV.ok++; FX.sound("ready"); } else FX.sound("robbed"); levers(); }
 function nextLever() { LV.i++; LV.said = null; if (LV.i >= LV.list.length) { var was = earned(); M.lever = Math.max(M.lever, LV.ok); keep(); cheer(was); put($("cyMedals"), medals()); } levers(); }
 
+/* a title that is being decrypted: every letter falls into its place. The real words are there from the start for screen readers */
+function crack(el) {
+  if (!el || !FX.on()) return; var t = el.textContent, G_ = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&", n = 0, max = 18; el.setAttribute("aria-label", t);
+  (function step() { if (!el.isConnected) return; var k = Math.floor(n / max * t.length); el.textContent = n >= max ? t : t.slice(0, k) + t.slice(k).replace(/[^\s]/g, function () { return G_[Math.floor(Math.random() * G_.length)]; }); if (n++ < max) setTimeout(step, FX.dur(38)); })();
+}
 /* the desk starts up and the telephone rings; a tap goes straight on */
 function opening() {
   ui.again = opening; var m = E.MATES[G.mate], l = ["AGASA-OS 4.8.6.9", L("network: isolated ✓", "mạng: đã cách ly ✓"), L("police line: open ✓", "đường dây cảnh sát: đã mở ✓"), L("partner: ", "cộng sự: ") + T(m.n) + " ✓"];
-  over('<div class="cy-boot"><pre aria-hidden="true">' + l.map(function (x, i) { return '<span style="--n:' + i + '">&gt; ' + x + "</span>"; }).join("") + '</pre><div class="cy-call">' + K.pic(C.img) + "<span><small>📡 " + L("Incoming case", "Vụ án mới") + " · " + "★".repeat(C.lvl) + "</small><b>" + C.ic + " " + T(C.n) + "</b><em>" + T(C.sum) + '</em></span></div></div><div class="pbtns">' + btn("shut", "📞 " + L("Take the case", "Nhận vụ án"), "gold") + "</div>", "open"); $("cyOver").querySelector(".gold").focus({ preventScroll: true });
+  over('<div class="cy-boot"><pre aria-hidden="true">' + l.map(function (x, i) { return '<span style="--n:' + i + '">&gt; ' + x + "</span>"; }).join("") + '</pre><div class="cy-call">' + K.pic(C.img) + "<span><small>📡 " + (C.ep ? T(E.SAGA.n) + " · " + L("Episode ", "Tập ") + C.ep + "/8 · " + T(C.date) : L("Incoming case", "Vụ án mới")) + " · " + "★".repeat(C.lvl) + "</small><b>" + C.ic + " " + T(C.n) + "</b><em>" + T(C.sum) + '</em></span></div></div><div class="pbtns">' + btn("shut", "📞 " + L("Take the case", "Nhận vụ án"), "gold") + "</div>", "open"); $("cyOver").querySelector(".gold").focus({ preventScroll: true }); setTimeout(function () { crack($("cyOver").querySelector(".cy-call b")); }, FX.on() ? FX.dur(1000) : 0);
 }
 
 /* ---------- opening and leaving a case ---------- */
+var waiting = "";
 function play(anew) {
-  C = E.of(M.pick); if (locked(C)) return; if (DU) { DU.stop(); DU = null; } G = anew ? E.start(C.id, M.mate) : sound(C.id); if (!G.got.length && !G.sent && !G.used) G.mate = M.mate;  M.open[C.id] = G; keep();
+  var c = E.of(M.pick); if (locked(c)) return;
+  if (!c.facts) { if (waiting) return; waiting = c.id; menu(); load(c.file, function (ok) { var same = waiting === c.id && M.pick === c.id; waiting = ""; if (ok && c.facts && same && !G) play(anew); else { menu(); if (!ok) toastMedal("📡 " + L("The episode could not be loaded. Check your connection and try again.", "Không tải được tập này. Hãy kiểm tra kết nối rồi thử lại.")); } }); return; }
+  C = c; if (DU) { DU.stop(); DU = null; } G = anew ? E.start(C.id, M.mate) : sound(C.id); if (!G.got.length && !G.sent && !G.used) G.mate = M.mate;  M.open[C.id] = G; keep();
   ui = { app: "brief", item: {}, text: {}, sel: null, kind: "b64", step: 0, ans: [], proof: [], shield: [], again: null }; $("cyWin").dataset.app = ""; $("cyStage").classList.remove("idle"); over("");
-  if (!K.on()) K.enter($("cyStage"), { pages: pages, music: function () { return "cyber"; }, changed: function () { if (G) render(); }, onLeave: function () { if (DU) { DU.stop(); DU = null; } $("cyStage").classList.add("idle"); G = C = null; over(""); $("cyFlash").hidden = true; menu(); $("cySetup").scrollIntoView({ block: "start" }); } });
+  if (!K.on()) K.enter($("cyStage"), { pages: pages, music: function () { return "cyber"; }, changed: function () { if (G) render(); }, onLeave: function () { if (DU) { DU.stop(); DU = null; } $("cyStage").classList.add("idle"); G = C = null; over(""); $("cyFlash").hidden = true; menu(); $(E.of(M.pick).ep ? "cySaga" : "cySetup").scrollIntoView({ block: "start" }); } });
   $("cyHero").hidden = true; render(); $("cyWin").focus({ preventScroll: true }); FX.sound("draw"); if (!G.got.length) opening(); load("assets/cyber-duel.js", function () {});
 }
-function pages() { return [{ l: L("Handbook", "Cẩm nang"), h: function () { return '<div class="cy-book">' + book() + "</div>"; } }, { l: L("How to play", "Cách chơi"), h: function () { return $("cyRules").innerHTML; } }]; }
+function pages() { return [{ l: L("Handbook", "Cẩm nang"), h: function () { setTimeout(function () { books(true); net(); }, 0); return '<div class="cy-book"></div>'; } }, { l: L("How to play", "Cách chơi"), h: function () { return $("cyRules").innerHTML; } }]; }
 
 /* ---------- clicks, keys and forms ---------- */
 function run(kind, v) {
@@ -319,10 +364,10 @@ function run(kind, v) {
 }
 $("cyStage").addEventListener("submit", function (e) { e.preventDefault(); if (G) run(e.target.dataset.f, $("cyIn").value); });
 document.addEventListener("click", function (e) {
-  var b = e.target.closest && e.target.closest("#cyStage [data-a],#cySetup [data-a],#cyDrill [data-a],#cyLever [data-a],#cyBook [data-a]"); if (!b || b.disabled) return; var p = b.dataset.a, i = p.indexOf(":"), a = i < 0 ? p : p.slice(0, i), v = i < 0 ? "" : p.slice(i + 1), inp = $("cyIn"), s;
-  if (a === "case") { M.pick = v; keep(); menu(); } else if (a === "play") play(); else if (a === "anew") { if (b.dataset.sure) play(true); else { b.dataset.sure = 1; b.textContent = L("Really? Your evidence will be gone", "Chắc chứ? Bằng chứng sẽ mất"); } }
-  else if (a === "mate") { M.mate = v; keep(); FX.sound("turn"); menu(); } else if (a === "drill" || a === "daily") startDrill(a === "daily"); else if (a === "stopdrill") { DR = null; menu(); } else if (a === "say") { DR.said = +v; if (DR.said === E.DRILL[DR.list[DR.i]][3]) { DR.ok++; FX.sound("ready"); } else FX.sound("robbed"); drill(); } else if (a === "more") more(); else if (a === "hub") { BK = { hub: +v, note: null }; FX.sound("turn"); books(); } else if (a === "leaf") { BK.note = v; FX.sound("turn"); books(); }
-  else if (a === "next") { var open_ = Object.keys(E.NOTES).filter(function (n) { return !M.done[n] && n !== BK.note; }), nx = open_[Math.floor(Math.random() * open_.length)]; if (nx) { BK = { hub: E.HUBS.findIndex(function (h) { return h[3].indexOf(nx) > -1; }), note: nx }; FX.sound("ability"); books(); } }
+  var b = e.target.closest && e.target.closest("#cyStage [data-a],#cySetup [data-a],#cySaga [data-a],#cyDrill [data-a],#cyLever [data-a],#cyBook [data-a]"); if (!b || b.disabled) return; var p = b.dataset.a, i = p.indexOf(":"), a = i < 0 ? p : p.slice(0, i), v = i < 0 ? "" : p.slice(i + 1), inp = $("cyIn"), s;
+  if (a === "case") { M.pick = v; keep(); FX.sound("turn"); menu(); if (E.of(v).ep) load(E.of(v).file, function () {}); } else if (a === "play") play(); else if (a === "anew") { if (b.dataset.sure) play(true); else { b.dataset.sure = 1; b.textContent = L("Really? Your evidence will be gone", "Chắc chứ? Bằng chứng sẽ mất"); } }
+  else if (a === "mate") { M.mate = v; keep(); FX.sound("turn"); menu(); } else if (a === "drill" || a === "daily") startDrill(a === "daily"); else if (a === "stopdrill") { DR = null; menu(); } else if (a === "say") { DR.said = +v; if (DR.said === E.DRILL[DR.list[DR.i]][3]) { DR.ok++; FX.sound("ready"); } else FX.sound("robbed"); drill(); } else if (a === "more") more(); else if (a === "hub") { BK = { hub: +v, note: null }; FX.sound("turn"); books(true); } else if (a === "leaf") { BK.note = v; FX.sound("turn"); books(); }
+  else if (a === "next") { var open_ = Object.keys(E.NOTES).filter(function (n) { return !M.done[n] && n !== BK.note; }), nx = open_[Math.floor(Math.random() * open_.length)]; if (nx) { BK = { hub: E.HUBS.findIndex(function (h) { return h[3].indexOf(nx) > -1; }), note: nx }; FX.sound("ability"); books(true); } }
   else if (a === "lever") startLevers(); else if (a === "pull") pull(v); else if (a === "nextlever") nextLever(); else if (a === "stoplever") { LV = null; menu(); }
   if (!G) return;
   if (a === "app") go(v); else if (a === "item") { ui.item[ui.app] = v; go(ui.app); } else if (a === "pin") pin(v, b);
@@ -332,7 +377,7 @@ document.addEventListener("click", function (e) {
   else if (a === "nospot") { ui.say = [current("photo").id, L("Nothing special here.", "Chỗ này không có gì đặc biệt.")]; render(); }
   else if (a === "rev") { G.open["rev:" + current("photo").id] = 1; keep(); FX.sound("turn"); render(); }
   else if (a === "cmp") { G.open["cmp:" + v] = 1; keep(); var f = C.files.filter(function (x) { return x.id === v; })[0]; if (f.k && !got(f.k)) pin(f.k, b); else render(); }
-  else if (a === "use") { if (inp) { inp.value = ui.app === "web" && / /.test(v) ? '"' + v + '"' : v; if (ui.app === "code") ui.kind = /%[0-9A-F]{2}/.test(v) ? "url" : ui.kind === "url" ? "b64" : ui.kind; run(ui.app, inp.value); } }
+  else if (a === "use") { if (inp) { inp.value = ui.app === "web" && / /.test(v) ? '"' + v + '"' : v; if (ui.app === "code" && /%[0-9A-F]{2}/.test(v)) ui.kind = "url";  run(ui.app, inp.value); } }
   else if (a === "op") { var t = inp.value.trim(); inp.value = v === "q" ? '"' + t.replace(/"/g, "") + '"' : v === "site" ? (t ? t + " " : "") + "site:" : v === "pdf" ? (t ? t + " " : "") + "filetype:pdf" : (t ? t + " " : "") + "-"; inp.focus(); if (v === "q" && t || v === "pdf" && t) run("web", inp.value); else if (v === "q") inp.setSelectionRange(1, 1); }
   else if (a === "open") { ui.page = C.pages.concat(E.COMMON).filter(function (x) { return x.u === v; })[0]; G.open["web:" + v] = 1; keep(); render(); $("cyWin").scrollTop = 0; } else if (a === "results") { ui.page = null; render(); }
   else if (a === "kind") { ui.kind = v; if (inp.value.trim()) ui.code = inp.value.trim(); render(); } else if (a === "ask") { G.open["ask:" + current("chat").id + ":" + v] = 1; keep(); FX.sound("turn"); render(); s = $("cyWin").querySelector(".cy-chat p:last-child"); if (s) s.scrollIntoView({ block: "nearest" }); }
@@ -342,7 +387,7 @@ document.addEventListener("click", function (e) {
   else if (a === "report") { ui.step = 0; report(); } else if (a === "shut") { ui.again = null; over(""); render(); if (G.got.length) surprise(); } else if (a === "step") { ui.step += +v; report(); } else if (a === "ans") { ui.ans[ui.step] = +v; report(); } else if (a === "proof") { ui.proof[ui.step] = ui.proof[ui.step] === v ? undefined : v; report(); }
   else if (a === "shield") { var n = ui.shield.indexOf(+v); if (n > -1) ui.shield.splice(n, 1); else if (ui.shield.length < 3) ui.shield.push(+v); report(); } else if (a === "send") { if (ui.shield.length === 3) send(); }
   else if (a === "line") { var o = C.line.o[+v]; G.line = !!o[1]; keep(); FX.sound(o[1] ? "ready" : "robbed"); ui.again = null; over('<i class="cy-big" aria-hidden="true">' + (o[1] ? "👍" : "🚫") + "</i><p>" + T(o[2]) + '</p><div class="pbtns">' + btn("shut", L("Go on", "Tiếp tục"), "gold") + "</div>"); }
-  else if (a === "again") play(true); else if (a === "home") K.leave();
+  else if (a === "nextep") { var nx_ = "s" + (C.ep + 1); K.leave(); M.pick = nx_; keep(); play(); } else if (a === "again") play(true); else if (a === "home") K.leave();
 });
 document.addEventListener("change", function (e) {
   var n = e.target.dataset && e.target.dataset.done; if (!n || !E.own(E.NOTES, n)) return; var was = earned(); if (e.target.checked) { M.done[n] = 1; FX.sound("badge"); } else delete M.done[n]; keep();
@@ -350,6 +395,8 @@ document.addEventListener("change", function (e) {
 });
 document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cyOver").hidden && ui.again) ui.again(); });
 /* nothing moves while nobody can see it */
-if (window.IntersectionObserver) new IntersectionObserver(function (l) { $("cyHero").classList.toggle("rest", !l[l.length - 1].isIntersecting); }).observe($("cyHero"));
+var SEEN = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (x) { x.target.classList.toggle("rest", !x.isIntersecting); }); }) : null; if (SEEN) ["cyHero", "cySaga"].forEach(function (x) { SEEN.observe($(x)); });
+/* the network is fetched when the handbook comes near */
+if (window.IntersectionObserver) { var NEAR = new IntersectionObserver(function (l) { if (l[l.length - 1].isIntersecting) { NEAR.disconnect(); net(); } }, { rootMargin: "500px" }); NEAR.observe($("cyBook")); } else net();
 menu();
 })();
