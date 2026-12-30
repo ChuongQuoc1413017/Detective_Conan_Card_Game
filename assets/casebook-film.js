@@ -25,7 +25,15 @@ function poly(p, f, line, w) { c.beginPath(); for (var i = 0; i < p.length; i +=
 function line(p, f, w) { c.beginPath(); for (var i = 0; i < p.length; i += 2) c[i ? "lineTo" : "moveTo"](p[i], p[i + 1]); c.strokeStyle = f; c.lineWidth = w; c.lineCap = c.lineJoin = "round"; c.stroke(); }
 function box(x, y, w, h, r, f, l, lw) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } if (l) { c.strokeStyle = l; c.lineWidth = lw || 3; c.stroke(); } }
 function fall(y0, y1, l) { var g = c.createLinearGradient(0, y0, 0, y1); l.forEach(function (x, i) { g.addColorStop(i / (l.length - 1), x); }); return g; }
-function glow(x, y, r, col, a) { var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); c.save(); c.globalAlpha *= a === undefined ? 1 : a; c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); }
+/* a soft light. In the browser each color is painted once, as a small picture that is stretched: a new gradient for every lamp in every frame costs far more */
+var SPOTS = {};
+function canvas(w, h) { var e = document.createElement("canvas"); e.width = w; e.height = h; return e; }
+function soft(g, r, col) { var a = g.createRadialGradient(r, r, 0, r, r, r); a.addColorStop(0, col); a.addColorStop(1, "rgba(0,0,0,0)"); return a; }
+function glow(x, y, r, col, a) {
+  c.save(); c.globalAlpha *= a === undefined ? 1 : a; c.globalCompositeOperation = "lighter"; var e = SPOTS[col], g;
+  if (!e && typeof document !== "undefined") { e = SPOTS[col] = canvas(128, 128); g = e.getContext("2d"); g.fillStyle = soft(g, 64, col); g.fillRect(0, 0, 128, 128); }
+  if (e) c.drawImage(e, x - r, y - r, r * 2, r * 2); else { c.translate(x - r, y - r); c.fillStyle = soft(c, r, col); c.fillRect(0, 0, r * 2, r * 2); } c.restore();
+}
 /* in a hand or a bubble: a picture sign, or one of the THINGS */
 function sign(e, x, y, s) { if (!/^[a-z]/.test(e)) { emoji(e, x, y, s); return; } var i = e.indexOf("/"); c.save(); c.translate(x, y); THINGS[i > 0 ? e.slice(0, i) : e](s, i > 0 ? e.slice(i + 1) : "", .5, 0); c.restore(); }
 function emoji(e, x, y, s) { c.font = Math.round(s) + "px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText(e, x, y); }
@@ -235,6 +243,7 @@ var THINGS = {
   truck: function (s, a, u, t) { c.translate(0, sin(t * 21) * 1.2); box(-s * .5, -s * .34, s * .66, s * .5, 5, "#f1efe8", INK, 4); if (a) emoji(a, -s * .17, -s * .08, s * .26); box(s * .17, -s * .18, s * .3, s * .34, 7, "#c94f4a", INK, 4); box(s * .27, -s * .12, s * .15, s * .14, 3, "#bfe0ee", INK, 2.5); [-.3, .3].forEach(function (x) { O(s * x, s * .19, s * .1, INK); O(s * x, s * .19, s * .05, "#9aa3b2"); }); },
   tram: function (s, a, u, t) { c.translate(0, sin(t * 15)); box(-s * .6, -s * .3, s * 1.2, s * .48, 10, a || "#3f6fa3", INK, 4); for (var i = 0; i < 6; i++) box(-s * .52 + i * s * .18, -s * .22, s * .13, s * .16, 3, "#f8dd97", INK, 2.5); R(-s * .6, s * .02, s * 1.2, s * .04, "#f4efe2"); [-.4, -.2, .2, .4].forEach(function (x) { O(s * x, s * .2, s * .06, INK); }); },
   mask: function (s) { c.beginPath(); c.moveTo(-s * .34, -s * .3); c.quadraticCurveTo(0, -s * .66, s * .34, -s * .3); c.quadraticCurveTo(s * .4, s * .2, 0, s * .52); c.quadraticCurveTo(-s * .4, s * .2, -s * .34, -s * .3); c.closePath(); c.fillStyle = "#f4ead8"; c.fill(); c.strokeStyle = INK; c.lineWidth = Math.max(2, s * .035); c.stroke(); c.beginPath(); c.moveTo(-s * .34, -s * .28); c.quadraticCurveTo(0, -s * .64, s * .34, -s * .28); c.quadraticCurveTo(0, -s * .46, -s * .34, -s * .28); c.fillStyle = INK; c.fill(); [-1, 1].forEach(function (d) { line([d * s * .22, -s * .05, d * s * .07, -s * .02], INK, s * .05); O(d * s * .13, -s * .25, s * .05, "rgba(40,30,40,.45)", s * .025); }); O(0, s * .26, s * .1, "#b8323c", s * .045); line([0, s * .02, -s * .03, s * .12, s * .02, s * .13], "rgba(60,40,40,.6)", s * .02); },
+  frame: function (s, a) { box(-s * .5, -s * .5, s, s, 3, "#c89a3c", INK, 3); box(-s * .36, -s * .36, s * .72, s * .72, 2, "#efe6d0", INK, 2.5); if (a) emoji(a, 0, 0, s * .46); },
   rug: function (s) { box(-s * .4, -s * .6, s * .8, s * 1.2, 3, "#a5303c", INK, 3); box(-s * .32, -s * .5, s * .64, s, 3, null, "#e4b94a", 4); poly([0, -s * .36, s * .22, 0, 0, s * .36, -s * .22, 0], "#2f4468", "#e4b94a", 3); for (var i = -4; i < 5; i++) { line([i * s * .09, -s * .6, i * s * .09, -s * .67], "#e9e6e0", 2); line([i * s * .09, s * .6, i * s * .09, s * .67], "#e9e6e0", 2); } },
   cart: function (s) { line([s * .1, -s * .1, s * .1, -s * .75], INK, 5); poly([-s * .4, -s * .62, s * .1, -s * .95, s * .6, -s * .62], "#e2708a", INK, 3); poly([-s * .07, -s * .62, s * .1, -s * .95, s * .27, -s * .62], "#fff7e2"); box(-s * .4, -s * .3, s * .9, s * .5, 6, "#7fc0d0", INK, 4); R(-s * .4, -s * .1, s * .9, s * .06, "#fff7e2"); emoji("🍦", s * .05, -s * .02, s * .26); [-.2, .3].forEach(function (x) { O(s * x, s * .24, s * .1, INK); O(s * x, s * .24, s * .05, "#c9ced8"); }); },
   lamp: function (s, a, u, t) { line([0, -s * .5, 0, 0], INK, 4); O(0, s * .12, s * .2, INK); O(0, s * .12, s * .17, a || "#f4c56a"); glow(0, s * .12, s * 1.6, "rgba(255,190,90,.55)", .8 + sin(t * 7) * .1); },
@@ -398,11 +407,22 @@ function thing(o, t, d, n) {
   h.forEach(function (w) { if (w === "float") y += sin(t * 1.8 + n) * 9; else if (w === "spin") r += t * 2.4; else if (w === "roll") r += t * 6; else if (w === "swing") r += sin(t * 2.6) * .22; else if (w === "shake") r += sin(t * 31) * .06; else if (w === "melt") { sy *= 1 - k * .92; sx *= 1 + k * .35; y += s * .42 * k; a *= 1 - Math.max(0, k - .75) * 3.6; } else if (w === "grow") { sx *= ease(k * 1.4); sy *= ease(k * 1.4); } else if (w === "fade") a *= 1 - ease((k - .35) * 1.8); else if (w === "show") a *= ease((u - .3 - o.at) * 5); else if (w === "fall") y -= Math.pow(1 - k, 2) * 420; else if (w === "sink") { y += ease(k) * 150; r += k * .35; } else if (w === "pulse") sx = sy = 1 + sin(t * 5) * .07; else if (w === "flip") sx *= -1; else if (w === "turn") sx *= cos(ease(k) * PI); else if (w === "tilt") r -= .2; });
   c.save(); c.translate(p[0] / 100 * W, y); c.globalAlpha = clamp(a, 0, 1); if (h.indexOf("glow") > -1) glow(0, 0, s * 1.5, "rgba(255,220,130,.75)", .75 + sin(t * 4) * .2); c.rotate(r); c.scale(sx || .01, sy || .01); if (o.draw) THINGS[o.thing](s, o.arg, u, t); else emoji(o.thing, 0, 0, s); c.restore();
 }
-var STORE = null, NIGHT = true;
-/* the painted part of a place is kept as a picture while its shot lasts */
-function backdrop(F, i, S, g, q) {
-  NIGHT = S.night; function all() { S.still.forEach(function (x) { STILL[x[0]](x[1]); }); } if (typeof document === "undefined" || !document.createElement) { all(); return; }
-  if (!STORE) STORE = { at: "", e: document.createElement("canvas") }; var k = F.id + i + "/" + q; if (STORE.at !== k) { STORE.at = k; STORE.e.width = Math.round(W * q); STORE.e.height = Math.round(H * q); var was = c; c = STORE.e.getContext("2d"); c.setTransform(q, 0, 0, q, 0, 0); all(); c = was; } g.drawImage(STORE.e, 0, 0, W, H);
+var STORE = [], SHADE = {}, NIGHT = true;
+/* the painted part of a place is kept as a picture while its shot lasts; the place of the next shot is painted ahead, so that no cut has to wait for it */
+function backdrop(F, i, q) {
+  var S = F.shots[i], k = F.id + i + "/" + q, l = STORE.filter(function (x) { return x.at === k; })[0], was = c, n = NIGHT; if (l || !S) return l;
+  l = STORE.length < 2 ? { e: canvas(1, 1) } : STORE.shift(); STORE.push(l); l.at = k; l.e.width = Math.round(W * q); l.e.height = Math.round(H * q); c = l.e.getContext("2d", { alpha: false }); c.setTransform(q, 0, 0, q, 0, 0); stills(S); c = was; NIGHT = n; return l;
+}
+function stills(S) { NIGHT = S.night; S.still.forEach(function (x) { STILL[x[0]](x[1]); }); }
+/* phones give the memory of a canvas back only when it is made empty */
+function forget() { STORE.forEach(function (x) { x.e.width = x.e.height = 0; }); STORE = []; }
+/* the light of a shot and the dark edges of the picture, together in one small picture that is laid over everything */
+function edges(g) { var v = g.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 620); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.42)"); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+function tints(g, l) { l.forEach(function (f) { g.globalCompositeOperation = "multiply"; g.fillStyle = f; g.fillRect(0, 0, W, H); }); g.globalCompositeOperation = "source-over"; }
+function light(l) {
+  if (typeof document === "undefined") { tints(c, l); edges(c); return; }
+  var k = l.join(), e = SHADE[k], g; if (!e) { e = SHADE[k] = canvas(480, 270); g = e.getContext("2d", { alpha: false }); g.scale(.5, .5); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); tints(g, l); edges(g); }
+  c.globalCompositeOperation = "multiply"; c.drawImage(e, 0, 0, W, H); c.globalCompositeOperation = "source-over";
 }
 /* what crosses the picture between two shots; k: 0 open, 1 closed */
 function slash(k, n) { if (k <= 0) return; k = ease(k); c.fillStyle = "#0a0a12"; for (var i = 0; i < 6; i++) { var x = i * 230 - 200, w = 262 * k; c.beginPath(); if (n % 3 === 1) c.rect(0, i * 90, W, 90 * k + 1); else { var s = n % 3 ? -1 : 1; c.moveTo(x + 90 * s, 0); c.lineTo(x + 90 * s + w, 0); c.lineTo(x - 90 * s + w, H); c.lineTo(x - 90 * s, H); } c.closePath(); c.fill(); } }
@@ -412,7 +432,7 @@ function fallX(x, w, f) { var g = c.createLinearGradient(x, 0, x + w, 0); g.addC
 function wrap(t, x, y, s, f, max) { var l = [""], i; c.font = "800 " + s + "px 'Bricolage Grotesque',Nunito,sans-serif"; t.split(" ").forEach(function (w) { var a = l[l.length - 1]; if (a && c.measureText(a + " " + w).width > max) l.push(w); else l[l.length - 1] = a ? a + " " + w : w; }); for (i = 0; i < l.length; i++) words(l[i], x, y + (i - (l.length - 1) / 2) * s * 1.12, s, f); return l.length; }
 /* g: a 2d context whose unit is one 960th of the width; T: {ic, n: title, sub, end, me} */
 function paint(g, F, t, T, q) {
-  c = g; t = clamp(t, 0, F.long); c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); var l = F.shots, i = 0; while (i < l.length - 1 && t >= l[i + 1].at) i++;
+  c = g; t = clamp(t, 0, F.long); c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); var l = F.shots, i = 0, lit = false; while (i < l.length - 1 && t >= l[i + 1].at) i++;
   if (t < OPEN) {
     var a = t / OPEN; R(0, 0, W, H, fall(0, H, ["#141a33", "#2a2140"])); c.save(); c.translate(W / 2, H / 2); c.rotate(t * .12); for (i = 0; i < 12; i++) { c.rotate(PI / 6); poly([0, 0, -70, -700, 70, -700], "rgba(244,197,106,.06)"); } c.restore();
     c.save(); c.translate(W / 2, 176); var z = ease(t / .9 - .5); c.scale(z || .01, z || .01); glow(0, 0, 190, "rgba(255,210,120,.55)"); if (F.id === "saga") THINGS.shards(190, "8", t / OPEN, t); else emoji(T.ic, 0, 0, 120); c.restore();
@@ -424,13 +444,13 @@ function paint(g, F, t, T, q) {
     c.globalAlpha = ease(a * 4); words(T.end, W / 2, 118, 64, "#fff7e2"); words(T.ic + "  " + T.n, W / 2, 180, 24, "#f4c56a", 700); c.globalAlpha = 1; if (a < .1) iris(W / 2, H / 2, a / .1 * 620); if (a > .8) curtain(1 - (a - .8) / .2);
   } else {
     var S = l[i], s = t - S.at, d = S.d, u = s / d, C = S.cam, m = lerp(C[0], C[1], ease(u * .9 + .05)), fx = S.fx !== null ? S.fx : C[2] ? lerp(C[2], C[3], ease(u)) : .5, ox = clamp(W * fx, W / 2 / m, W - W / 2 / m), oy = clamp(H * .56, H / 2 / m, H - H / 2 / m);
-    c.save(); if (S.shake) c.translate(sin(t * 47) * 4, cos(t * 39) * 3); c.translate(W / 2, H / 2); c.scale(m, m); c.translate(-ox, -oy); backdrop(F, i, S, g, q || 1); S.live.forEach(function (x) { LIVE[x[0]](x[1], t, u); });
+    c.save(); if (S.shake) c.translate(sin(t * 47) * 4, cos(t * 39) * 3); c.translate(W / 2, H / 2); c.scale(m, m); c.translate(-ox, -oy); if (typeof document === "undefined") stills(S); else { NIGHT = S.night; g.drawImage(backdrop(F, i, q || 1).e, 0, 0, W, H); } S.live.forEach(function (x) { LIVE[x[0]](x[1], t, u); });
     S.items.forEach(function (o, n) { if (o.id === "conan" && (!T.me || T.me === "conan") && S.items.some(function (x) { return x.id === "me"; })) return; if (o.thing) thing(o, s, d, n); else actor(F, o, s, d, T.me, n); }); if (S.seats) STILL.seats(); S.front.forEach(function (x) { LIVE[x[0]](x[1], t, u); }); c.restore();
-    S.light.forEach(function (f) { c.globalCompositeOperation = "multiply"; R(0, 0, W, H, f); c.globalCompositeOperation = "source-over"; });
+    light(S.light); lit = true;
     slash(1 - s / .32, i); slash((s - d + .24) / .24, i + 1);
   }
   /* an old projector: dark edges and a little dust */
-  var v = c.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 620); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.42)"); c.fillStyle = v; c.fillRect(0, 0, W, H); var r = dice(Math.floor(t * 8) + 5); r(); for (i = 0; i < 3; i++) O(r() * W, r() * H, 1 + r() * 1.4, "rgba(255,255,255,.22)");
+  if (!lit) light([]); var r = dice(Math.floor(t * 8) + 5); r(); for (i = 0; i < 3; i++) O(r() * W, r() * H, 1 + r() * 1.4, "rgba(255,255,255,.22)");
   c.restore();
 }
 
@@ -450,13 +470,17 @@ function score() {
 /* ---------- the player ---------- */
 /* o: {id, E, L, text(pair), title, sub, ic, me, area: name of the music, FX, done()} */
 function play(o) {
-  var F = film(o.id); if (!F) return null; score(); var L = o.L, FX = o.FX, M = root.ConanMusic, doc = document, e = doc.createElement("div"), t = 0, on = true, last = 0, raf = 0, gone = false, idle = 0, cc = true, was = doc.activeElement, shut = [], heard = ""; try { cc = localStorage.getItem("conanFilmText") !== "0"; } catch (x) {}
+  var F = film(o.id); if (!F) return null; score(); var L = o.L, FX = o.FX, M = root.ConanMusic, doc = document, e = doc.createElement("div"), t = 0, on = true, last = 0, raf = 0, gone = false, idle = 0, cc = true, was = doc.activeElement, shut = [], heard = "", at = -1; try { cc = localStorage.getItem("conanFilmText") !== "0"; } catch (x) {}
   e.className = "cbf"; /* the full-screen table hides whatever else lies on the page (arena.css); not this */ e.style.setProperty("display", "flex", "important"); e.setAttribute("role", "dialog"); e.setAttribute("aria-modal", "true"); e.setAttribute("aria-label", L("Film: ", "Phim: ") + o.title());
   function b(k, ic, l) { return '<button type="button" data-f="' + k + '" aria-label="' + l + '" title="' + l + '">' + ic + "</button>"; }
   e.innerHTML = '<div class="cbf-in"><div class="cbf-pic"><canvas aria-hidden="true"></canvas></div><p class="cbf-cap" aria-live="polite"></p><div class="cbf-bar">' + b("play", "⏸", "") + '<input type="range" min="0" max="' + Math.floor(F.long * 10) + '" step="1" value="0"><span class="cbf-time"></span>' + b("cc", "CC", "") + b("music", "♪", "") + b("full", "⛶", "") + b("close", "✕", "") + "</div></div>";
-  function $(s) { return e.querySelector(s); } var can = $("canvas"), g = can.getContext("2d"), cap = $(".cbf-cap"), bar = $("input"), q = 1;
+  function $(s) { return e.querySelector(s); } var can = $("canvas"), g = can.getContext("2d", { alpha: false }), cap = $(".cbf-cap"), bar = $("input"), q = 1;
   [].forEach.call(doc.body.children, function (x) { if (!x.inert && x.tagName !== "SCRIPT") { x.inert = true; shut.push(x); } }); doc.body.appendChild(e); var scroll = doc.documentElement.style.overflow; doc.documentElement.style.overflow = "hidden";
-  function size() { var w = can.clientWidth || W, d = Math.min(root.devicePixelRatio || 1, FX.lite ? 1.5 : 2), n = Math.round(Math.min(w * d, FX.lite ? 1120 : 1920)); if (can.width !== n) { can.width = n; can.height = Math.round(n * 9 / 16); q = n / W; } }
+  /* as sharp as the screen, but never sharper than the device can draw: if the pictures come too slowly for a while, they get a step smaller */
+  var most = FX.lite ? 1120 : 1920, late = 0, seen = 0, box = 0, told = "";
+  function size() { if (!box) box = can.clientWidth || W; var n = Math.round(Math.min(box * Math.min(root.devicePixelRatio || 1, FX.lite ? 1.5 : 2), most)); if (can.width !== n) { can.width = n; can.height = Math.round(n * 9 / 16); q = n / W; } }
+  function resized() { box = 0; next(); }
+  function pace(ms) { if (ms > 250) return; seen++; if (ms > 28) late++; if (seen < 60) return; if (late > 30 && most > 640 && can.width > 640) most = Math.max(640, Math.round(Math.min(most, can.width) * .75)); seen = late = 0; }
   function mmss(x) { x = Math.floor(x); return Math.floor(x / 60) + ":" + ("0" + x % 60).slice(-2); }
   function here() { for (var i = F.shots.length - 1; i >= 0; i--) if (t >= F.shots[i].at) return t < F.end ? F.shots[i] : null; return null; }
   function style() { var j = /^j\d$/.test(o.area), s = here(), p = t >= F.end ? "end" : s ? s.phase : ""; if (s && s.music) return s.music; if (o.id === "saga") { var i = F.shots.indexOf(s), r = t >= F.end ? "answer" : "j1"; for (; i >= 0; i--) if (F.shots[i].music) { r = F.shots[i].music; break; } return r; } return p === "end" ? j ? "answer" : "curtain" : p === "reveal" ? j ? "trial" : "hero" : j ? o.area : "film"; }
@@ -464,20 +488,22 @@ function play(o) {
   function label(k, ic, l) { var x = $('[data-f="' + k + '"]'); if (x.textContent !== ic) x.textContent = ic; if (x.title !== l) { x.title = l; x.setAttribute("aria-label", l); } return x; }
   function show() {
     var s = here(), x = s && cc ? o.text(s.t) : "", over = t >= F.long; if (cap.textContent !== x) cap.textContent = x; cap.classList.toggle("off", !cc);
-    label("play", over ? "↻" : on ? "⏸" : "▶", over ? L("Again", "Xem lại") : on ? L("Pause", "Tạm dừng") : L("Play", "Phát")); label("cc", "CC", L("Captions", "Phụ đề")).setAttribute("aria-pressed", cc); label("music", "♪", L("Music", "Nhạc")).setAttribute("aria-pressed", !!M && M.wanted(FX.settings)); label("full", "⛶", L("Full screen", "Toàn màn hình")); label("close", "✕", L("Close", "Đóng"));
-    var v = Math.floor(t * 10); if (+bar.value !== v) bar.value = v; bar.setAttribute("aria-label", L("Place in the film", "Vị trí trong phim")); bar.setAttribute("aria-valuetext", mmss(t)); bar.style.setProperty("--p", t / F.long * 100 + "%"); $(".cbf-time").textContent = mmss(t) + " / " + mmss(F.long);
+    var v = Math.floor(t * 10), st = [over, on, cc, M && M.wanted(FX.settings), document.documentElement.lang].join(); if (st !== told) { told = st;
+    label("play", over ? "↻" : on ? "⏸" : "▶", over ? L("Again", "Xem lại") : on ? L("Pause", "Tạm dừng") : L("Play", "Phát")); label("cc", "CC", L("Captions", "Phụ đề")).setAttribute("aria-pressed", cc); label("music", "♪", L("Music", "Nhạc")).setAttribute("aria-pressed", !!M && M.wanted(FX.settings)); label("full", "⛶", L("Full screen", "Toàn màn hình")); label("close", "✕", L("Close", "Đóng")); bar.setAttribute("aria-label", L("Place in the film", "Vị trí trong phim")); at = -1; }
+    if (v === at) return; at = v; if (+bar.value !== v) bar.value = v; bar.setAttribute("aria-valuetext", mmss(t)); bar.style.setProperty("--p", t / F.long * 100 + "%"); $(".cbf-time").textContent = mmss(t) + " / " + mmss(F.long);
   }
   function draw() { size(); g.setTransform(q, 0, 0, q, 0, 0); g.globalAlpha = 1; paint(g, F, t, { ic: o.ic, n: o.title(), sub: o.sub(), end: L("The End", "Hết"), me: o.me }, q); show(); }
-  function step(now) { if (gone) return; raf = 0; if (!e.isConnected) { close(); return; } var dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now; if (on) { t += dt; idle += dt; if (t >= F.long) { t = F.long; on = false; } } draw(); tune(); e.classList.toggle("quiet", on && idle > 2.6); if (on) next(); }
+  function step(now) { if (gone) return; raf = 0; if (!e.isConnected) { close(); return; } if (FX.lite && last && now - last < 24) { next(); return; } if (last) pace(FX.lite ? (now - last) * .7 : now - last); var dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now; if (on) { t += dt; idle += dt; if (t >= F.long) { t = F.long; on = false; } } draw(); ahead(); tune(); e.classList.toggle("quiet", on && idle > 2.6); if (on) next(); }
+  function ahead() { var i = F.shots.indexOf(here()); if (t < OPEN) backdrop(F, 0, q); else if (i >= 0 && t > F.shots[i].at + 1) backdrop(F, i + 1, q); }
   function next() { if (!raf && !gone) raf = requestAnimationFrame(step); }
   function set(v) { on = v; last = 0; idle = 0; if (on && t >= F.long) t = 0; heard = ""; next(); }
   function seek(x) { t = clamp(x, 0, F.long); idle = 0; last = 0; next(); }
   function act(k) { if (k === "play") set(!on); else if (k === "close") close(); else if (k === "cc") { cc = !cc; try { localStorage.setItem("conanFilmText", cc ? "1" : "0"); } catch (x) {} next(); } else if (k === "music" && M) { FX.settings.music = !M.wanted(FX.settings); if (FX.save) FX.save(); heard = ""; next(); } else if (k === "full") { if (doc.fullscreenElement) doc.exitFullscreen(); else if (e.requestFullscreen) e.requestFullscreen().catch(function () {}); } }
   function keys(x) { if (x.ctrlKey || x.metaKey || x.altKey) return; var k = x.key, r = x.target === bar, f = { " ": "play", k: "play", c: "cc", m: "music", f: "full", Escape: "close" }[k]; if (k === " " && x.target.dataset && x.target.dataset.f) f = ""; if (k === "ArrowRight" || k === "ArrowLeft") { seek(t + (k === "ArrowRight" ? 5 : -5)); x.preventDefault(); } else if (f && !(k === "Escape" && doc.fullscreenElement)) { act(f); x.preventDefault(); } if (k !== "Tab") x.stopPropagation(); else if (!r) idle = 0; }
   function hidden() { if (doc.hidden && on) { set(false); tune(); } }
-  function close() { if (gone) return; gone = true; if (raf) cancelAnimationFrame(raf); if (M) M.sync(false, FX.settings); doc.removeEventListener("keydown", keys, true); doc.removeEventListener("visibilitychange", hidden); doc.removeEventListener("conan-lang", next); removeEventListener("resize", next); if (doc.fullscreenElement) doc.exitFullscreen().catch(function () {}); shut.forEach(function (x) { x.inert = false; }); doc.documentElement.style.overflow = scroll; e.remove(); STORE = null; if (was && was.isConnected) was.focus({ preventScroll: true }); if (o.done) o.done(); }
+  function close() { if (gone) return; gone = true; if (raf) cancelAnimationFrame(raf); if (M) M.sync(false, FX.settings); doc.removeEventListener("keydown", keys, true); doc.removeEventListener("visibilitychange", hidden); doc.removeEventListener("conan-lang", next); removeEventListener("resize", resized); if (doc.fullscreenElement) doc.exitFullscreen().catch(function () {}); shut.forEach(function (x) { x.inert = false; }); doc.documentElement.style.overflow = scroll; e.remove(); forget(); if (was && was.isConnected) was.focus({ preventScroll: true }); if (o.done) o.done(); }
   e.addEventListener("click", function (x) { idle = 0; var k = x.target.closest("[data-f]"); if (k) act(k.dataset.f); else if (x.target === can) act("play"); }); e.addEventListener("pointermove", function () { idle = 0; e.classList.remove("quiet"); }); bar.addEventListener("input", function () { seek(+bar.value / 10); });
-  doc.addEventListener("keydown", keys, true); doc.addEventListener("visibilitychange", hidden); doc.addEventListener("conan-lang", next); addEventListener("resize", next); $('[data-f="play"]').focus({ preventScroll: true }); next();
+  doc.addEventListener("keydown", keys, true); doc.addEventListener("visibilitychange", hidden); doc.addEventListener("conan-lang", next); addEventListener("resize", resized); $('[data-f="play"]').focus({ preventScroll: true }); next();
   return { close: close, seek: seek, film: F, at: function () { return t; } };
 }
 root.ConanFilm = { play: play, film: film, paint: paint, REELS: REELS, CAST: CAST, POSES: POSES, THINGS: THINGS, W: W, H: H };

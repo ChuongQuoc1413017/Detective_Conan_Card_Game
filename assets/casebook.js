@@ -85,7 +85,8 @@ function cinema(id) {
       text: function (p) { var l = html.lang === "vi" ? 1 : 0; return p[l].split("{me}").join(E.HELPERS[me].n[l]); }, done: function () { if (G) render(); } });
   }
   function rest() { var l = window.ConanFilm ? [] : null, n; if (!l) { show(); return; } if (!ConanFilm.REELS[id]) l.push("assets/casebook-reels" + (j ? "-j" : "") + ".js"); if (j && window.ConanMusic && ConanMusic.score.styles.indexOf("j1") < 0) l.push("assets/music-journey.js"); n = l.length; if (!n) show(); l.forEach(function (f) { file(f, function () { if (!--n) show(); }); }); }
-  if (window.ConanFilm) rest(); else file("assets/casebook-film.js", rest);
+  /* the player must run before the scripts, but both can travel at the same time */
+  if (window.ConanFilm) rest(); else { var pre = document.createElement("link"); pre.rel = "preload"; pre.as = "script"; pre.href = "assets/casebook-reels" + (j ? "-j" : "") + ".js"; document.head.appendChild(pre); file("assets/casebook-film.js", rest); }
 }
 /* everything lives in this browser alone, so it can be kept in a file or carried to another device as a text */
 function saves() {
