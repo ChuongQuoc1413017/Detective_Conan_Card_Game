@@ -516,6 +516,8 @@ var SOUNDS={
   rift:function(){noise(0,0.9,0.09,700);tone(90,0,1,"sawtooth",0.07,520);tone(1400,0.35,0.7,"sine",0.05,300)},
   coin:function(){tone(1900,0,0.5,"sine",0.05,2400);tone(2500,0.9,0.25,"sine",0.06)},
   ability:function(){tone(740,0,0.12,"sine",0.06);tone(1110,0.07,0.2,"sine",0.05)},
+  spark:function(){tone(2093,0,0.1,"triangle",0.05,3136);tone(3136,0.05,0.28,"sine",0.04)},
+  insight:function(){noise(0,0.1,0.07,3200);tone(1568,0,0.1,"triangle",0.07,3520);tone(3520,0.08,0.6,"sine",0.045);tone(110,0.05,0.9,"sine",0.12,82);[440,659,988].forEach(function(f,i){tone(f,0.3+i*0.06,0.6,"triangle",0.05)})},
   steps:function(){[0,1,2,3].forEach(function(i){tone(170,i*0.3,0.07,"triangle",0.09,90)})},
   shine:function(){[1320,1660,1980,2640].forEach(function(f,i){tone(f,i*0.07,0.25,"sine",0.035)})},
   swoosh:function(){noise(0,0.22,0.05,1400);tone(440,0.03,0.16,"triangle",0.05,900)},

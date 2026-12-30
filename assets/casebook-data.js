@@ -178,14 +178,15 @@ function town(id) { return area(id).places; }
 function place(k) { for (var a in AREAS) if (AREAS[a].places && AREAS[a].places[k]) return AREAS[a].places[k]; return null; }
 function name(k) { var p = place(k); return p.n || p.who; }
 /* st: everything about one attempt; plain data, so it can be saved. seen: visits in order, {k, free}; got: clues; links: which deductions; miss: wrong links */
-function start(id, helper) { return { id: id, helper: def(id).who || helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0, ev: [], hp: 0 }; }
+function start(id, helper, ch) { var st = begin(id, helper); if (dared(ch)) { st.ch = ch; if (ch === "clock") st.sec = 0; } return st; }
+function begin(id, helper) { return { id: id, helper: def(id).who || helper, used: 0, bike: 0, seen: [], got: def(id).start.slice(), links: [], miss: 0, tried: [], cut: [], ans: [], out: [], mark: [], done: 0, ev: [], hp: 0 }; }
 function been(st, k) { return st.seen.some(function (v) { return v.k === k; }); }
 function leads(st) { return st.seen.filter(function (v) { return !v.free; }).length; }
 function take(st, l) { var n = (l || []).filter(function (c) { return st.got.indexOf(c) < 0; }); st.got = st.got.concat(n); return n; }
 var LATE = ["You are too late. Whoever could have told you something is no longer here.", "Bạn đến quá muộn. Người có thể kể cho bạn điều gì đó không còn ở đây nữa."];
 /* what a place says; the clues it holds */
 function entry(st, k) { if (st.gone && st.gone.indexOf(k) > -1) return { t: LATE, c: [], hit: 0 }; var C = def(st.id), a = C.at[k], p = place(k); return a ? { t: a.t, c: a.c || [], hit: 1 } : { t: p.m || NOBODY, c: [], hit: 0 }; }
-function visit(st, k) { if (st.done || !town(st.id)[k] || been(st, k)) return null; var e = entry(st, k); st.seen.push({ k: k, free: st.bike }); st.bike = 0; return { t: e.t, hit: e.hit, c: take(st, e.c) }; }
+function visit(st, k) { if (st.done || !town(st.id)[k] || been(st, k) || spent(st)) return null; var e = entry(st, k); st.seen.push({ k: k, free: st.bike }); st.bike = 0; return { t: e.t, hit: e.hit, c: take(st, e.c) }; }
 function article(id) { for (var i = 0; i < PAPERS.length; i++) if (PAPERS[i].a) for (var j = 0; j < PAPERS[i].a.length; j++) if (PAPERS[i].a[j].id === id) return PAPERS[i].a[j]; return null; }
 function clue(st, id) { var a = article(id); return a ? { e: "📰", n: a.h, d: a.t, paper: 1 } : def(st.id).clues[id]; }
 /* the issues on the table: this case's and the older ones */
@@ -226,10 +227,76 @@ function review(st) {
   var all = C.q.reduce(function (n, x) { return n + (x.bonus ? BONUS : MAIN); }, 0), cost = [["answers", all - s.pts - s.guess * MAIN / 2], ["proof", s.guess * MAIN / 2], ["lies", -s.mute], ["leads", Math.max(0, -s.walk)], ["pairs", -s.miss], ["hints", -s.hint]].filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
   return { q: q, cost: cost, off: st.seen.filter(function (v) { return !v.free && C.path.indexOf(v.k) < 0; }).length };
 }
+/* ---------- challenges: a solved case played again under a stricter rule. Each one that is won puts a gem on the book in the memory palace ---------- */
+var CH = {
+  solo: { e: "🧠", n: ["On your own", "Tự lực"], d: ["No hints, and your partner's skill stays in the pocket.", "Không gợi ý, và kỹ năng của cộng sự để yên trong túi."] },
+  path: { e: "👣", n: ["In the master's steps", "Theo bước bậc thầy"], d: ["No more leads than the master needs.", "Không được dùng nhiều đầu mối hơn bậc thầy."] },
+  clock: { e: "⏱️", n: ["Against the clock", "Chạy đua thời gian"], d: ["Answer before the time is up. The clock stands still while the page is hidden.", "Trả lời trước khi hết giờ. Đồng hồ dừng khi trang bị ẩn."] } };
+function own(o, k) { return typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k); }
+function dared(k) { return own(CH, k); }
+function minutes(id) { return 10 + 3 * def(id).lvl; }
+/* the master's number of leads is used up (free visits are still possible) */
+function spent(st) { return st.ch === "path" && !st.bike && leads(st) >= def(st.id).path.length; }
+function left(st) { return minutes(st.id) * 60 - (st.sec || 0); }
+/* was the challenge won? The culprit is found, has confessed, and the rule was kept */
+function held(st) { return dared(st.ch) && !!st.done && score(st).main && !!st.face && st.face.end === 1 && !(st.ch === "path" && leads(st) > def(st.id).path.length) && !(st.ch === "clock" && left(st) < 0); }
+/* ---------- the case of the week: the same for everybody, from Monday to Sunday (UTC). The Journey is left out, since its episodes are locked ---------- */
+function week(t) { return Math.floor((Math.floor(t / 864e5) + 3) / 7); }
+function weekly(w) { var l = CASES.filter(function (c) { return !c.ep; }); return l[w * 7 % l.length]; }
+function days(t) { return 7 - (Math.floor(t / 864e5) + 3) % 7; }
+/* ---------- the string board: what you pin up, tie together and write down yourself. It costs nothing and proves nothing ---------- */
+var bd = {
+  own: function (st, id) { return bd.get(st).own.filter(function (x) { return x.id === id; })[0]; },
+  get: function (st) { return st.bd || (st.bd = { at: {}, str: [], own: [], n: 0 }); },
+  /* the first free place, in rows of four; when all are taken, a little beside the others */
+  pin: function (st, id) {
+    var b = bd.get(st), i, x, y; if (b.at[id] || (st.got.indexOf(id) < 0 && !bd.own(st, id))) return false;
+    for (i = 0; i < 20; i++) { x = 14 + i % 4 * 24; y = 3 + Math.floor(i / 4) * 20; if (!Object.keys(b.at).some(function (k) { return Math.abs(b.at[k][0] - x) < 12 && Math.abs(b.at[k][1] - y) < 10; })) break; }
+    if (i === 20) { i = Object.keys(b.at).length; x = 20 + i * 24 % 66; y = 11 + i * 13 % 68; } b.at[id] = [x, y]; return true;
+  },
+  drop: function (st, id) { var b = bd.get(st); delete b.at[id]; b.str = b.str.filter(function (l) { return l[0] !== id && l[1] !== id; }); b.own = b.own.filter(function (x) { return x.id !== id; }); },
+  move: function (st, id, x, y) { var b = bd.get(st); if (b.at[id]) b.at[id] = [Math.round(Math.max(12, Math.min(88, x)) * 10) / 10, Math.round(Math.max(2, Math.min(84, y)) * 10) / 10]; },
+  /* ties two cards, or cuts the string between them */
+  tie: function (st, a, c) { var b = bd.get(st), n; if (a === c || !b.at[a] || !b.at[c]) return null; n = b.str.findIndex(function (l) { return (l[0] === a && l[1] === c) || (l[0] === c && l[1] === a); }); if (n > -1) { b.str.splice(n, 1); return 0; } b.str.push([a, c]); return 1; },
+  add: function (st, t, who) { var b = bd.get(st), id; t = String(t).replace(/\s+/g, " ").trim().slice(0, 60); if (!t || b.own.length >= 24) return null; id = "my" + (++b.n); b.own.push({ id: id, t: t, k: who ? "who" : "note", s: 0 }); bd.pin(st, id); return id; },
+  /* a person: open, suspicious, cleared */
+  mark: function (st, id) { var x = bd.own(st, id); if (x && x.k === "who") x.s = (x.s + 1) % 3; },
+  /* keeps what is sound in a saved board */
+  mend: function (st) {
+    if (typeof st.nt !== "string") delete st.nt; else st.nt = st.nt.slice(0, 3000); var b = st.bd; if (b === undefined) return; if (!b || typeof b !== "object" || !b.at || typeof b.at !== "object" || !Array.isArray(b.str) || !Array.isArray(b.own)) { delete st.bd; return; }
+    b.own = b.own.filter(function (x, i) { return !!x && /^my\d+$/.test(x.id) && typeof x.t === "string" && b.own.findIndex(function (y) { return y && y.id === x.id; }) === i; }).slice(0, 24).map(function (x) { return { id: x.id, t: x.t.slice(0, 60), k: x.k === "who" ? "who" : "note", s: [0, 1, 2].indexOf(x.s) > -1 ? x.s : 0 }; });
+    b.n = b.own.reduce(function (n, x) { return Math.max(n, +x.id.slice(2)); }, typeof b.n === "number" && b.n >= 0 && b.n < 1e6 ? Math.floor(b.n) : 0);
+    Object.keys(b.at).forEach(function (k) { var p = b.at[k]; if (!(st.got.indexOf(k) > -1 || bd.own(st, k)) || !Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1]) || typeof p[0] !== "number" || typeof p[1] !== "number") delete b.at[k]; else bd.move(st, k, p[0], p[1]); });
+    b.own.forEach(function (x) { bd.pin(st, x.id); }); b.str = b.str.filter(function (l) { return Array.isArray(l) && l.length === 2 && l[0] !== l[1] && !!b.at[l[0]] && !!b.at[l[1]]; });
+  } };
+/* ---------- the deduction show: before the culprit speaks, you tell in the right order what happened. It costs no points ---------- */
+function acts(st) { var l = (root.Casebook.ACTS || {})[st.id], f = st.face; return l && f && !f.end && !f.i && !f.miss && !(st.dr && st.dr.go) ? l : null; }
+function mixed(id) { var n = root.Casebook.ACTS[id].length, l = deal(n, id + ":show"); return l.every(function (x, i) { return x === i; }) ? l.slice(1).concat(l[0]) : l; }
+/* puts the next picture into the row, or takes it (and what follows) out again. 1: the row is complete and right, 0: complete and wrong; then what was right so far stays */
+function tell(st, i) {
+  var l = acts(st), d = st.dr, n, k; if (!l || !d || d.end || !(i >= 0 && i < l.length)) return null; n = d.pick.indexOf(i); if (n > -1) { d.pick.splice(n); return null; } d.pick.push(i); if (d.pick.length < l.length) return null;
+  for (k = 0; k < l.length && d.pick[k] === k; k++); if (k === l.length) { d.end = 1; return 1; } d.miss++; d.pick.splice(k); return 0;
+}
+/* ---------- the saved game as a text, to keep it or to take it to another device ---------- */
+function sum(t) { var s = 2166136261, i; for (i = 0; i < t.length; i++) s = Math.imul(s ^ t.charCodeAt(i), 16777619); return (s >>> 0).toString(36); }
+function pack(m) { var t = btoa(encodeURIComponent(JSON.stringify(m)).replace(/%([0-9A-F]{2})/g, function (x, h) { return String.fromCharCode(parseInt(h, 16)); })); return "BEIKA1-" + sum(t) + "-" + t; }
+/* null when the text is not a whole saved game */
+function unpack(t) {
+  try { var p = String(t).replace(/\s+/g, "").match(/BEIKA1-([0-9a-z]+)-([A-Za-z0-9+\/=]+)/), m; if (!p || sum(p[2]) !== p[1]) return null; m = JSON.parse(decodeURIComponent(atob(p[2]).split("").map(function (c) { return "%" + ("0" + c.charCodeAt(0).toString(16)).slice(-2); }).join("")));
+    if (!m || m.v !== 1 || !def(m.pick) || !own(HELPERS, m.helper)) return null; sound(m); return m; } catch (e) { return null; }
+}
+/* two saved games become one: the better score, all endings, stamps and gems of both. Open cases of a (this device) stay as they are */
+function merge(a, b) {
+  function both(x, y) { return (x || []).concat(y || []).filter(function (v, i, l) { return l.indexOf(v) === i; }); }
+  Object.keys(b.best).forEach(function (k) { a.best[k] = Math.max(a.best[k] || 0, b.best[k]); }); ["ends", "ch"].forEach(function (f) { Object.keys(b[f]).forEach(function (k) { a[f][k] = both(a[f][k], b[f][k]); }); });
+  Object.keys(b.log).forEach(function (k) { var x = a.log[k] || (a.log[k] = { help: [] }), y = b.log[k]; ["face", "eye", "clean", "show"].forEach(function (f) { if (y[f]) x[f] = 1; }); x.help = both(x.help, y.help); });
+  ["open", "duel"].forEach(function (f) { Object.keys(b[f]).forEach(function (k) { if (!a[f][k]) a[f][k] = b[f][k]; }); }); ["duels", "weeks"].forEach(function (f) { a[f] = Math.max(a[f] || 0, b[f] || 0); });
+  if (b.week && (!a.week || b.week.w > a.week.w)) a.week = b.week; return a;
+}
 /* the detective's skill. Answers null when it cannot help now, and is then not used up. q: the question (Akai) */
 function help(st, q) {
-  if (st.used || st.done) return null; var C = def(st.id), h = power(st.helper), r = null;
-  if (h === "conan") { var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k) r = { place: k }; }
+  if (st.used || st.done || st.ch === "solo") return null; var C = def(st.id), h = power(st.helper), r = null;
+  if (h === "conan") { var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k && !spent(st)) r = { place: k }; }
   if (h === "heiji" && !st.bike) { st.bike = 1; r = { bike: 1 }; }
   if (h === "kid") { var v = st.seen[st.seen.length - 1]; if (v && !v.free) { v.free = 1; r = { place: v.k }; } }
   if (h === "akai" && C.q[q] && !st.out.length) { st.out = [q].concat(C.q[q].o.map(function (x, i) { return i; }).slice(-2)); r = { q: q }; }
@@ -239,7 +306,10 @@ function help(st, q) {
 }
 /* order in which the answers are shown: mixed, but always the same for a question */
 function order(id, q) {
-  var l = def(id).q[q].o.map(function (x, i) { return i; }), s = 2166136261, i, j, t, k = id + ":" + q; for (i = 0; i < k.length; i++) s = Math.imul(s ^ k.charCodeAt(i), 16777619);
+  return deal(def(id).q[q].o.length, id + ":" + q);
+}
+function deal(n, k) {
+  var l = [], s = 2166136261, i, j, t; for (i = 0; i < n; i++) l.push(i); for (i = 0; i < k.length; i++) s = Math.imul(s ^ k.charCodeAt(i), 16777619);
   function next() { s = (s + 0x6D2B79F5) | 0; var x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return (x ^ (x >>> 14)) >>> 0; }
   for (i = l.length - 1; i > 0; i--) { j = next() % (i + 1); t = l[i]; l[i] = l[j]; l[j] = t; }
   return l;
@@ -275,16 +345,16 @@ function aim(st) {
   for (i = 0; i < C.links.length; i++) if (!C.links[i].more && st.links.indexOf(i) < 0 && has(C.links[i].a) && has(C.links[i].b)) return { kind: "pair", id: "pair" + i, pair: [C.links[i].a, C.links[i].b] };
   C.links.forEach(function (l) { if (!l.more) [[l.a, l.b], [l.b, l.a]].forEach(function (x) { if (article(x[0]) && !has(x[0]) && has(x[1])) need.push(x[0]); }); });
   if (need.length) return { kind: "paper", id: need[0], art: need[0] };
-  var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k) { var q = C.q.findIndex(function (q) { return !q.bonus && q.why.some(function (w) { return (C.at[k].c || []).indexOf(w) > -1; }); }); return { kind: "place", id: k, place: k, q: q }; }
+  var k = C.path.filter(function (x) { return !been(st, x); })[0]; if (k && !spent(st)) { var q = C.q.findIndex(function (q) { return !q.bonus && q.why.some(function (w) { return (C.at[k].c || []).indexOf(w) > -1; }); }); return { kind: "place", id: k, place: k, q: q }; }
   C.q.forEach(function (q) { if (!q.bonus) q.why.forEach(function (w) { if (article(w) && !has(w)) need.push(w); }); }); return need.length ? { kind: "paper", id: need[0], art: need[0] } : { kind: "solve", id: "solve" };
 }
 /* The Journey: the next episode opens only if the two extra questions are right as well. A place that proves one of them and has not been visited yet */
 function extra(st) {
-  var C = def(st.id), r = null; if (!C.ep) return null; C.q.forEach(function (q) { if (q.bonus && !r) q.why.forEach(function (w) { if (!r && st.got.indexOf(w) < 0) Object.keys(C.at).forEach(function (k) { if ((C.at[k].c || []).indexOf(w) > -1 && !been(st, k) && (st.gone || []).indexOf(k) < 0) r = k; }); }); }); return r;
+  var C = def(st.id), r = null; if (!C.ep || spent(st)) return null; C.q.forEach(function (q) { if (q.bonus && !r) q.why.forEach(function (w) { if (!r && st.got.indexOf(w) < 0) Object.keys(C.at).forEach(function (k) { if ((C.at[k].c || []).indexOf(w) > -1 && !been(st, k) && (st.gone || []).indexOf(k) < 0) r = k; }); }); }); return r;
 }
 /* what the next hint would cost. All hints of a case together never cost more than HINTS, so whoever is stuck can still finish with a score */
 function price(st) { var a = aim(st), h = st.hl; if (a.kind === "solve" || st.free) return 0; return Math.min(HINTS - (st.hp || 0), h && h.id === a.id ? (h.lvl > 2 ? 0 : HINT[h.lvl]) : HINT[0]); }
-function hint(st) { if (st.done) return null; var a = aim(st), c = price(st), h = st.hl; if (a.kind !== "solve") { var again = h && h.id === a.id; if (!(again && h.lvl > 2)) { if (st.free) st.free = 0; else st.hp = (st.hp || 0) + c; } st.hl = { id: a.id, lvl: again ? Math.min(3, h.lvl + 1) : 1 }; a.lvl = st.hl.lvl; } a.cost = c; return a; }
+function hint(st) { if (st.done || st.ch === "solo") return null; var a = aim(st), c = price(st), h = st.hl; if (a.kind !== "solve") { var again = h && h.id === a.id; if (!(again && h.lvl > 2)) { if (st.free) st.free = 0; else st.hp = (st.hp || 0) + c; } st.hl = { id: a.id, lvl: again ? Math.min(3, h.lvl + 1) : 1 }; a.lvl = st.hl.lvl; } a.cost = c; return a; }
 /* ---------- the confrontation: only if all main answers are right. Whoever has the culprit but not the whole truth gets no confession: that is what the bittersweet endings tell. Three lies; show the clue that breaks each. A wrong clue costs as much as a wrong pair ---------- */
 function face(st) { var p = play(st); if (!p || !st.done || !st.proof || !score(st).main) return null; return st.face || (st.face = { i: 0, miss: 0, off: [], end: 0 }); }
 /* 1: that breaks it; 0: it does not; c null: you give up, and the rest stays unsaid */
@@ -348,25 +418,42 @@ var STAMPS = [
   ["🎭", ["Four fates", "Bốn số phận"], ["See all four endings of one case", "Xem đủ bốn kết thúc của một vụ"], 4, function (m) { return Math.max.apply(null, [0].concat(Object.keys(m.ends || {}).map(function (k) { return m.ends[k].length; }))); }],
   ["🎬", ["Every story told", "Trọn mọi câu chuyện"], ["See every ending of every case", "Xem mọi kết thúc của mọi vụ"], CASES.length * ENDS.length, function (m) { return Object.keys(m.ends || {}).reduce(function (n, k) { return n + (def(k) ? m.ends[k].length : 0); }, 0); }],
   ["⚔️", ["Rivals", "Kỳ phùng địch thủ"], ["Play a case as two detectives", "Chơi một vụ với hai thám tử"], 1, function (m) { return m.duels || 0; }],
+  ["🎙️", ["The sleeping detective", "Thám tử ngủ gật"], ["Tell the whole crime in the right order at the first try, in five cases", "Kể đúng thứ tự cả vụ án ngay lần đầu, trong năm vụ"], 5, function (m) { return count(m.log, function (l) { return l.show; }); }],
+  ["💎", ["Three gems", "Ba viên ngọc"], ["Win each of the three challenges once", "Thắng mỗi thử thách một lần"], 3, function (m) { return Object.keys(CH).filter(function (x) { return count(m.ch, function (l) { return l.indexOf(x) > -1; }); }).length; }],
+  ["📆", ["Every week", "Hẹn mỗi tuần"], ["Solve four cases of the week", "Phá bốn vụ án của tuần"], 4, function (m) { return m.weeks || 0; }],
   ["📚", ["The whole casebook", "Trọn bộ sổ vụ án"], ["Solve every case", "Phá mọi vụ án"], CASES.length, function (m) { return solved(m); }]];
 function career(m) { var p = Object.keys(m.best || {}).reduce(function (n, k) { return n + (def(k) ? m.best[k] : 0); }, 0), i = CAREER.filter(function (r) { return p >= r[0]; }).length - 1; return { pts: p, rank: CAREER[i][1], from: CAREER[i][0], next: CAREER[i + 1] ? CAREER[i + 1][0] : 0, stamps: STAMPS.map(function (s) { var n = Math.min(s[3], s[4](m)); return { e: s[0], n: s[1], d: s[2], of: s[3], has: n, on: n >= s[3] }; }) }; }
 /* ---------- a saved attempt may be damaged. whole: can it be used at all; known: does everything in it still exist (the story has to be loaded) ---------- */
-function whole(st, id) { return !!st && typeof st === "object" && st.id === id && !!def(id) && !!HELPERS[st.helper] && ["seen", "got", "links", "tried", "ans", "out", "mark"].every(function (k) { return Array.isArray(st[k]); }) && typeof st.miss === "number"; }
+function whole(st, id) { return !!st && typeof st === "object" && st.id === id && !!def(id) && own(HELPERS, st.helper) && ["seen", "got", "links", "tried", "ans", "out", "mark"].every(function (k) { return Array.isArray(st[k]); }) && typeof st.miss === "number"; }
 /* is the confrontation or the trial in this attempt sound? */
 function fair(st) {
   var f = st.face, p = play(st), t = p && p.trial, N = t ? t.rounds.length : 3, W = t && f && f.was; function int(x, n) { return typeof x === "number" && x % 1 === 0 && x >= 0 && x < n; }
   if (!f || typeof f !== "object" || !int(f.i, N + 1) || !int(f.miss, 1e6) || [-1, 0, 1].indexOf(f.end) < 0 || (f.i === N) !== (f.end === 1) || !Array.isArray(f.off)) return false; if (!t) return true;
   var S = t.rounds[Math.min(f.i, N - 1)].s.length; return ["asked", "open", "hit"].every(function (k) { return f[k] === undefined || (Array.isArray(f[k]) && f[k].every(function (j) { return int(j, S); })); }) && (W === undefined || (Array.isArray(W) && int(W[0], N) && int(W[1], t.rounds[W[0]].s.length)));
 }
+/* every other field of a saved attempt: what cannot be right is left out, so that the page never meets it. A sound attempt is not changed */
+function tidy(st) {
+  function int(x, a, b) { return typeof x === "number" && x % 1 === 0 && x >= a && x <= b; } function words(l) { return l.filter(function (x) { return typeof x === "string"; }); }
+  st.got = st.got.filter(function (x, i, l) { return l.indexOf(x) === i; }); st.links = st.links.filter(function (x, i, l) { return l.indexOf(x) === i; }); st.seen = st.seen.filter(function (v, i, l) { return !v || l.findIndex(function (y) { return !!y && y.k === v.k; }) === i; });
+  ["tried", "mark"].forEach(function (k) { st[k] = words(st[k]); }); ["gone", "off"].forEach(function (k) { if (st[k] !== undefined) { if (Array.isArray(st[k])) st[k] = words(st[k]); else delete st[k]; } });
+  if (!int(st.miss, 0, 1e4)) st.miss = 0; if (st.done !== 0 && st.done !== 1) st.done = st.done ? 1 : 0; st.ans = st.ans.map(function (x) { return int(x, 0, 99) ? x : null; }); if (!(st.out.length === 3 && st.out.every(function (x) { return int(x, 0, 99); }))) st.out = [];
+  if (st.ev !== undefined) st.ev = !Array.isArray(st.ev) ? [] : st.ev.filter(function (x, i, l) { return !!x && int(x.i, 0, 1) && l.findIndex(function (y) { return !!y && y.i === x.i; }) === i; });
+  if (st.eye !== undefined && !int(st.eye, -1, 1)) delete st.eye; if (st.hl !== undefined && !(st.hl && typeof st.hl.id === "string" && int(st.hl.lvl, 1, 3))) delete st.hl;
+  if (st.proof !== undefined) { if (Array.isArray(st.proof)) st.proof = st.proof.map(function (x) { return st.got.indexOf(x) > -1 ? x : null; }); else delete st.proof; }
+}
+/* the challenge of a saved attempt; the menu shows it before the case is loaded */
+function rule(st) { if (st.ch !== undefined && !dared(st.ch)) delete st.ch; if (st.ch === "clock") st.sec = typeof st.sec === "number" && st.sec >= 0 ? Math.floor(st.sec) : 0; }
 function known(st) {
+  tidy(st);  bd.mend(st); rule(st); if (st.hp !== undefined && !(typeof st.hp === "number" && st.hp >= 0 && st.hp <= HINTS)) st.hp = 0;
+  if (st.dr !== undefined && !(st.dr && typeof st.dr === "object" && Array.isArray(st.dr.pick) && st.dr.pick.every(function (x, i, l) { return [0, 1, 2, 3].indexOf(x) > -1 && l.indexOf(x) === i; }) && typeof st.dr.miss === "number" && ["", "kogoro", "sonoko", "agasa", "me"].indexOf(st.dr.v) > -1)) delete st.dr;
   /* a broken confrontation begins again; everything else of the attempt is kept */
   if (st.face && !fair(st)) delete st.face;
-  var C = def(st.id), T = town(st.id); return st.seen.every(function (v) { return !!v && !!T[v.k]; }) && st.got.every(function (c) { return !!C.clues[c] || !!article(c); }) && st.links.every(function (i) { return !!C.links[i]; }) && (st.ev || []).every(function (x) { return !!x && x.i >= 0 && x.i < 2; });
+  var C = def(st.id), T = town(st.id); return st.seen.every(function (v) { return !!v && own(T, v.k); }) && st.got.every(function (c) { return own(C.clues, c) || !!article(c); }) && st.links.every(function (i) { return typeof i === "number" && !!C.links[i]; });
 }
 /* the saved game m, with everything that is sound; what is broken is left out */
-function sound(m) { if (!HELPERS[m.helper] || HELPERS[m.helper].guest) m.helper = "conan"; if (m.helper2 && HELPERS[m.helper2] && HELPERS[m.helper2].guest) m.helper2 = "heiji";
+function sound(m) { if (!own(HELPERS, m.helper) || HELPERS[m.helper].guest) m.helper = "conan"; if (m.helper2 && (!own(HELPERS, m.helper2) || HELPERS[m.helper2].guest)) m.helper2 = "heiji";
   function obj(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } function only(o, ok) { o = obj(o); Object.keys(o).forEach(function (k) { if (!def(k) || !ok(o[k], k)) delete o[k]; }); return o; }
-  m.open = only(m.open, whole); m.best = only(m.best, function (n) { return typeof n === "number"; }); m.ends = only(m.ends, Array.isArray); m.log = only(m.log, function (l) { return !!l && typeof l === "object"; }); Object.keys(m.log).forEach(function (k) { if (!Array.isArray(m.log[k].help)) m.log[k].help = []; });
+  m.open = only(m.open, whole); Object.keys(m.open).forEach(function (k) { rule(m.open[k]); }); m.best = only(m.best, function (n) { return typeof n === "number" && n >= 0 && n <= FULL + BONUS; }); m.ends = only(m.ends, Array.isArray); Object.keys(m.ends).forEach(function (k) { m.ends[k] = ENDS.map(function (e) { return e.id; }).filter(function (e) { return m.ends[k].indexOf(e) > -1; }); }); m.ch = only(m.ch, Array.isArray); Object.keys(m.ch).forEach(function (k) { m.ch[k] = Object.keys(CH).filter(function (x) { return m.ch[k].indexOf(x) > -1; }); }); ["duels", "weeks"].forEach(function (f) { if (m[f] !== undefined && !(typeof m[f] === "number" && m[f] >= 0)) delete m[f]; }); if (m.week !== undefined && !(m.week && typeof m.week.w === "number" && typeof m.week.pts === "number")) delete m.week; m.log = only(m.log, function (l) { return !!l && typeof l === "object"; }); Object.keys(m.log).forEach(function (k) { if (!Array.isArray(m.log[k].help)) m.log[k].help = []; });
   m.duel = only(m.duel, function (d, k) { return !!d && Array.isArray(d.st) && d.st.length === 2 && d.st.every(function (s) { return whole(s, k); }) && (d.turn === 0 || d.turn === 1); });
   if (!HELPERS[m.helper2] || m.helper2 === m.helper) m.helper2 = m.helper === "heiji" ? "conan" : "heiji"; return m;
 }
@@ -395,6 +482,6 @@ function book(n, o) {
     trial: { who: o.who.map(function (w) { return { e: w[0], n: two(w, 1) }; }), last: o.last, rounds: o.trial.map(function (R) { return { s: R.map(function (y) { var r = { w: y[0], t: two(y, 1) }; if (y[3]) { r.by = y[3].split(" "); r.r = two(y, 4); } if (y[6]) { r.ask = { t: two(y, 6) }; if (y[8] !== undefined) r.ask.add = y[8]; } if (y[9]) r.hid = 1; return r; }) }; }) } };
 }
 
-root.Casebook = { mute: mute, review: review, SILENT: SILENT, FULL: FULL, extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { CH: CH, minutes: minutes, spent: spent, left: left, held: held, week: week, weekly: weekly, days: days, bd: bd, acts: acts, mixed: mixed, tell: tell, pack: pack, unpack: unpack, merge: merge, mute: mute, review: review, SILENT: SILENT, FULL: FULL, extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);
