@@ -155,7 +155,7 @@ for (const [l, n, y] of [[0, /forty guests/i, /eleven years/i], [1, /(bốn mư�
   /* the number words in the texts are the numbers that count, in both languages */
   const NUM = [["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], ["một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"]]; a.stamps.forEach(s => { if (/^Solve all/.test(s.d[0])) { assert.strictEqual(NUM[0].indexOf(s.d[0].split(" ")[2]) + 1, s.of, s.d[0]); assert.strictEqual(NUM[1].indexOf(s.d[1].split(" ")[2]) + 1, s.of, s.d[1]); } });
   /* every case belongs to exactly one of the four groups */
-  const reg = ["🏘️", "🧳", "🌍", "🖋️"].map(e => a.stamps.find(s => s.e === e).of); assert.strictEqual(reg.reduce((x, y) => x + y), E.CASES.length); assert.strictEqual(new Set(a.stamps.map(s => s.e)).size, a.stamps.length); assert.strictEqual(E.career({ ends: { gone: ["best"] }, best: { gone: 50 } }).pts, 0); }
+  const reg = ["🏘️", "🧳", "🌍", "🖋️"].map(e => a.stamps.find(s => s.e === e).of); assert.strictEqual(reg.reduce((x, y) => x + y), E.CASES.length); assert(reg.every(n => n === 8), "the memory palace has a lamp for each of eight books in four galleries"); assert.strictEqual(new Set(a.stamps.map(s => s.e)).size, a.stamps.length); assert.strictEqual(E.career({ ends: { gone: ["best"] }, best: { gone: 50 } }).pts, 0); }
 
 /* ---------- The Journey: one story in eight episodes ---------- */
 { const S = SAGA; assert.deepStrictEqual(S.map(c => c.ep), [1, 2, 3, 4, 5, 6, 7, 8]); assert.deepStrictEqual(S.filter(c => !c.who).map(c => c.ep), [1, 8], "you choose your detective only in the first and in the last one");
