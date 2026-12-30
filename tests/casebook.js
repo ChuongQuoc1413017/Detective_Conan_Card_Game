@@ -244,3 +244,5 @@ for (const C of E.CASES) { const s = E.start(C.id, "conan", "path"); if (E.power
 
 const words = E.CASES.reduce((s, c) => s + [...c.open, ...c.end, ...Object.values(c.fin).map(f => f.t), ...Object.values(c.at).map(a => a.t)].reduce((n, p) => n + p[0].split(/\s+/).length, 0), 0);
 console.log(`The Beika Casebook: ${E.CASES.length} cases with ${E.ENDS.length} endings each, ${E.CASES.reduce((s, c) => s + Object.keys(c.at).length, 0)} written visits, about ${words} words of story. All checks passed.`);
+/* a card on the string board takes no look from the tips of the table (.arena .note is white text without a place of its own) */
+{ const dir = path.join(__dirname, "..", "assets"), b = fs.readFileSync(path.join(dir, "casebook-board.js"), "utf8"), c = fs.readFileSync(path.join(dir, "casebook.css"), "utf8"); assert(!/own " \+ c\.own\.k/.test(b) && b.includes('"memo"') && c.includes(".cbd-card.memo{")); }
