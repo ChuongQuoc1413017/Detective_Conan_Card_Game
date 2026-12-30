@@ -74,6 +74,8 @@ for (const m of Object.values(E.MATES)) { [m.n, m.s, m.d, m.say].forEach(p => tw
   for (const C of E.CASES) for (let i = 0; i < 50; i++) { const l = D.draw(C.id, Math.random); assert.strictEqual(l.length, n); assert.strictEqual(new Set(l.map(x => x.i)).size, n); l.forEach(x => { assert.strictEqual(new Set(x.o).size, 3); assert(x.o.includes(D.ATT[x.i][2])); }); assert(D.ATT[l[0].i][4].includes(C.id), "it begins with what this case has taught"); } assert(D.TIME.slice(1).every(t => t >= 12)); }
 /* a case whose pictures must all be found first: the tool waits for them, instead of opening on nothing */
 assert(E.CASES.some(c => c.photos && c.photos.every(p => p.need)) && page.includes('if (id === "photo") return items("photo").length > 0;'));
+/* the handbook network: each page hangs on exactly one of the eight things, and has its picture in words */
+{ const at = E.HUBS.flatMap(h => h[3]); assert.strictEqual(E.HUBS.length, 8); assert.deepStrictEqual(at.slice().sort(), keys(E.NOTES).sort()); assert.deepStrictEqual(keys(E.LIKE).sort(), keys(E.NOTES).sort()); E.HUBS.forEach(h => { two(h[1], "hub"); two(h[2], "hub"); assert(h[0] && h[3].length >= 3 && h[3].length <= 7); }); keys(E.LIKE).forEach(k => { two(E.LIKE[k], k); E.LIKE[k].forEach(x => assert(x.length <= 95, k + " stays short")); }); }
 /* the lever drill: three sentences for each lever, and an answer to every one */
 { keys(E.LEVERS).forEach(k => { two(E.LEVERS[k][1], k); two(E.LEVERS[k][2], k); assert.strictEqual(E.LINES.filter(l => l[1] === k).length, 3, k); }); assert.strictEqual(keys(E.LEVERS).length, 6); E.LINES.forEach(l => { two(l[0], "lever"); two(l[2], "lever"); assert(E.LEVERS[l[1]]); }); }
 /* the two books are named, and their subjects are on the page */

@@ -48,6 +48,63 @@ A.NOTES = {
   blame: ["🤝", ["Report without fear", "Báo cáo mà không sợ"], ["Everybody can be deceived. What counts is how quickly it is said, and that happens only where nobody is laughed at.", "Ai cũng có thể bị lừa. Điều quan trọng là nói ra nhanh đến đâu, và người ta chỉ nói ở nơi không ai bị cười nhạo."], ["If somebody tells you “I clicked on something”, first say: “Good that you told me.”", "Nếu ai đó nói “mình lỡ bấm vào cái gì rồi”, hãy nói trước tiên: “May mà bạn kể.”"]]
 };
 
+/* the handbook as a network: eight things from everyday life around your home, and the pages that belong to each. [icon, [name], [what it stands for], pages] */
+A.HUBS = [
+  ["📬", ["The letterbox", "Hộp thư"], ["Everything that wants to come in", "Mọi thứ muốn chui vào nhà"], ["phish", "domain", "padlock", "qr", "found", "rules"]],
+  ["🔑", ["The key ring", "Chùm chìa khóa"], ["Who may open what", "Ai được mở cửa nào"], ["reuse", "strong", "mfa", "least", "logs"]],
+  ["🪟", ["The window", "Cửa sổ"], ["What others can see of you", "Người khác nhìn thấy gì ở bạn"], ["exif", "geo", "routine", "opsec", "shoulder", "desk", "dumpster"]],
+  ["🎭", ["The mask", "Mặt nạ"], ["Who is really speaking?", "Ai thật sự đang nói?"], ["influence", "pretext", "clone", "callback", "bec", "tailgate"]],
+  ["🔍", ["The magnifier", "Kính lúp"], ["How to find out what is true", "Cách tìm ra điều có thật"], ["search", "whois", "sift", "reverse", "bots", "attrib"]],
+  ["📦", ["The parcel", "Gói hàng"], ["What you unpack and install", "Thứ bạn mở ra và cài vào"], ["hash", "supply", "decode"]],
+  ["⚖️", ["The scales", "Cái cân"], ["What is right, and what is not", "Điều gì đúng, điều gì không"], ["legal", "permit", "dox"]],
+  ["🧯", ["The fire extinguisher", "Bình chữa cháy"], ["When it has happened after all", "Khi chuyện đã lỡ xảy ra"], ["card", "evidence", "ransom", "backup", "blame", "disclose"]]
+];
+/* one picture in words for each page */
+A.LIKE = {
+  phish: ["A fishing rod: the worm looks delicious, the hook is inside.", "Chiếc cần câu: con mồi trông rất ngon, lưỡi câu nằm bên trong."],
+  domain: ["The address on an envelope: however nice the street sounds, the last line says where it is.", "Địa chỉ trên bì thư: tên đường nghe hay đến mấy, dòng cuối mới cho biết nó ở đâu."],
+  padlock: ["A sealed envelope: nobody reads along, but a thief can seal one, too.", "Phong bì dán kín: không ai đọc lén được, nhưng kẻ trộm cũng biết dán phong bì."],
+  qr: ["A door without a sign: you see it only when you are through.", "Cánh cửa không biển hiệu: bước qua rồi mới biết là đâu."],
+  found: ["A sweet on the pavement: who put it there, and for whom?", "Viên kẹo trên vỉa hè: ai để đó, và để cho ai?"],
+  rules: ["A hole in the letterbox: new lock, but the letters still fall out at the back.", "Lỗ thủng sau hộp thư: khóa mới rồi mà thư vẫn rơi ra phía sau."],
+  reuse: ["One key for house, car and safe: lose it once, and lose everything.", "Một chìa cho cả nhà, xe và két: mất một lần là mất tất cả."],
+  strong: ["A long chain: every link more makes the thief’s saw work longer.", "Sợi xích dài: thêm mỗi mắt xích, cưa của kẻ trộm phải chạy lâu hơn."],
+  mfa: ["A second lock on the inside: the stolen key alone is not enough.", "Chốt thứ hai phía trong: chỉ có chìa trộm được thì chưa đủ."],
+  least: ["A hotel card: it opens your room, not the whole house.", "Thẻ khách sạn: chỉ mở phòng của bạn, không mở cả tòa nhà."],
+  logs: ["Footprints in the snow: they show who came, and when.", "Dấu chân trên tuyết: cho biết ai đã đến, và lúc nào."],
+  exif: ["A luggage tag: the picture carries your address on its back.", "Thẻ hành lý: bức ảnh mang địa chỉ của bạn ở mặt sau."],
+  geo: ["A jigsaw: a tower here, a sign there, and the place is complete.", "Trò xếp hình: một ngọn tháp, một tấm biển, thế là ra địa điểm."],
+  routine: ["A cuckoo clock: whoever listens knows when you come out.", "Đồng hồ cúc cu: ai lắng nghe đều biết khi nào bạn xuất hiện."],
+  opsec: ["A poster on your fence: “This is how our alarm works.”", "Tấm áp phích trên hàng rào: “Chuông báo trộm nhà tôi hoạt động thế này.”"],
+  shoulder: ["An open diary on the train: your neighbour can read as well.", "Cuốn nhật ký mở trên tàu: người ngồi cạnh cũng biết đọc."],
+  desk: ["A shop window: what lies in it is for everyone.", "Tủ kính cửa hàng: thứ bày trong đó là cho mọi người xem."],
+  dumpster: ["Breadcrumbs: each one is nothing, together they lead home.", "Vụn bánh mì: từng mẩu chẳng là gì, gộp lại thì dẫn về tận nhà."],
+  influence: ["A puppet’s strings: look up, and see who is pulling.", "Dây của con rối: hãy ngẩng lên xem ai đang giật."],
+  pretext: ["A theatre costume: the uniform is real, the policeman is not.", "Bộ đồ sân khấu: đồng phục là thật, viên cảnh sát thì không."],
+  clone: ["A parrot: the right voice, but not the right person.", "Con vẹt: đúng giọng, nhưng không đúng người."],
+  callback: ["Your own bridge: cross by the one you know, not by the one they offer.", "Cây cầu của riêng bạn: đi qua cầu quen, đừng qua cầu người ta mời."],
+  bec: ["A forged royal seal: the haste comes from the forger, not from the king.", "Con dấu vua giả: sự vội vã là của kẻ làm giả, không phải của nhà vua."],
+  tailgate: ["A shadow: it slips through the door behind you.", "Cái bóng: nó lách qua cửa ngay sau lưng bạn."],
+  search: ["A sieve: the finer the holes, the fewer the stones.", "Cái rây: lỗ càng nhỏ, càng ít sỏi lọt."],
+  whois: ["A birth certificate: when was it born, and to whom?", "Tờ giấy khai sinh: nó ra đời khi nào, là con ai?"],
+  sift: ["A red traffic light: stop, look left and right, then share.", "Đèn đỏ: dừng lại, nhìn trái nhìn phải, rồi hãy chia sẻ."],
+  reverse: ["A family album: the oldest picture knows the true story.", "Cuốn album gia đình: bức ảnh cũ nhất biết câu chuyện thật."],
+  bots: ["Shop dummies: a full room, and nobody breathes.", "Đám ma-nơ-canh: phòng đầy người mà không ai thở."],
+  attrib: ["Borrowed shoes: the print shows the shoe, not the foot.", "Đôi giày đi mượn: dấu chân cho thấy chiếc giày, không phải bàn chân."],
+  hash: ["The seal on a medicine bottle: once broken, do not swallow.", "Niêm phong lọ thuốc: đã rách thì đừng uống."],
+  supply: ["A soup from many kitchens: one bad onion spoils the pot.", "Nồi canh từ nhiều gian bếp: một củ hành hỏng là hỏng cả nồi."],
+  decode: ["Mirror writing: it looks secret until you hold up a mirror.", "Chữ viết ngược: trông bí mật cho đến khi bạn đưa gương lên."],
+  legal: ["A garden fence: you may look over it, but not climb.", "Hàng rào vườn: được nhìn qua, không được trèo vào."],
+  permit: ["A surgeon’s consent form: the same cut, but you have signed for it.", "Giấy đồng ý phẫu thuật: vẫn là đường dao đó, nhưng bạn đã ký."],
+  dox: ["A stone from a crowd: nobody threw it, and somebody is hurt.", "Hòn đá từ đám đông: không ai nhận đã ném, nhưng có người bị thương."],
+  card: ["A burst pipe: first turn off the water, then look for the hole.", "Ống nước vỡ: khóa van trước, rồi mới tìm chỗ thủng."],
+  evidence: ["A photograph of the scene: take it before anybody tidies up.", "Bức ảnh hiện trường: hãy chụp trước khi có người dọn dẹp."],
+  ransom: ["A kidnapper of files: money buys a promise, not a return.", "Kẻ bắt cóc tệp: tiền chỉ mua được lời hứa, không mua được sự trở về."],
+  backup: ["A spare tyre: useless if it is nailed to the broken one.", "Chiếc lốp dự phòng: vô dụng nếu đóng đinh vào chiếc lốp hỏng."],
+  blame: ["A smoke alarm: whoever punishes the noise will burn quietly.", "Chuông báo khói: ai phạt tiếng ồn sẽ cháy trong im lặng."],
+  disclose: ["A sign at the bathing beach: say that there is a current, before someone swims.", "Tấm biển ở bãi tắm: hãy báo có dòng xoáy trước khi có người xuống bơi."]
+};
+
 /* the lever drill: which of the six is being pulled? [the sentence, the lever, how to answer it]. Each sentence pulls at one of them only */
 A.LEVERS = { auth: ["👮", ["Authority", "Quyền lực"], ["“I am important, so obey.”", "“Tôi quan trọng, hãy nghe lời.”"]], like: ["😊", ["Liking", "Thiện cảm"], ["“We are so alike, you and I.”", "“Bạn và tôi giống nhau quá.”"]], give: ["🎁", ["Giving first", "Cho trước"], ["“I helped you, now help me.”", "“Tôi giúp bạn rồi, giờ giúp lại tôi.”"]], crowd: ["👥", ["The crowd", "Số đông"], ["“Everybody does it.”", "“Ai cũng làm thế.”"]], rare: ["⏳", ["Scarcity", "Khan hiếm"], ["“Only now, only today.”", "“Chỉ lúc này, chỉ hôm nay.”"]], word: ["🪜", ["Small steps", "Từng bước nhỏ"], ["“You said yes before.”", "“Lúc nãy bạn đồng ý rồi.”"]] };
 A.LINES = [
