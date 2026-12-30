@@ -5,7 +5,7 @@ const E = require("../assets/cyber-notes.js"), assert = require("assert"), fs = 
 const two = (p, w) => assert(Array.isArray(p) && p.length === 2 && p.every(x => typeof x === "string" && x.trim()), "both languages: " + w), either = (p, w) => typeof p === "string" ? assert(p, w) : two(p, w);
 const page = read("assets/cyber.js"), keys = o => Object.keys(o || {});
 
-assert.strictEqual(E.CASES.length, 6); assert.strictEqual(new Set(E.CASES.map(c => c.id)).size, 6);
+const N = 8; assert.strictEqual(E.CASES.length, N); assert.strictEqual(new Set(E.CASES.map(c => c.id)).size, N); assert(E.CASES[N - 1].final && E.CASES.filter(c => c.final).length === 1, "the last case stands last");
 for (const [n, x] of Object.entries(E.NOTES)) { assert(x[0]); [1, 2, 3].forEach(i => two(x[i], "note " + n)); assert(E.CASES.some(c => c.notes.includes(n)), n + " is taught in a case"); }
 E.DRILL.forEach((x, i) => { [1, 2, 4].forEach(j => two(x[j], "drill " + i)); assert(x[3] === 0 || x[3] === 1); });
 { const bad = E.DRILL.filter(x => x[3]).length; assert(bad >= 5 && E.DRILL.length - bad >= 3, "eight messages with at most five traps can always be drawn"); }
@@ -55,7 +55,7 @@ for (const C of E.CASES) {
   C.pages.filter(p => p.deep).forEach(p => { assert(E.query(p.by[0]).sharp, p.u); const r = E.search(C, E.plain(p.t[0]).replace(/["“”]/g, "")); assert(!r.hits.includes(p) && r.deep >= 1, p.u + " is buried"); });
 }
 /* the shape of an answer does not give it away: the right one is rarely the longest */
-for (const l of [0, 1]) { const long = E.CASES.flatMap(c => c.q).filter(q => q.o[0][l].length > Math.max(...q.o.slice(1).map(o => o[l].length))).length; assert(long <= 6, long + " of 24 right answers are the longest"); assert(E.CASES.filter(c => { const s = c.shield.slice().sort((a, b) => b.t[l].length - a.t[l].length); return s.slice(0, 3).every(x => x.ok); }).length <= 1, "protections of one length"); }
+for (const l of [0, 1]) { const long = E.CASES.flatMap(c => c.q).filter(q => q.o[0][l].length > Math.max(...q.o.slice(1).map(o => o[l].length))).length; assert(long <= 8, long + " of 32 right answers are the longest"); assert(E.CASES.filter(c => { const s = c.shield.slice().sort((a, b) => b.t[l].length - a.t[l].length); return s.slice(0, 3).every(x => x.ok); }).length <= 1, "protections of one length"); }
 /* one time line: the Magpie's last case comes after the others, and every date in case four lies in October */
 { const v = JSON.stringify(E.of("voice")); assert(!/Decem|tháng 12|\bDec\b/.test(v)); assert(!/second time|Lần thứ hai|earlier cases|các vụ trước/.test(JSON.stringify(E.CASES.map(c => c.end))), "the endings hold in any order"); }
 /* the message to the player, the free pairs and the partners */
@@ -72,11 +72,17 @@ for (const m of Object.values(E.MATES)) { [m.n, m.s, m.d, m.say].forEach(p => tw
 /* the last attack: always eight different attacks, three different answers, the right one among them, and it can be won and lost */
 { const D = require("../assets/cyber-duel.js"), n = D.HP + D.HEARTS - 1; D.ATT.forEach(a => { two(a[1], "attack"); two(a[5], "attack"); assert(D.DEF[a[2]] && a[3].length === 2 && a[3].every(d => D.DEF[d] && d !== a[2]) && a[3][0] !== a[3][1]); a[4].forEach(c => assert(E.of(c), c)); }); keys(D.DEF).forEach(d => { two(D.DEF[d][1], d); assert(D.ATT.some(a => a[2] === d), d + " is the answer to something"); });
   for (const C of E.CASES) for (let i = 0; i < 50; i++) { const l = D.draw(C.id, Math.random); assert.strictEqual(l.length, n); assert.strictEqual(new Set(l.map(x => x.i)).size, n); l.forEach(x => { assert.strictEqual(new Set(x.o).size, 3); assert(x.o.includes(D.ATT[x.i][2])); }); assert(D.ATT[l[0].i][4].includes(C.id), "it begins with what this case has taught"); } assert(D.TIME.slice(1).every(t => t >= 12)); }
+/* a case whose pictures must all be found first: the tool waits for them, instead of opening on nothing */
+assert(E.CASES.some(c => c.photos && c.photos.every(p => p.need)) && page.includes('if (id === "photo") return items("photo").length > 0;'));
+/* the lever drill: three sentences for each lever, and an answer to every one */
+{ keys(E.LEVERS).forEach(k => { two(E.LEVERS[k][1], k); two(E.LEVERS[k][2], k); assert.strictEqual(E.LINES.filter(l => l[1] === k).length, 3, k); }); assert.strictEqual(keys(E.LEVERS).length, 6); E.LINES.forEach(l => { two(l[0], "lever"); two(l[2], "lever"); assert(E.LEVERS[l[1]]); }); }
+/* the two books are named, and their subjects are on the page */
+{ const h = read("cyber.html"); ["Joe Gray", "Johnny Long", "Practical Social Engineering", "No Tech Hacking"].forEach(x => assert(h.split(x).length >= 3, x + " in both languages")); }
 /* five messages a day, the same for all, never all of one kind; the streak; the medals */
 { for (let d = 20000; d < 21000; d++) { const l = E.daily(d); assert.strictEqual(new Set(l).size, 5); assert.deepStrictEqual(l, E.daily(d)); const b = l.filter(i => E.DRILL[i][3]).length; assert(b > 0 && b < 5); }
   let D = E.streak(null, 10); assert.deepStrictEqual(D, { last: 10, n: 1, top: 1 }); assert.strictEqual(E.streak(D, 10).n, 1); D = E.streak(E.streak(D, 11), 12); assert.strictEqual(D.n, 3); D = E.streak(D, 14); assert.deepStrictEqual(D, { last: 14, n: 1, top: 3 });
   const M = { best: {}, solved: {}, done: {}, clean: {}, duel: {}, bait: {}, day: null, drill: 0 }, n = () => E.MEDALS.filter(m => m[3](M)).length; assert.strictEqual(n(), 0); assert.strictEqual(E.titleOf(M)[0], "New recruit"); E.MEDALS.forEach(m => { two(m[1], "medal"); two(m[2], "medal"); });
-  E.CASES.forEach(c => { M.best[c.id] = 100; M.solved[c.id] = M.clean[c.id] = M.bait[c.id] = 1; M.duel[c.id] = 3; }); M.drill = 8; M.day = D; keys(E.NOTES).forEach(k => { M.done[k] = 1; }); assert.strictEqual(n(), E.MEDALS.length, "every medal can be won"); assert.strictEqual(E.titleOf(M)[0], "Legend of the wires"); }
+  E.CASES.forEach(c => { M.best[c.id] = 100; M.solved[c.id] = M.clean[c.id] = M.bait[c.id] = 1; M.duel[c.id] = 3; }); M.drill = 8; M.lever = 6; M.day = D; keys(E.NOTES).forEach(k => { M.done[k] = 1; }); assert.strictEqual(n(), E.MEDALS.length, "every medal can be won"); assert.strictEqual(E.titleOf(M)[0], "Legend of the wires"); }
 /* one mistake leads to exactly the points that the rules name */
 { const C = E.of("prize"), G = E.start("prize"), all = C.shield.map((s, i) => s.ok ? i : -1).filter(i => i > -1), P = C.q.map(q => q.why[0]); keys(C.facts).forEach(k => E.pin(G, k)); const f = (a, p, s) => E.finish(G, a || [0, 0, 0, 0], p || P, s || all).total;
   assert.strictEqual(f(), 100); assert.strictEqual(f([1, 0, 0, 0]), 85); assert.strictEqual(f(null, ["rush", ...P.slice(1)]), 94); assert.strictEqual(f(null, null, [all[0], all[0], all[0]]), 90, "one protection counts once"); G.line = false; assert.strictEqual(f(), 90); G.line = null; assert.strictEqual(f(), 100);
@@ -89,16 +95,24 @@ for (const m of Object.values(E.MATES)) { [m.n, m.s, m.d, m.say].forEach(p => tw
   for (const x of ["http://yaiba-club.example.prize-post.example/pay", "PRIZE-POST.example", "yaiba-club.example.prize-post.example:443/x?y=1", "a@prize-post.example"]) assert.strictEqual(E.registered(x), "prize-post.example", x); assert.strictEqual(E.registered("https://203.0.113.24/x"), "203.0.113.24");
   assert.strictEqual(E.decode("rot", "Pbana"), "Conan"); assert.strictEqual(E.decode("b64", "Q29uYW4="), "Conan"); assert.strictEqual(E.decode("b64", "hello world"), null); assert.strictEqual(E.decode("b64", ""), null); assert.strictEqual(E.decode("url", "%E0%A4%A"), null); assert.strictEqual(E.decode("url", "a%3Ab"), "a:b");
   const g = p => E.password(null, p); assert.strictEqual(g("password1").grade, 0); assert.strictEqual(g("Sunshine99!").grade, 0); assert(g("sunflower-train-umbrella-otter-lamp").grade === 3); assert(g("kT9#vQ2!mZ7&xL4p").grade >= 2); assert(g("aaaaaaaaaaaaaaaaaaaa").grade === 0); assert(g("correct horse battery staple").log > g("Tr0ub4dor").log, "length beats decoration"); ["", " ", "ư", "🐦"].forEach(p => assert(Number.isFinite(g(p).sec), JSON.stringify(p))); }
+/* the built-in names of JavaScript are ordinary words here: nothing is found, nothing breaks */
+for (const C of E.CASES) for (const x of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"]) { assert.strictEqual(E.whois(C, x).hit, null, x); assert.deepStrictEqual(E.people(C, x).hits, [], x); assert.strictEqual(E.password(C, x).fact, null, x); assert.strictEqual(E.pin(E.start(C.id), x), false, x); assert.strictEqual(E.start(C.id, x).mate, "conan", x); assert(Array.isArray(E.search(C, x).hits)); }
+/* rules at their edges: who counts as solved, an answer without a fitting proof, only three protections, a pair with itself, the sixth find, loose searches */
+{ const C = E.of("prize"), G = E.start("prize"), P = C.q.map(q => q.why[0]), good = C.shield.map((s, i) => s.ok ? i : -1).filter(i => i > -1), wrong = C.shield.map((s, i) => s.ok ? -1 : i).filter(i => i > -1); keys(C.facts).forEach(k => E.pin(G, k));
+  assert.strictEqual(E.finish(G, [1, 1, 0, 1], P, good).solved, true, "the culprit alone decides"); assert.strictEqual(E.finish(G, [0, 0, 1, 0], P, good).solved, false); assert.deepStrictEqual(E.finish(G, [0, 0, 1, 0], ["rush", P[1], P[2], undefined], good).q, [1, 2, 0, 1]);
+  assert.strictEqual(E.finish(G, [0, 0, 0, 0], P, wrong.concat(good)).shield, 0, "a fourth protection is not counted"); assert.strictEqual(E.link(G, "rush", "rush"), null); assert.strictEqual(G.miss, 0);
+  const H = E.start("prize"); keys(C.facts).slice(0, 5).forEach(k => E.pin(H, k)); assert(!E.due(H), "nobody writes after five finds"); E.pin(H, keys(C.facts)[5]); assert(E.due(H));
+  assert.deepStrictEqual(E.search(C, "yaiba xxxx yyyy").hits, [], "one word of three is not enough"); assert(E.search(C, "yaiba xxxx").hits.length); assert.strictEqual(E.decode("b64", "/////w=="), null, "bytes that are no text"); }
 /* nothing leads to a real place: only names that are kept for examples, and machine numbers from the ranges for documentation */
-for (const f of ["assets/cyber-cases.js", "assets/cyber-cases2.js", "assets/cyber-notes.js", "assets/cyber-data.js", "assets/cyber-duel.js"]) {
+for (const f of ["assets/cyber-cases.js", "assets/cyber-cases2.js", "assets/cyber-cases3.js", "assets/cyber-notes.js", "assets/cyber-data.js", "assets/cyber-duel.js"]) {
   const s = read(f); (s.match(/https?:\/\/[^\s"'<)\]/%]+/g) || []).forEach(u => assert(/\.example$/.test(u), f + ": " + u)); (s.match(/[\w.]+@[\w-]+\.[a-z]+/g) || []).forEach(m => assert(/\.example$/.test(m), f + ": " + m)); (s.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []).forEach(ip => assert(/^(192\.0\.2|198\.51\.100|203\.0\.113)\./.test(ip), f + ": " + ip));
   (s.replace(/\.com\.vn/g, "").match(/\b[a-z0-9-]+\.(com|net|org|jp|vn|io|info)\b/g) || []).forEach(d => assert.fail(f + ": " + d));
 }
 /* the page: every file is there, saved for offline use, and loaded in order */
 { const h = read("cyber.html"), sw = read("sw.js"), js = [...h.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]); js.forEach(f => assert(fs.existsSync(path.join(ROOT, f)), f)); fs.readdirSync(path.join(ROOT, "assets")).filter(f => /cyber/.test(f)).forEach(f => { assert(sw.includes('"assets/' + f + '"'), f + " is in sw.js"); assert(h.includes("assets/" + f) || page.includes("assets/" + f), f + " is on the page, or fetched by it"); });
-  assert(sw.includes('"cyber.html"')); ["cyber-data", "cyber-cases", "cyber-cases2", "cyber-notes", "cyber"].reduce((a, f) => { const i = js.indexOf("assets/" + f + ".js"); assert(i > a, f); return i; }, -1); assert(read("variants.html").includes('data-v="cyber"')); }
+  assert(sw.includes('"cyber.html"')); ["cyber-data", "cyber-cases", "cyber-cases2", "cyber-cases3", "cyber-notes", "cyber"].reduce((a, f) => { const i = js.indexOf("assets/" + f + ".js"); assert(i > a, f); return i; }, -1); assert(read("variants.html").includes('data-v="cyber"')); }
 /* random play never leaves the rules */
-for (let g = 0; g < 600; g++) { const C = E.CASES[g % 6], G = E.start(C.id), F = keys(C.facts), any = a => a[Math.floor(Math.random() * a.length)];
+for (let g = 0; g < 600; g++) { const C = E.CASES[g % N], G = E.start(C.id), F = keys(C.facts), any = a => a[Math.floor(Math.random() * a.length)];
   for (let i = 0; i < 40; i++) { const x = Math.random(); if (x < .5) E.pin(G, any(F)); else if (x < .9) E.link(G, any(F), any(F)); else E.hint(G); }
   assert.strictEqual(new Set(G.got).size, G.got.length); assert.strictEqual(G.miss, G.bad.length); const s = E.finish(G, C.q.map(() => Math.floor(Math.random() * 4)), C.q.map(() => any(F)), [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5).slice(0, 3)); assert(s.total >= 0 && s.total <= 100); two(E.rank(s.total), "rank"); }
-console.log("OK: 6 cases, " + E.CASES.reduce((n, c) => n + keys(c.facts).length, 0) + " pieces of evidence, " + keys(E.NOTES).length + " handbook pages, " + E.DRILL.length + " messages, 600 random games");
+console.log("OK: " + N + " cases, " + E.CASES.reduce((n, c) => n + keys(c.facts).length, 0) + " pieces of evidence, " + keys(E.NOTES).length + " handbook pages, " + E.DRILL.length + " messages, 600 random games");

@@ -12,6 +12,8 @@ function fold(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0
 var MARK = /\[\[([a-zA-Z0-9]+)\|([^\]]+)\]\]/g;
 function plain(s) { return String(s).replace(MARK, "$2").replace(/<[^>]*>/g, " "); }
 function keysIn(s) { var r = [], m; MARK.lastIndex = 0; while ((m = MARK.exec(s))) r.push(m[1]); return r; }
+/* only what we wrote ourselves: a plain o[k] would also find "constructor" and the other built-in names, if somebody types them */
+function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 function of(id) { return CASES.filter(function (c) { return c.id === id; })[0]; }
 function seeded(s) { var h = 7; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 2147483647; return function (n) { h = (h * 48271) % 2147483647; return h % n; }; }
 /* the first answer in the script is the right one; on the page they are mixed, always in the same way */
@@ -46,8 +48,8 @@ function registered(text) {
   var t = fold(text).replace(/^[a-z]+:\/\//, "").replace(/[/?#].*$/, "").replace(/^.*@/, "").replace(/:\d+$/, ""); if (/^\d+(\.\d+){3}$/.test(t)) return t;
   return t.split(".").filter(Boolean).slice(-2).join(".");
 }
-function whois(C, text) { var d = registered(text); return { name: d, cut: d !== fold(text).replace(/^[a-z]+:\/\//, ""), hit: (C.dom || {})[d] || null }; }
-function people(C, text) { var h = fold(text).replace(/^@/, ""); return { name: h, hits: (C.people || {})[h] || [] }; }
+function whois(C, text) { var d = registered(text); return { name: d, cut: d !== fold(text).replace(/^[a-z]+:\/\//, ""), hit: own(C.dom, d) || null }; }
+function people(C, text) { var h = fold(text).replace(/^@/, ""); return { name: h, hits: own(C.people, h) || [] }; }
 
 /* ---------- the decoder ---------- */
 function decode(kind, text) {
@@ -64,7 +66,7 @@ function password(C, text) {
   var p = String(text), low = p.toLowerCase(), pool = 0, words, why = [], log;
   if (/[a-z]/.test(p)) pool += 26; if (/[A-Z]/.test(p)) pool += 26; if (/\d/.test(p)) pool += 10; if (/[^a-zA-Z0-9]/.test(p)) pool += 33;
   log = p.length * Math.log10(pool || 1); words = p.split(/[^a-zA-Z]+/).filter(function (w) { return w.length > 2; });
-  var known = COMMON_PW.some(function (w) { return low.indexOf(w) > -1 && low.length < w.length + 7; }), leak = (C && C.pass || {})[low];
+  var known = COMMON_PW.some(function (w) { return low.indexOf(w) > -1 && low.length < w.length + 7; }), leak = own(C && C.pass, low);
   if (known) { log = Math.min(log, 5); why.push("known"); }
   /* a word with a few digits or signs behind it is in every cracking program */
   if (/^[a-z]+[^a-z]{0,5}$/i.test(p) && words.length === 1 && p.length < 16) { log = Math.min(log, 8); why.push("word"); }
@@ -77,7 +79,7 @@ function password(C, text) {
 
 /* ---------- one investigation ---------- */
 /* mate: the partner at the desk; used: the skill has been spent; bait: what the message to YOU did (true: seen through); sent: reports so far */
-function start(id, mate) { return { id: id, mate: MATES[mate] ? mate : "conan", got: [], links: [], bad: [], miss: 0, hints: [], line: null, bait: null, used: false, pardon: 0, free: 0, sent: 0, sus: {}, open: {} }; }
+function start(id, mate) { return { id: id, mate: own(MATES, mate) ? mate : "conan", got: [], links: [], bad: [], miss: 0, hints: [], line: null, bait: null, used: false, pardon: 0, free: 0, sent: 0, sus: {}, open: {} }; }
 /* the four partners. Each skill works once in a case */
 var MATES = {
   conan: { im: "CT-D01/D01002", n: ["Conan", "Conan"], s: ["Flash of insight", "Tia chớp suy luận"], d: ["Shows two pieces that belong together, if you hold a pair.", "Chỉ ra hai bằng chứng khớp nhau, nếu bạn đang có một cặp."], say: ["These two… of course!", "Hai thứ này… đúng rồi!"] },
@@ -103,7 +105,7 @@ function near(C, a, b) {
   if ((C.near || "").split(" ").some(function (p) { return p === a + "+" + b || p === b + "+" + a; })) return true;
   var set = {}; C.links.forEach(function (l) { var s = set[l.gives] = set[l.gives] || {}; s[l.a] = s[l.b] = s[l.gives] = 1; }); return Object.keys(set).some(function (g) { return set[g][a] && set[g][b]; });
 }
-function pin(G, k) { if (!of(G.id).facts[k] || G.got.indexOf(k) > -1) return false; G.got.push(k); return true; }
+function pin(G, k) { if (!own(of(G.id).facts, k) || G.got.indexOf(k) > -1) return false; G.got.push(k); return true; }
 /* a normal line reported as suspicious: costs a little care, once */
 function slip(G, key) { if (G.bad.indexOf(key) > -1) return false; G.bad.push(key); G.miss++; return true; }
 function link(G, a, b) {
@@ -148,6 +150,6 @@ var COMMON = [
   { u: "agasa-lab.example/search-tips", t: ["Professor Agasa: how to search well", "Tiến sĩ Agasa: cách tìm kiếm cho giỏi"], d: "—", b: ["Put <b>\"exact words\"</b> in quotation marks. Write <b>site:</b> and an address to look only there. Write <b>filetype:pdf</b> for documents. Put a <b>-minus</b> before a word that you do not want. By the way, did you hear about the detective who searched for his glasses? He needed a <i>site</i> for sore eyes!", "Đặt <b>\"cụm từ chính xác\"</b> trong ngoặc kép. Viết <b>site:</b> kèm một địa chỉ để chỉ tìm ở đó. Viết <b>filetype:pdf</b> để tìm tài liệu. Đặt <b>-dấu trừ</b> trước từ bạn không muốn thấy. Nhân tiện, đố cháu: thám tử nào hay tìm nhất? Thám <i>từ khóa</i>!"], tags: "help operators quotes toan tu tim kiem" }
 ];
 
-var API = { CASES: CASES, PTS: PTS, COMMON: COMMON, fold: fold, plain: plain, keysIn: keysIn, of: of, order: order, query: query, search: search, registered: registered, whois: whois, people: people, decode: decode, password: password, MATES: MATES, start: start, help: help, due: due, bait: bait, near: near, pin: pin, slip: slip, link: link, hint: hint, cost: cost, finish: finish, rank: rank, places: places };
+var API = { CASES: CASES, PTS: PTS, COMMON: COMMON, own: own, fold: fold, plain: plain, keysIn: keysIn, of: of, order: order, query: query, search: search, registered: registered, whois: whois, people: people, decode: decode, password: password, MATES: MATES, start: start, help: help, due: due, bait: bait, near: near, pin: pin, slip: slip, link: link, hint: hint, cost: cost, finish: finish, rank: rank, places: places };
 if (typeof module !== "undefined" && module.exports) { module.exports = API; global.Cyber = API; } else window.Cyber = API;
 })();

@@ -22,7 +22,7 @@ const PAGES = {
   "royale.html": ["Battle Royale", "Battle Royale", "An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team."],
   "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan."],
   "casebook.html": ["Beika Casebook", "Sổ vụ án Beika", "An unofficial open-ended detective game: thirty-two original cases, from Beika to London, Vietnam, Cairo and Rio, with maps and newspapers. Follow leads, join clues and try to beat Conan."],
-  "cyber.html": ["Cyber Sleuth", "Thám tử mạng", "A free, unofficial detective game that teaches online safety: six cases about phishing, photos, passwords, copied voices, fake news and poisoned updates, solved with open sources (OSINT)."],
+  "cyber.html": ["Cyber Sleuth", "Thám tử mạng", "A free, unofficial detective game that teaches online safety: eight cases about phishing, photos, passwords, copied voices, fake news, open doors, persuasion and poisoned updates, solved with open sources (OSINT)."],
   "about.html": ["About", "Giới thiệu", "Who made this unofficial Detective Conan Card Game guide, how to get in touch, and credits."]
 };
 const VARIANTS = ["multiverse.html", "cluedo.html", "royale.html", "beika.html", "casebook.html", "cyber.html"];

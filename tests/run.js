@@ -39,6 +39,8 @@ for (const [name, file, args] of TESTS) {
   const t = Date.now();
   const r = spawnSync(process.execPath, [path.join(__dirname, file), ...args], { stdio: "inherit" });
   console.log(`(${((Date.now() - t) / 1000).toFixed(1)}s)`);
+  /* no failed check, but Node itself broke down: say so, or the log shows a failure without a reason */
+  if (r.signal) console.log("Node itself was stopped by " + r.signal + "; run this group again.");
   if (r.status !== 0) failed.push(name);
 }
 console.log(failed.length ? `\nFAILED: ${failed.join(", ")}` : `\nAll tests passed (${TESTS.length} of ${ALL.length} groups).`);
