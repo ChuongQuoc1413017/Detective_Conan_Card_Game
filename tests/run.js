@@ -24,6 +24,7 @@ const ALL = [
   ["Battle Royale", "royale.js", [full ? "2200" : "440"]],
   ["Beika After Dark", "beika.js", [full ? "600" : "120"]],
   ["The Beika Casebook", "casebook.js", []],
+  ["Cyber Sleuth", "cyber.js", []],
   ["Random moves in every variant", "random.js", [full ? "200" : "30"]]
 ];
 

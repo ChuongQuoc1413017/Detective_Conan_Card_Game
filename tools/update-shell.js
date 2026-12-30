@@ -16,15 +16,16 @@ const PAGES = {
   "quiz.html": ["Quiz", "Đố vui", "Test what you remember of the Detective Conan Card Game rules, one question at a time."],
   "words.html": ["Glossary", "Từ điển", "Detective Conan Card Game terms explained, with the Japanese words printed on the cards."],
   "detective.html": ["Detective School", "Trường thám tử", "Five short courses on observation, body language, staying safe, learning and creativity, with activities and certificates."],
-  "variants.html": ["Variants", "Biến thể", "Six free games made from Detective Conan cards: time travel, a Cluedo whodunit, a boss battle, two investigation campaigns and a casebook of open cases. Compare them and pick one."],
+  "variants.html": ["Variants", "Biến thể", "Seven free games made from Detective Conan cards: time travel, a Cluedo whodunit, a boss battle, two investigation campaigns, a casebook of open cases and online crimes that teach cybersecurity. Compare them and pick one."],
   "multiverse.html": ["Multiverse", "Đa vũ trụ", "An unofficial variant of the Detective Conan Card Game with time travel and branching timelines."],
   "cluedo.html": ["Cluedo Edition", "Phiên bản Cluedo", "An unofficial four-player variant that mixes the Detective Conan Card Game with a whodunit."],
   "royale.html": ["Battle Royale", "Battle Royale", "An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team."],
   "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "An unofficial co-op campaign for one or two detectives: explore Beika, test your skills, find clues and stop the Organization's plan."],
   "casebook.html": ["Beika Casebook", "Sổ vụ án Beika", "An unofficial open-ended detective game: thirty-two original cases, from Beika to London, Vietnam, Cairo and Rio, with maps and newspapers. Follow leads, join clues and try to beat Conan."],
+  "cyber.html": ["Cyber Sleuth", "Thám tử mạng", "A free, unofficial detective game that teaches online safety: six cases about phishing, photos, passwords, copied voices, fake news and poisoned updates, solved with open sources (OSINT)."],
   "about.html": ["About", "Giới thiệu", "Who made this unofficial Detective Conan Card Game guide, how to get in touch, and credits."]
 };
-const VARIANTS = ["multiverse.html", "cluedo.html", "royale.html", "beika.html", "casebook.html"];
+const VARIANTS = ["multiverse.html", "cluedo.html", "royale.html", "beika.html", "casebook.html", "cyber.html"];
 const GROUPS = [
   { t: ["Learn", "Học luật"], p: ["course.html", "board.html", "turn.html", "actions.html", "demo.html", "quiz.html"] },
   { p: ["practice.html"] },

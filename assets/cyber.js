@@ -1,0 +1,319 @@
+/* Cyber Sleuth, the page (cyber.html): the menu with the handbook and the inbox drill, and the desk with its tools.
+   Rules: assets/cyber-data.js. Cases: cyber-cases.js, cyber-cases2.js. Handbook and drill: cyber-notes.js. */
+(function () {
+"use strict";
+var E = window.Cyber, FX = window.ConanFX, K = window.ArenaKit, put = K.put, html = document.documentElement, KEY = "conanCyber", $ = function (id) { return document.getElementById(id); };
+function L(en, vi) { return html.lang === "vi" ? vi : en; }
+function T(p) { return Array.isArray(p) ? p[html.lang === "vi" ? 1 : 0] : p === undefined ? "" : p; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function btn(a, l, cls, more) { return '<button type="button" class="btn ' + (cls || "") + '" data-a="' + esc(a) + '"' + (more || "") + ">" + l + "</button>"; }
+
+/* ---------- what is remembered ---------- */
+var M = { v: 1, pick: E.CASES[0].id, open: {}, best: {}, solved: {}, done: {}, drill: 0, mate: "conan", clean: {}, duel: {}, bait: {}, day: null, calm: false };
+try { var o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1 && E.of(o.pick)) { ["open", "best", "solved", "done", "clean", "duel", "bait"].forEach(function (k) { if (!o[k] || typeof o[k] !== "object") o[k] = {}; }); o.drill = +o.drill || 0; if (!E.MATES[o.mate]) o.mate = "conan"; if (!o.day || typeof o.day.last !== "number" || typeof o.day.n !== "number") o.day = null; o.calm = !!o.calm; M = o; } } catch (e) {}
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {} }
+/* an attempt from an older or damaged save: only what still exists is taken over */
+function sound(id) {
+  var g = M.open[id], C = E.of(id), n = E.start(id, g && g.mate || M.mate); if (!g || typeof g !== "object") return n; var list = function (x) { return Array.isArray(x) ? x : []; };
+  n.got = list(g.got).filter(function (k, i, a) { return C.facts[k] && a.indexOf(k) === i; }); n.links = list(g.links).filter(function (l) { return Array.isArray(l) && l.length === 3 && l.every(function (k) { return C.facts[k]; }); });
+  n.bad = list(g.bad).filter(function (x) { return typeof x === "string"; }); n.miss = n.bad.length; n.hints = list(g.hints).filter(function (k) { return C.facts[k]; }); n.line = g.line === true || g.line === false ? g.line : null; n.bait = g.bait === true || g.bait === false ? g.bait : null; n.used = !!g.used; n.pardon = g.used && n.mate === "agasa" ? 2 : 0; n.free = g.used && n.mate === "boys" ? 1 : 0; n.sent = Math.max(0, Math.min(20, Math.floor(+g.sent) || 0)); n.sus = g.sus && typeof g.sus === "object" ? g.sus : {}; n.open = g.open && typeof g.open === "object" ? g.open : {}; return n;
+}
+var G = null, C = null, ui = {};
+function solvedN() { return E.CASES.filter(function (c) { return M.solved[c.id]; }).length; }
+var NEED = 3;
+function locked(c) { return !!c.final && solvedN() < NEED; }
+
+/* ---------- pictures ---------- */
+var ART = {
+  sky: '<rect width="320" height="200" fill="#f3a76b"/><rect width="320" height="90" fill="#6b7fc0"/><rect y="60" width="320" height="60" fill="#c98fa0" opacity=".7"/><g fill="#ffe3cf"><ellipse cx="150" cy="36" rx="48" ry="12"/><ellipse cx="186" cy="28" rx="30" ry="10"/><ellipse cx="292" cy="62" rx="26" ry="7"/></g><path d="M0 200v-42h50v-14h36v20h40v-26h44v18h36v-10h40v22h34v-16h40v48z" fill="#3b2f4a"/><path d="M226 154l4-46h10l4 46zM218 72h34l-4 38h-26z" fill="#5b5468"/><path d="M217 84h36" stroke="#e0463c" stroke-width="7"/><path d="M96 200v-92M78 116h36" stroke="#2b2236" stroke-width="5"/><rect x="82" y="134" width="30" height="24" rx="2" fill="#2f7d4f" stroke="#fff"/><text x="97" y="144" font-size="7.5" fill="#fff" text-anchor="middle">BEIKA</text><text x="97" y="154" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">3</text><path d="M114 116Q216 134 320 100" stroke="#2b2236" fill="none"/><rect width="34" height="200" fill="#e9e2d4"/><path d="M34 0v200" stroke="#b9ae98" stroke-width="4"/>',
+  room: '<rect width="320" height="200" fill="#d8c3a4"/><rect y="162" width="320" height="38" fill="#9a7650"/><rect x="180" y="18" width="120" height="100" fill="#fff"/><rect x="188" y="26" width="104" height="84" fill="#8fb6dc"/><path d="M188 110V86l22-10 16 14 24-20 20 12 22-8v36z" fill="#7a86a4"/><path d="M240 26v84" stroke="#fff" stroke-width="5"/><g transform="rotate(12 90 104)"><ellipse cx="90" cy="134" rx="28" ry="24" fill="#b8652a"/><ellipse cx="90" cy="104" rx="20" ry="17" fill="#b8652a"/><circle cx="90" cy="116" r="8" fill="#3c2110"/><path d="M90 116V30" stroke="#4a2a14" stroke-width="7"/><rect x="83" y="20" width="14" height="18" fill="#3c2110"/></g><path d="M166 192v-44M150 194l16-12 16 12" stroke="#333" stroke-width="3" fill="none"/><path d="M144 126h44l4 26h-52z" fill="#fffdf4" stroke="#777"/><path d="M150 134h32M149 140h34M148 146h36" stroke="#999"/>',
+  bouquet: '<rect width="320" height="200" fill="#6d5b4b"/><path d="M0 40h320M0 80h320M0 120h320M0 160h320" stroke="#5d4d3f" stroke-width="3"/><path d="M106 84l50 108 44-104z" fill="#e9dcc3"/><path d="M128 96l28 84M154 90l2 90M184 94l-28 86" stroke="#4c8a4a" stroke-width="4"/><g fill="#fffdf6" stroke="#d9cfb8"><path d="M126 66q-26-22-22 8 4 18 24 16 24 0 22-20-2-24-24-4z"/><path d="M158 42q-24-26-24 6 2 20 24 20 24-2 24-22-2-28-24-4z"/><path d="M190 64q-20-26-24 4 0 20 22 22 24 0 26-18 0-26-24-8z"/></g><g fill="#e0a92e"><circle cx="126" cy="76" r="4"/><circle cx="158" cy="54" r="4"/><circle cx="190" cy="76" r="4"/></g><rect x="56" y="118" width="54" height="36" rx="5" fill="#f7c7d6"/><text x="83" y="133" font-size="8" text-anchor="middle" fill="#7a2744">HANAMIZUKI</text><text x="83" y="146" font-size="10" font-weight="700" text-anchor="middle" fill="#7a2744">19:40</text><g transform="rotate(5 224 132)"><rect x="188" y="106" width="74" height="52" fill="#fffef6"/><path d="M196 120h58M196 130h52M196 140h56M196 150h30" stroke="#5a6a9a" stroke-width="2"/></g>',
+  poster: '<rect width="320" height="200" fill="#8b9aa6"/><rect x="66" y="6" width="206" height="190" fill="#fffaf0"/><rect x="66" y="6" width="206" height="46" fill="#e25b45"/><text x="169" y="37" font-size="22" font-weight="800" text-anchor="middle" fill="#fff">NEW MENU!</text><g transform="translate(130 82)"><rect width="62" height="62" fill="#fff"/><path fill="#111" d="M4 4h18v18H4zM40 4h18v18H40zM4 40h18v18H4zM26 6h6v6h-6zM28 18h8v6h-8zM8 28h8v6H8zM22 28h6v8h-6zM34 30h8v6h-8zM48 28h8v8h-8zM28 42h6v14h-6zM40 42h8v6h-8zM52 46h6v12h-6zM40 54h6v4h-6z"/><path fill="#fff" d="M8 8h10v10H8zM44 8h10v10H44zM8 44h10v10H8z"/><path fill="#111" d="M11 11h4v4h-4zM47 11h4v4h-4zM11 47h4v4h-4z"/></g><path d="M88 66h162M100 74h138M96 158h146M110 168h118" stroke="#b9b2a4" stroke-width="3"/><text x="240" y="189" font-size="5.500" text-anchor="middle" fill="#666">EVT-3 02/10 21:32</text>',
+  viral: '<rect width="320" height="200" fill="#e9c98f"/><rect width="320" height="70" fill="#9ccbe6"/><path d="M196 40h124v110H196z" fill="#cfa37a"/><path d="M196 40h124" stroke="#8c6240" stroke-width="6"/><rect x="100" y="12" width="172" height="30" fill="#fff" stroke="#c5392f" stroke-width="3"/><text x="186" y="33" font-size="15" font-weight="800" text-anchor="middle" fill="#c5392f">37 · FESTIVAL</text><circle cx="288" cy="58" r="17" fill="#fff" stroke="#333" stroke-width="3"/><path d="M288 58l6.100 5.100M288 58l11.300 6.500" stroke="#333" stroke-width="2.500"/><path d="M150 182l96 14h64l-128-24z" fill="#7d5a3a" opacity=".45"/><path d="M128 190v-58q26-18 52 0v58z" fill="#3f5a86"/><circle cx="154" cy="92" r="21" fill="#f2c79c"/><path d="M132 88q4-26 24-24 22 0 20 26-8-14-22-14-14 2-22 12z" fill="#3a2a20"/><circle cx="147" cy="93" r="5" fill="none" stroke="#222"/><circle cx="162" cy="93" r="5" fill="none" stroke="#222"/><path d="M146 103q8 7 16 0" stroke="#7a3a28" stroke-width="2" fill="none"/><rect x="54" y="126" width="84" height="46" fill="#b98146" stroke="#6d451d" stroke-width="3"/><path d="M84 126h24" stroke="#22150a" stroke-width="5"/><path d="M132 142l10-8 8 8-10 10z" fill="#f2c79c"/><path d="M0 116h38q14 2 20 10l2 12-14 2-46 6z" fill="#454f38"/><ellipse cx="54" cy="136" rx="11" ry="8" fill="#e8b98d"/>'
+};
+/* the culprit as every reader of the manga knows him: all black, until he is named */
+var SHADOW = '<svg class="cy-shadow" viewBox="0 0 120 120" aria-hidden="true"><path d="M8 120q2-34 30-40l10-6q-20-14-18-38 2-28 30-28t30 28q2 24-18 38l10 6q28 6 30 40z"/><path class="e" d="M42 40q8-7 15 0-7 7-15 0zM63 40q7-7 15 0-8 7-15 0z"/><circle cx="50" cy="40" r="2.200"/><circle cx="70" cy="40" r="2.200"/><path class="e" d="M46 56q14 12 28 0-14 5-28 0z"/></svg>';
+/* what stands on Haibara's board: it grows with the number of solved cases, in whatever order they are played */
+var BIRD = [null, ["🐦 A small black-and-white bird was hidden in the culprit’s tools. Haibara draws it on the board.", "🐦 Trong công cụ của thủ phạm giấu một con chim nhỏ đen trắng. Haibara vẽ nó lên bảng."], ["🐦🐦 The same bird again, in quite another crime. “That is no coincidence,” says Haibara.", "🐦🐦 Lại con chim đó, trong một vụ hoàn toàn khác. “Không phải trùng hợp,” Haibara nói."], ["🐦‍⬛ Three birds. Haibara writes one word below them: MAGPIE. Somebody sells crimes like bread rolls. The last case is open.", "🐦‍⬛ Ba con chim. Haibara viết bên dưới một chữ: MAGPIE (Ác Là). Có kẻ bán tội ác như bán bánh mì. Vụ cuối cùng đã mở."], ["🐦‍⬛ Four customers of the Magpie are in custody, and he is getting nervous.", "🐦‍⬛ Bốn khách hàng của Ác Là đã bị bắt, và hắn bắt đầu lo lắng."], ["🐦‍⬛ All his customers are gone. Only the Magpie himself is left.", "🐦‍⬛ Khách hàng của hắn đã hết. Chỉ còn lại chính Ác Là."], ["🕊️ The board is empty. For now.", "🕊️ Tấm bảng đã trống. Tạm thời là vậy."]];
+function bird() { var n = solvedN(); return M.solved.magpie ? BIRD[6] : BIRD[Math.min(5, n)]; }
+function art(n) { return '<svg viewBox="0 0 320 200" aria-hidden="true">' + ART[n] + "</svg>"; }
+
+/* ---------- the tools ---------- */
+var APPS = [
+  { id: "brief", ic: "📁", n: ["Case", "Vụ án"] },
+  { id: "mail", ic: "✉️", n: ["Mail", "Thư"], tip: ["Tap each line that gives the letter away. Reporting a normal line costs 2 points.", "Chạm vào từng dòng làm lộ lá thư. Báo nhầm dòng bình thường mất 2 điểm."] },
+  { id: "photo", ic: "🖼️", n: ["Photos", "Ảnh"], tip: ["Tap things in the picture. Then read the data of the file, and search backwards.", "Chạm vào các chi tiết trong ảnh. Rồi đọc dữ liệu của tệp, và tìm kiếm ngược."] },
+  { id: "logs", ic: "📋", n: ["Logs", "Nhật ký"], tip: ["Tap the lines that are not normal. Reporting a normal line costs 2 points.", "Chạm vào những dòng bất thường. Báo nhầm dòng bình thường mất 2 điểm."] },
+  { id: "files", ic: "🗃️", n: ["Files", "Tệp"], tip: ["A file knows more than it shows. Two copies are equal only if their fingerprints are.", "Tệp biết nhiều hơn những gì nó hiện ra. Hai bản chỉ giống nhau khi dấu vân tay giống nhau."] },
+  { id: "web", ic: "🔎", n: ["Search", "Tìm kiếm"], tip: ["Type anything, or tap a word that you have found. Highlighted words can be kept as evidence.", "Gõ bất cứ gì, hoặc chạm vào từ bạn đã tìm được. Những chữ tô sáng có thể giữ làm bằng chứng."] },
+  { id: "who", ic: "📇", n: ["Owner", "Chủ web"], tip: ["Whose address is this, and since when? Works with names and with machine numbers.", "Địa chỉ này của ai, từ bao giờ? Dùng được với tên miền và số máy chủ."] },
+  { id: "people", ic: "👥", n: ["People", "Người"], tip: ["Many people use the same handle everywhere. Look only at what they show to everybody.", "Nhiều người dùng cùng một biệt danh ở mọi nơi. Chỉ xem những gì họ công khai."] },
+  { id: "code", ic: "🧩", n: ["Decoder", "Giải mã"], tip: ["Encoded is not encrypted: these can be turned back by anyone.", "Đổi cách viết không phải là khóa lại: ai cũng đổi ngược được."] },
+  { id: "pass", ic: "🔑", n: ["Passwords", "Mật khẩu"], tip: ["How long would a thief need? Never type a password that you really use into a page like this one.", "Kẻ trộm cần bao lâu? Đừng bao giờ gõ mật khẩu bạn đang dùng thật vào một trang như thế này."] },
+  { id: "chat", ic: "💬", n: ["Chat", "Trò chuyện"], tip: ["Asking costs nothing. New questions appear when you find something.", "Hỏi không mất gì. Tìm được thêm thì có thêm câu hỏi."] },
+  { id: "sus", ic: "🕵️", n: ["Suspects", "Nghi phạm"], tip: ["Your own notes, free of charge: tap a suspect to mark or to clear him or her.", "Ghi chú riêng của bạn, không tính điểm: chạm vào nghi phạm để đánh dấu hoặc loại trừ."] },
+  { id: "board", ic: "📌", n: ["Evidence", "Bằng chứng"] }];
+function app(id) { return APPS.filter(function (a) { return a.id === id; })[0]; }
+function has(id) {
+  if (id === "mail" || id === "logs") return (C.sheets || []).some(function (s) { return s.app === id; });
+  if (id === "photo") return !!C.photos; if (id === "files") return !!C.files; if (id === "people") return Object.keys(C.people || {}).length > 0; if (id === "code") return !!C.code; if (id === "pass") return !!C.pass; return true;
+}
+function items(id) {
+  if (id === "mail" || id === "logs") return (C.sheets || []).filter(function (s) { return s.app === id; }); if (id === "photo") return (C.photos || []).filter(function (p) { return !p.need || got(p.need); }); if (id === "files") return C.files || []; if (id === "chat") return C.chats || []; return [];
+}
+function got(k) { return G.got.indexOf(k) > -1; }
+function asks(c) { return c.ask.map(function (a, i) { return { a: a, i: i, old: !!G.open["ask:" + c.id + ":" + i] }; }).filter(function (x) { return !x.a.need || got(x.a.need); }); }
+/* how much is waiting behind an icon */
+function fresh(id) { if (id === "chat") return items(id).filter(function (c) { return asks(c).some(function (x) { return !x.old; }); }).length; return items(id).filter(function (x) { return !G.open[id + ":" + x.id]; }).length; }
+
+/* ---------- words that can be kept ---------- */
+function mark(s) { return T(s).replace(/\[\[([a-zA-Z0-9]+)\|([^\]]+)\]\]/g, function (x, k, t) { return '<button type="button" class="cy-mark' + (got(k) ? " on" : "") + '" data-a="pin:' + k + '">' + t + "</button>"; }); }
+function tokens() { return G.got.map(function (k) { return C.facts[k][3]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }); }
+function chips(kind) {
+  var t = tokens(), url = function (x) { return /^[\w.-]+\.example$|^\d+(\.\d+){3}$/.test(x); };
+  if (kind === "who") t = t.filter(url).concat(t.some(function (x) { return /@/.test(x); }) ? ["postbox.example"] : []); if (kind === "people") t = t.filter(function (x) { return /^[a-z0-9_]+$/.test(x); }); if (kind === "code") t = t.filter(function (x) { return /%[0-9A-F]{2}|=$/.test(x); }); if (kind === "web") t = t.filter(function (x) { return !/%[0-9A-F]{2}|=$/.test(x); });
+  if (kind === "pass") t = t.filter(function (x) { return (C.pass || {})[x]; }); if (kind === "code" && C.files) C.files.forEach(function (f) { var m = /[A-Za-z0-9+/]{24,}={0,2}/.exec(f.rows.map(function (r) { return T(r[1]); }).join(" ")); if (m && G.open["files:" + f.id] && t.indexOf(m[0]) < 0) t.push(m[0]); });
+  return t.length ? '<div class="cy-chips"><small>' + L("Found so far:", "Đã tìm được:") + "</small>" + t.map(function (x) { return '<button type="button" class="chip" data-a="use:' + esc(x) + '">' + esc(x.length > 34 ? x.slice(0, 32) + "…" : x) + "</button>"; }).join("") + "</div>" : "";
+}
+function form(kind, label, go) { return '<form class="cy-form" data-f="' + kind + '"><input id="cyIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="160" aria-label="' + label + '" placeholder="' + label + '"><button class="btn" type="submit">' + go + "</button></form>"; }
+
+/* ---------- each tool's window ---------- */
+function tabs(id, list, cur) { return list.length > 1 ? '<div class="cy-tabs" role="group">' + list.map(function (x) { return '<button type="button" data-a="item:' + x.id + '" aria-pressed="' + (x === cur) + '">' + T(x.n || x.who) + (id !== "chat" && !G.open[id + ":" + x.id] ? ' <i class="cy-dot"></i>' : "") + "</button>"; }).join("") + "</div>" : ""; }
+function current(id) { var l = items(id), c = l.filter(function (x) { return x.id === ui.item[id]; })[0] || l[0]; return c; }
+function sheetView(id) {
+  var s = current(id); return tabs(id, items(id), s) + '<h3 class="cy-h">' + T(s.n) + '</h3><div class="cy-rows">' + s.rows.map(function (r, i) {
+    var key = s.id + "/" + i, bad = r.k && got(r.k), slip = G.bad.indexOf(key) > -1, open = G.open["real:" + key];
+    return '<div class="cy-row' + (ui.glow === key && !bad ? " glow" : "") + (bad ? " bad" : slip ? " fine" : "") + '"><button type="button" class="cy-line" data-a="row:' + key + '"><small>' + T(r.l) + "</small><span>" + T(r.t) + "</span>" + (bad ? "<em>🚩</em>" : slip ? "<em>✓</em>" : "") + "</button>" +
+      (r.real ? '<div class="cy-real">' + (open ? "<code>" + r.real + "</code>" : btn("real:" + key, "👆 " + L("Rest the pointer on it: where does it lead?", "Rê chuột lên: nó dẫn đi đâu?"), "ghost")) + "</div>" : "") +
+      (bad ? "<p>" + T(C.facts[r.k][2]) + "</p>" : slip ? "<p>" + T(r.ok) + "</p>" : "") + "</div>"; }).join("") + "</div>";
+}
+function photoView() {
+  var p = current("photo"), tab = ui.ptab || "look", say = ui.say && ui.say[0] === p.id ? ui.say[1] : "";
+  return tabs("photo", items("photo"), p) + '<h3 class="cy-h">' + T(p.n) + '</h3><div class="cy-pic" data-a="nospot">' + art(p.art) + p.spots.map(function (s, i) { return '<button type="button" class="cy-spot' + (G.open["spot:" + p.id + i] ? " on" : ui.glow === "spot" + i ? " glow" : "") + '" style="left:' + s.x + "%;top:" + s.y + "%;--r:" + s.r + '%" data-a="spot:' + i + '" aria-label="' + T(s.n) + '"></button>'; }).join("") + '</div><p class="cy-say" aria-live="polite">' + (say || L("What stands out?", "Có gì đáng chú ý?")) + "</p>" +
+    '<div class="cy-two"><div><h4>' + L("Data in the file", "Dữ liệu trong tệp") + "</h4><dl>" + p.meta.map(function (m) { return "<div><dt>" + T(m[0]) + "</dt><dd>" + (m[2] ? '<button type="button" class="cy-mark' + (got(m[2]) ? " on" : "") + '" data-a="pin:' + m[2] + '">' + T(m[1]) + "</button>" : T(m[1])) + "</dd></div>"; }).join("") + "</dl></div><div><h4>" + L("Reverse search", "Tìm kiếm ngược") + "</h4>" + (G.open["rev:" + p.id] ? "<p>" + mark(p.rev) + "</p>" : btn("rev", "🔄 " + L("Search with this picture", "Tìm bằng bức ảnh này"))) + "</div></div>";
+}
+function filesView() {
+  return '<div class="cy-files">' + C.files.map(function (f) {
+    var open = G.open["cmp:" + f.id]; return '<article><h3 class="cy-h">📄 ' + T(f.n) + "</h3><dl>" + f.rows.map(function (r) { return "<div><dt>" + T(r[0]) + "</dt><dd>" + (r[2] ? '<button type="button" class="cy-mark' + (got(r[2]) ? " on" : "") + '" data-a="pin:' + r[2] + '">' + esc(T(r[1])) + "</button>" : "<code>" + esc(T(r[1])) + "</code>") + "</dd></div>"; }).join("") + "</dl>" +
+      (f.hash ? open ? '<p class="cy-cmp ' + (f.hash === f.ref ? "same" : "diff") + '">' + (f.hash === f.ref ? "✓ " + L("The two rows are the same: not one letter was changed.", "Hai dãy giống hệt: không một chữ cái nào bị sửa.") : "✗ " + L("Different! These are not the same file.", "Khác nhau! Đây không phải cùng một tệp.")) + "</p>" : btn("cmp:" + f.id, "🧬 " + L("Compare the fingerprints", "So dấu vân tay")) : "") + "</article>"; }).join("") + "</div>";
+}
+function page(p) { return '<article class="cy-page"><small>' + esc(p.u) + " · " + T(p.d) + "</small><h3>" + T(p.t) + "</h3><p>" + mark(p.b) + "</p></article>"; }
+function webView() {
+  var h = form("web", L("Search the web", "Tìm trên web"), "🔎") + '<div class="cy-ops"><button type="button" data-a="op:q">"…"</button><button type="button" data-a="op:site">site:</button><button type="button" data-a="op:pdf">filetype:pdf</button><button type="button" data-a="op:not">−</button></div>' + chips("web");
+  if (ui.page) return h + btn("results", "← " + L("Results", "Kết quả"), "ghost") + page(ui.page);
+  if (ui.q === undefined) return h + '<p class="cy-empty">' + L("Try a name or an address from the case. If you are stuck, search for “help”.", "Hãy thử một cái tên hay địa chỉ trong vụ án. Nếu bí, hãy tìm “help”.") + "</p>";
+  var r = E.search(C, ui.q);
+  return h + '<div class="cy-hits">' + r.hits.map(function (p) { return '<button type="button" data-a="open:' + esc(p.u) + '"' + (G.open["web:" + p.u] ? ' class="seen"' : "") + "><small>" + esc(p.u) + (p.type ? " · " + p.type.toUpperCase() : "") + "</small><b>" + T(p.t) + "</b><span>" + esc(E.plain(T(p.b)).slice(0, 92)) + "…</span></button>"; }).join("") + "</div>" +
+    (r.hits.length ? "" : '<p class="cy-empty">' + L("Nothing found. Fewer words often find more.", "Không tìm thấy gì. Ít từ hơn thường tìm được nhiều hơn.") + "</p>") + (r.deep ? '<p class="cy-deep">🌊 ' + L("There is more, buried under thousands of results. Ask more precisely: \"quotation marks\", site: or filetype:.", "Vẫn còn nữa, chìm dưới hàng nghìn kết quả. Hãy hỏi chính xác hơn: \"ngoặc kép\", site: hoặc filetype:.") + "</p>" : "");
+}
+function whoView() {
+  var h = form("who", L("Address or machine number", "Địa chỉ hoặc số máy chủ"), L("Look up", "Tra")) + chips("who"); if (ui.who === undefined) return h; var r = E.whois(C, ui.who);
+  return h + '<article class="cy-page"><small>' + L("Owner’s record", "Hồ sơ chủ sở hữu") + "</small><h3>" + esc(r.name) + "</h3>" + (r.cut ? '<p class="cy-note">✂️ ' + L("Only the end of an address has an owner, so the record is about", "Chỉ phần cuối của địa chỉ có chủ, nên hồ sơ này là về") + " <b>" + esc(r.name) + "</b>.</p>" : "") + "<p>" + (r.hit ? mark(r.hit) : L("No unusual entries. (For this case the address does not matter, or it does not exist.)", "Không có gì đáng chú ý. (Địa chỉ này không quan trọng với vụ án, hoặc không tồn tại.)")) + "</p></article>";
+}
+function peopleView() {
+  var h = form("people", L("Handle, for example genta_77", "Biệt danh, ví dụ genta_77"), L("Find", "Tìm")) + chips("people"); if (ui.who2 === undefined) return h; var r = E.people(C, ui.who2);
+  return h + (r.hits.length ? r.hits.map(function (p) { return '<article class="cy-page"><small>' + p.net + "</small><h3>@" + esc(r.name) + "</h3><p>" + mark(p.b) + "</p></article>"; }).join("") : '<p class="cy-empty">' + L("Nobody uses this handle in public.", "Không ai dùng biệt danh này công khai.") + "</p>");
+}
+function codeView() {
+  var h = form("code", L("Unreadable text", "Đoạn chữ khó đọc"), L("Decode", "Giải mã")) + '<div class="cy-ops">' + [["b64", "Base64"], ["url", "URL (%3A…)"], ["rot", "ROT13"]].map(function (x) { return '<button type="button" data-a="kind:' + x[0] + '" aria-pressed="' + (ui.kind === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" + chips("code"); if (ui.code === undefined) return h;
+  var out = E.decode(ui.kind, ui.code), hit = C.code[ui.code.trim()], ok = hit && hit[0] === ui.kind;
+  return h + '<pre class="cy-out">' + (out === null ? "✗ " + L("This is not written in that way. Try another key.", "Nó không được viết theo kiểu đó. Hãy thử kiểu khác.") : ok ? '<button type="button" class="cy-mark' + (got(hit[1]) ? " on" : "") + '" data-a="pin:' + hit[1] + '">' + esc(out) + "</button>" : esc(out)) + "</pre>";
+}
+function span(s) {
+  var u = [[31557600, L("years", "năm")], [86400, L("days", "ngày")], [3600, L("hours", "giờ")], [60, L("minutes", "phút")], [1, L("seconds", "giây")]], x = u.filter(function (y) { return s >= y[0]; })[0]; if (!x) return L("less than a second", "chưa đến một giây");
+  var n = s / x[0]; return n > 1e9 ? L("longer than the Earth has existed", "lâu hơn cả tuổi Trái Đất") : L("about ", "khoảng ") + Math.round(n).toLocaleString(html.lang === "vi" ? "vi" : "en") + " " + x[1];
+}
+var WHY = { known: ["It contains one of the most common passwords.", "Nó chứa một trong những mật khẩu phổ biến nhất."], word: ["One word with something behind it is the first thing that is tried.", "Một từ kèm vài ký tự phía sau là thứ bị thử đầu tiên."], same: ["One sign, repeated.", "Một ký tự lặp lại."], "short": ["Shorter than 12 characters.", "Ngắn hơn 12 ký tự."], leak: ["It stands in a list of stolen passwords. Its length no longer matters.", "Nó nằm trong danh sách mật khẩu bị đánh cắp. Độ dài không còn ý nghĩa gì."] };
+function passView() {
+  var h = form("pass", L("An invented password", "Một mật khẩu bịa ra"), L("Test", "Thử")) + chips("pass"); if (ui.pw === undefined) return h; var r = E.password(C, ui.pw);
+  return h + '<article class="cy-page"><h3><code>' + esc(ui.pw) + '</code></h3><div class="cy-meter g' + r.grade + '"><i></i><i></i><i></i></div><p><b>' + (r.why.indexOf("leak") > -1 ? L("Broken at once", "Bị phá ngay lập tức") : L("Broken in ", "Bị phá trong ") + span(r.sec)) + "</b> " + L("(a thief with a stolen list and ten billion guesses a second)", "(kẻ trộm có danh sách bị lộ và đoán mười tỷ lần mỗi giây)") + "</p><ul>" + r.why.map(function (w) { return "<li>" + T(WHY[w]) + "</li>"; }).join("") + (r.grade > 1 ? "<li>" + L("Good. Now use it for one account only.", "Tốt. Giờ chỉ dùng nó cho một tài khoản thôi.") : "") + (r.grade > 1 ? "</li>" : "") + "</ul>" + (r.fact ? mark(["[[" + r.fact + "|📌 Keep this result]]", "[[" + r.fact + "|📌 Giữ kết quả này]]"]) : "") + "</article>";
+}
+function chatView() {
+  var c = current("chat"); return tabs("chat", items("chat"), c) + '<div class="cy-chat"><p class="you-not"><b>' + c.ic + " " + T(c.who) + "</b>" + mark(c.say) + "</p>" + asks(c).filter(function (x) { return x.old; }).map(function (x) { return '<p class="you">' + T(x.a.q) + '</p><p class="you-not">' + mark(x.a.a) + "</p>"; }).join("") + '</div><div class="cy-asks">' + asks(c).filter(function (x) { return !x.old; }).map(function (x) { return btn("ask:" + x.i, "💬 " + T(x.a.q), "ghost"); }).join("") + "</div>";
+}
+function boardView() {
+  var d = G.got.length; return '<p class="cy-tip">' + L("Tap two pieces that belong together to draw a conclusion. A wrong pair costs 2 points.", "Chạm hai bằng chứng khớp nhau để rút ra kết luận. Ghép sai mất 2 điểm.") + '</p><div class="cy-cards">' + (d ? G.got.map(function (k) { var f = C.facts[k]; return '<button type="button" class="cy-card' + (f[0] === "💡" ? " idea" : "") + (ui.sel === k ? " sel" : "") + (ui.pair && ui.pair.indexOf(k) > -1 ? " glow" : "") + '" data-u="' + k + '" data-a="card:' + k + '" aria-pressed="' + (ui.sel === k) + '"><i>' + f[0] + "</i><b>" + T(f[1]) + "</b><small>" + T(f[2]) + "</small></button>"; }).reverse().join("") : '<p class="cy-empty">' + L("Empty. Highlighted words, strange lines and details of pictures end up here.", "Còn trống. Chữ tô sáng, dòng bất thường và chi tiết trong ảnh sẽ nằm ở đây.") + "</p>") + "</div>";
+}
+/* the four names of the question "who", all in black */
+function susView() {
+  var q = C.q[C.who]; return '<div class="cy-sus">' + E.order(C.id + C.who, 4).map(function (i) { var m = G.sus[i] || 0; return '<button type="button" class="m' + m + '" data-a="sus:' + i + '">' + SHADOW + "<b>" + T(q.o[i]) + "</b><small>" + [L("no mark", "chưa đánh dấu"), "❗ " + L("suspicious", "đáng ngờ"), "✖ " + L("ruled out", "loại trừ")][m] + "</small></button>"; }).join("") + '</div><p class="cy-law">' + L("A motive is not evidence, and neither is a bad character. Who could have done it, and who alone?", "Động cơ không phải bằng chứng, tính xấu cũng không. Ai có thể làm được, và ai là người duy nhất?") + "</p>";
+}
+var VIEW = { sus: susView, mail: function () { return sheetView("mail"); }, logs: function () { return sheetView("logs"); }, photo: photoView, files: filesView, web: webView, who: whoView, people: peopleView, code: codeView, pass: passView, chat: chatView, board: boardView,
+  brief: function () { return '<div class="cy-brief">' + C.brief.map(function (b) { return "<p>" + mark(b) + "</p>"; }).join("") + '<p class="cy-law">⚖️ ' + L("Our rule: open sources, permission, or a warrant. Nothing else.", "Quy tắc của chúng ta: nguồn mở, sự cho phép, hoặc lệnh của tòa. Không gì khác.") + "</p></div>"; } };
+
+/* ---------- drawing the desk ---------- */
+function render() {
+  if (!G) return; var a = app(ui.app), all = Object.keys(C.facts).length;
+  put($("cyTop"), '<b class="cy-name">' + C.ic + " " + T(C.n) + '</b><span class="cy-count" title="' + L("Evidence", "Bằng chứng") + '">📌 ' + G.got.length + "/" + all + "</span>" + '<button type="button" class="btn ghost cy-skill" data-a="skill"' + (G.used ? " disabled" : "") + ' title="' + esc(T(E.MATES[G.mate].d)) + '" aria-label="' + esc(T(E.MATES[G.mate].s)) + '">' + K.pic(E.MATES[G.mate].im) + "<span>" + T(E.MATES[G.mate].s) + "</span></button>" + btn("hint", "💡<span> " + L("Hint", "Gợi ý") + "</span>", "ghost", ' aria-label="' + L("Hint", "Gợi ý") + '"') + btn("report", "📤 " + L("Report", "Báo cáo")) + '<button type="button" class="btn ghost" data-k="menu" aria-label="' + L("Menu", "Trình đơn") + '">☰</button>');
+  put($("cyDock"), APPS.filter(function (x) { return has(x.id); }).map(function (x) { var n = fresh(x.id); return '<button type="button" class="d-' + x.id + '" data-a="app:' + x.id + '" aria-pressed="' + (x.id === ui.app) + '"><i aria-hidden="true">' + x.ic + "</i><span>" + T(x.n) + "</span>" + (x.id === "board" && G.got.length ? '<em>' + G.got.length + "</em>" : n ? '<em class="new">' + n + "</em>" : "") + "</button>"; }).join(""));
+  var win = $("cyWin"), same = win.dataset.app === ui.app, old = $("cyIn") && same ? $("cyIn").value : ui.text[ui.app] || "", top = same ? win.scrollTop : 0;
+  if (!same) { win.innerHTML = ""; win.__html = null; } win.dataset.app = ui.app;
+  put(win, '<div class="cy-bar"><i></i><i></i><i></i><b>' + a.ic + " " + T(a.n) + "</b></div>" + (a.tip ? '<p class="cy-tip">' + T(a.tip) + "</p>" : "") + '<div class="cy-body">' + VIEW[ui.app]() + "</div>");
+  if ($("cyIn")) $("cyIn").value = old; win.scrollTop = top; put($("cySide"), '<div class="cy-bar"><i></i><i></i><i></i><b>📌 ' + L("Evidence", "Bằng chứng") + "</b></div>" + boardView()); $("cyStage").dataset.app = ui.app;
+}
+function go(id) { if ($("cyIn")) ui.text[ui.app] = $("cyIn").value; ui.app = id; var c = current(id); if (c && id !== "chat") G.open[id + ":" + c.id] = 1; if (id === "files") items(id).forEach(function (f) { G.open["files:" + f.id] = 1; }); keep(); render(); $("cyWin").scrollTop = 0; }
+var flashT = 0;
+function flash(t, ms) { var f = $("cyFlash"); f.innerHTML = t; f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, ms || 4200); }
+/* at: the place in a longer sheet stays where it was while only a choice changes */
+function over(h, at) { var o = $("cyOver"), same = !!at && at === o.dataset.at && !!o.firstChild, y = same ? o.firstChild.scrollTop : 0; if (h) $("cyFlash").hidden = true; o.dataset.at = at || ""; o.hidden = !h; o.innerHTML = h ? '<div class="cy-sheet' + (same ? " still" : "") + '" role="dialog" aria-modal="true" tabindex="-1">' + h + "</div>" : ""; if (h) { o.firstChild.focus({ preventScroll: true }); o.firstChild.scrollTop = y; } }
+
+/* ---------- finding something ---------- */
+function pin(k, from) {
+  if (!E.pin(G, k)) { flash(C.facts[k][0] + " " + L("You have this already.", "Bạn đã có rồi."), 1500); return; }
+  keep(); var r = from && FX.rectOf(from), f = C.facts[k]; render(); FX.sound("evidence"); var to = document.querySelector('#cyDock .d-board'); if (!to || !to.offsetWidth) to = $("cySide"); if (r && FX.on()) FX.orbs(r, FX.rectOf(to), 2);
+  flash("<b>" + f[0] + " " + T(f[1]) + "</b> " + T(f[2])); surprise();
+}
+/* the temptation of the case, then the message to the player: never two at once, and never over another window */
+function surprise() {
+  var g = G; setTimeout(function () { if (G !== g || !$("cyOver").hidden) return; if (got(C.line.at) && G.line === null) tempt(); else if (E.due(G)) lure(); }, FX.on() ? 1100 : 0);
+}
+function lure() {
+  ui.again = lure; var b = C.bait; FX.sound("swoosh"); over('<div class="cy-lure"><i>' + b.ic + "</i><span><small>" + L("Incoming, for you", "Tin đến, gửi cho bạn") + "</small><b>" + T(b.who) + "</b></span></div><p>" + T(b.t) + '</p><div class="cy-col">' + E.order(C.id + "bait", 3).map(function (i) { return btn("bait:" + i, T(b.o[i][0]), "ghost"); }).join("") + "</div>");
+}
+/* a page of manga: speed lines, the partner's face and the thought. A tap ends it */
+function cut(im, big, small) {
+  if (!FX.on()) return; var old = document.querySelector(".cy-cut"); if (old) old.remove(); var d = document.createElement("div"); d.className = "cy-cut"; d.innerHTML = '<i class="cy-speed"></i>' + K.pic(im) + "<p><b>" + big + "</b><small>" + small + "</small></p>";
+  var end = function () { d.remove(); }; d.onclick = end; $("cyStage").appendChild(d); setTimeout(end, FX.dur(1800));
+}
+function skill() {
+  var m = E.MATES[G.mate], r = E.help(G); if (!r) { flash(L("Not now: ", "Chưa được: ") + (G.mate === "conan" ? L("you do not hold a new pair yet. Find more first.", "bạn chưa có cặp nào mới. Hãy tìm thêm đã.") : L("there is nothing left to find for this skill.", "kỹ năng này không còn gì để tìm."))); return; }
+  keep(); FX.sound("ability"); cut(m.im, T(m.say), T(m.s));
+  if (r.pair) { ui.pair = r.pair; if (!$("cySide").offsetWidth) go("board"); render(); flash("💡 " + L("These two belong together: ", "Hai thứ này khớp nhau: ") + r.pair.map(function (k) { return "<b>" + T(C.facts[k][1]) + "</b>"; }).join(" + "), 7000); }
+  else if (r.app) { ui.item[r.app] = r.item; ui.glow = r.row || "spot" + r.spot; go(r.app); var e = $("cyWin").querySelector(".glow"); if (e) e.scrollIntoView({ block: "center" }); }
+  else if (r.hint) { render(); flash("💡 " + T(r.hint.t), 9000); } else { render(); flash("🧤 " + L("Two mistakes cost nothing in this case.", "Trong vụ này, hai lỗi không bị trừ điểm.")); }
+}
+function tempt() {
+  ui.again = tempt; var o = E.order(C.id + "line", 2); over('<i class="cy-big" aria-hidden="true">⚖️</i><h3>' + L("A temptation", "Một cám dỗ") + "</h3><p>" + T(C.line.t) + '</p><div class="cy-col">' + o.map(function (i) { return btn("line:" + i, T(C.line.o[i][0]), "ghost"); }).join("") + "</div>");
+}
+function card(k) {
+  if (ui.sel === null || !got(ui.sel)) { ui.sel = k; render(); return; } if (ui.sel === k) { ui.sel = null; render(); return; }
+  var a = ui.sel, r = E.link(G, a, k); ui.sel = null; keep(); render();
+  if (r === -1) { FX.sound("robbed"); flash("−" + E.PTS.slip + " · " + L("These two do not lead to anything new.", "Hai thứ này không dẫn đến điều gì mới.")); }
+  else if (r === "near") flash("🤝 " + L("True, they belong together. But you knew that already: it proves nothing new.", "Đúng là chúng liên quan. Nhưng bạn đã biết rồi: không chứng minh thêm điều gì."), 3200);
+  else if (r === "again") flash(L("You have tried this pair already.", "Bạn đã thử cặp này rồi."), 1800);
+  else if (r) { ui.pair = null; FX.sound("insight"); cut(E.MATES[G.mate].im, T(C.facts[r][1]), L("One more piece of the truth", "Thêm một mảnh của sự thật")); surprise(); flash("<b>💡 " + T(C.facts[r][1]) + "</b> " + T(C.facts[r][2]), 7000); var e = document.querySelector('#cySide [data-u="' + r + '"], #cyWin [data-u="' + r + '"]'); if (e && e.offsetWidth && FX.on()) FX.burst(FX.rectOf(e)); }
+}
+
+/* ---------- the report ---------- */
+function report() {
+  ui.again = report; var n = C.q.length, s = ui.step, last = s === n, q = C.q[s], dots = '<div class="cy-steps" aria-hidden="true">' + C.q.concat([0]).map(function (x, i) { return '<i class="' + (i === s ? "on" : i < s ? "ok" : "") + '"></i>'; }).join("") + "</div>", h;
+  if (!last) h = dots + "<h3>" + (s + 1) + ". " + T(q.q) + '</h3><div class="cy-opts">' + E.order(C.id + s, q.o.length).map(function (i) { return '<button type="button" data-a="ans:' + i + '" aria-pressed="' + (ui.ans[s] === i) + '">' + T(q.o[i]) + "</button>"; }).join("") + "</div><h4>📌 " + L("Which piece of evidence proves it best? (15 points with proof, 9 without)", "Bằng chứng nào chứng minh rõ nhất? (15 điểm nếu khớp, 9 nếu không)") + '</h4><div class="cy-proof">' + G.got.map(function (k) { return '<button type="button" data-a="proof:' + k + '" aria-pressed="' + (ui.proof[s] === k) + '" title="' + esc(T(C.facts[k][2])) + '">' + C.facts[k][0] + " " + T(C.facts[k][1]) + "</button>"; }).join("") + (G.got.length ? "" : "<p>" + L("You have no evidence yet.", "Bạn chưa có bằng chứng nào.") + "</p>") + "</div>";
+  else h = dots + "<h3>🛡️ " + L("And next time? Choose the three protections that really help.", "Còn lần sau? Chọn ba cách bảo vệ thật sự có ích.") + '</h3><div class="cy-opts">' + E.order(C.id + "shield", C.shield.length).map(function (i) { return '<button type="button" data-a="shield:' + i + '" aria-pressed="' + (ui.shield.indexOf(i) > -1) + '">' + T(C.shield[i].t) + "</button>"; }).join("") + "</div>";
+  over(h + '<div class="pbtns">' + btn("shut", L("Back to the desk", "Về bàn làm việc"), "ghost") + (s ? btn("step:-1", "←", "ghost", ' aria-label="' + L("Back", "Lùi") + '"') : "") + (last ? btn("send", "📤 " + L("Send the report", "Gửi báo cáo"), "gold", ui.shield.length === 3 ? "" : " disabled") : btn("step:1", L("Next", "Tiếp"), "gold", ui.ans[s] === undefined ? " disabled" : "")) + "</div>", "report" + s);
+}
+/* the way of the evidence, drawn from the first find to the conclusion */
+function trace(good) {
+  var k = G.got.slice(0, 14), n = Math.max(2, k.length), P = k.map(function (x, i) { return [20 + i * 360 / (n - 1), 45 + (i % 2 ? 22 : -20) * (i === k.length - 1 ? 0 : 1)]; });
+  return '<svg class="cy-trace ' + (good ? "good" : "") + '" viewBox="0 0 400 90" aria-hidden="true"><path pathLength="100" d="M' + P.map(function (p) { return p[0].toFixed(0) + " " + p[1]; }).join("L") + '"/>' + P.map(function (p, i) { return '<g style="--n:' + i + '"><circle cx="' + p[0].toFixed(0) + '" cy="' + p[1] + '" r="13"/><text x="' + p[0].toFixed(0) + '" y="' + (p[1] + 5) + '" text-anchor="middle" font-size="13">' + C.facts[k[i]][0] + "</text></g>"; }).join("") + "</svg>";
+}
+/* the last scene: the black figure steps into the light, then he strikes once more */
+function reveal() {
+  ui.again = reveal; over('<div class="cy-reveal">' + SHADOW + "<i></i></div><h3 class=\"cy-stamp good\">" + L("It was you!", "Chính là ngươi!") + '</h3><p class="cy-score"><b class="cy-who">' + T(C.q[C.who].o[0]) + '</b></p><p class="cy-mid">' + L("The report is on its way. But one last window opens on your screen…", "Báo cáo đang được gửi đi. Nhưng một cửa sổ cuối cùng bật lên trên màn hình bạn…") + '</p><div class="pbtns">' + btn("noduel", L("Straight to the result", "Xem ngay kết quả"), "ghost") + btn("duel", "⚔️ " + L("Stop the last attack", "Chặn đòn cuối"), "gold") + "</div>", "reveal");
+}
+var DU = null, wait = null;
+function load(f, ok) { if (window.CyberDuel) { ok(true); return; } if (wait) { wait.push(ok); return; } wait = [ok]; var e = document.createElement("script"); e.src = f; e.onload = e.onerror = function () { var w = wait; wait = null; w.forEach(function (x) { x(!!window.CyberDuel); }); }; document.head.appendChild(e); }
+function duel() {
+  var g = G; load("assets/cyber-duel.js", function (ok) {
+    if (G !== g || DU) return; if (!ok) { result(); return; } var o = $("cyOver"); o.hidden = false; $("cyFlash").hidden = true; ui.again = function () { if (DU) DU.draw(); };
+    DU = CyberDuel({ box: o, id: C.id, lvl: C.lvl, name: T(C.q[C.who].o[0]).split(",")[0], foe: SHADOW, me: K.pic(E.MATES[G.mate].im), calm: M.calm, FX: FX, L: L, T: T, done: function (h, calm) { DU = null; M.calm = calm; var was = earned(); if (h > 0) { M.duel[C.id] = Math.max(M.duel[C.id] || 0, calm ? Math.min(h, 2) : h); } keep(); result(); cheer(was); } });
+  });
+}
+function earned() { return E.MEDALS.map(function (m) { return !!m[3](M); }); }
+function cheer(was) { var n = E.MEDALS.filter(function (m, i) { return !was[i] && m[3](M); }); if (n.length) { FX.sound("badge"); toastMedal("🏅 " + L("New medal: ", "Huy chương mới: ") + n.map(function (m) { return "<b>" + m[0] + " " + T(m[1]) + "</b>"; }).join(" · ")); } }
+function toastMedal(t) { if (G) flash(t, 6000); else { var e = $("cyNews"); if (e) { e.innerHTML = t; e.hidden = false; } } }
+function send() {
+  var was = earned();
+  var s = ui.score = E.finish(G, ui.ans, ui.proof, ui.shield); M.best[C.id] = Math.max(M.best[C.id] || 0, s.total); if (s.solved) { M.solved[C.id] = 1; if (!G.miss && !G.hints.length && !G.sent) M.clean[C.id] = 1; } if (G.bait) M.bait[C.id] = 1; G.sent = (G.sent || 0) + 1; keep(); FX.sound(s.solved ? "insight" : "lose"); ui.was = was; if (s.solved) reveal(); else { result(); cheer(was); }
+}
+function result() {
+  ui.again = result; var s = ui.score, full = s.total === 100, open = full || M.best[C.id] === 100, row = function (l, n, m) { return "<div><dt>" + l + "</dt><dd>" + n + (m ? "/" + m : "") + "</dd></div>"; };
+  var pts = s.q.reduce(function (a, x) { return a + (x === 2 ? E.PTS.q : x ? E.PTS.weak : 0); }, 0);
+  over(trace(s.solved) + '<h3 class="cy-stamp ' + (s.solved ? "good" : "") + '">' + (s.solved ? L("Case closed", "Đã phá án") : L("The trail goes cold", "Mất dấu")) + '</h3><p class="cy-score"><b>' + s.total + "</b>/100 · " + T(E.rank(s.total)) + "</p>" +
+    (s.solved ? C.end.map(function (p) { return "<p>" + T(p) + "</p>"; }).join("") + (bird() ? '<p class="cy-law">' + T(bird()) + "</p>" : "") : "<p>" + L("The police question the wrong person, and let them go with an apology. Your evidence is still on the desk: look again. (Each further report costs 5 points.)", "Cảnh sát thẩm vấn nhầm người, rồi thả ra kèm lời xin lỗi. Bằng chứng vẫn ở trên bàn: hãy xem lại. (Mỗi báo cáo gửi thêm mất 5 điểm.)") + "</p>") +
+    '<dl class="cy-sum">' + row(L("Answers and proof", "Câu trả lời và bằng chứng"), pts, 60) + row("🛡️ " + L("Protection", "Bảo vệ"), s.shield, 15) + row("⚖️ " + L("Within the law", "Đúng luật"), s.law, 10) + row("🧤 " + L("Careful hands", "Cẩn thận"), s.care, 15) + (s.hints ? row("💡 " + L("Hints", "Gợi ý"), "−" + s.hints) : "") + (s.again ? row("📤 " + L("Earlier reports", "Các báo cáo trước"), "−" + s.again) : "") + (s.solved ? row("⚔️ " + L("Last attack", "Đòn cuối"), M.duel[C.id] ? "❤️".repeat(M.duel[C.id]) : "–") : "") + "</dl>" +
+    "<h4>" + L("Your answers", "Câu trả lời của bạn") + '</h4><ul class="cy-rev">' + C.q.map(function (q, i) { var x = s.q[i]; return '<li class="' + (x === 2 ? "ok" : x ? "half" : "no") + '"><b>' + (x ? "✓ " : "✗ ") + T(q.q) + "</b> " + (open ? "<b>" + T(q.o[0]) + ".</b> " + T(q.w) : x === 2 ? L("Right, and proved.", "Đúng, và đã chứng minh.") : x ? L("Right, but this evidence does not prove it. ", "Đúng, nhưng bằng chứng này chưa chứng minh được. ") + T(q.look) : T(q.look)) + "</li>"; }).join("") + "</ul>" + (open ? "" : '<p class="cy-seal">🔏 ' + L("The full solution is opened at 100 points.", "Lời giải đầy đủ mở ra khi bạn đạt 100 điểm.") + "</p>") +
+    "<h4>🛡️ " + L("Your protections", "Cách bảo vệ bạn chọn") + '</h4><ul class="cy-rev">' + ui.shield.map(function (i) { var x = C.shield[i]; return '<li class="' + (x.ok ? "ok" : "no") + '"><b>' + (x.ok ? "✓ " : "✗ ") + T(x.t) + ".</b> " + T(x.w) + "</li>"; }).join("") + "</ul><h4>📘 " + L("What this case teaches", "Vụ án này dạy điều gì") + '</h4><div class="cy-notes">' + C.notes.map(function (n) { return note(n); }).join("") + '</div><div class="pbtns">' + (full ? "" : btn("shut", L("Back to the desk", "Về bàn làm việc"), "ghost")) + (s.solved ? btn("duel", "⚔️ " + L("Duel", "Đấu"), "ghost") : "") + btn("again", "↻ " + L("Start this case afresh", "Làm lại từ đầu"), "ghost") + btn("home", L("All cases", "Tất cả vụ án"), "gold") + "</div>");
+}
+
+/* ---------- the menu, the handbook and the drill ---------- */
+function note(n) { var x = E.NOTES[n], on = !!M.done[n]; return '<details class="cy-nt' + (on ? " done" : "") + '" data-n="' + n + '"><summary><i>' + x[0] + "</i><b>" + T(x[1]) + "</b>" + (on ? "<em>✓</em>" : "") + "</summary><p>" + T(x[2]) + '</p><label><input type="checkbox" data-done="' + n + '"' + (on ? " checked" : "") + "> <span><b>" + L("Do this today:", "Làm ngay hôm nay:") + "</b> " + T(x[3]) + "</span></label></details>"; }
+/* the picture above the menu: a still net; only the small lights move, by transform and opacity alone */
+function hero(c) {
+  var P = [[40, 150], [110, 70], [170, 165], [250, 95], [320, 170], [395, 55], [470, 140], [545, 80], [620, 160], [700, 60], [765, 130]];
+  return '<svg class="cy-net" viewBox="0 0 800 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M40 150L110 70L170 165L250 95L320 170L395 55L470 140L545 80L620 160L700 60L765 130M110 70L250 95L395 55L545 80L700 60M40 150L170 165L320 170L470 140L620 160L765 130"/>' + P.map(function (p, i) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i % 3 ? 4 : 6) + '"/>'; }).join("") + "</svg>" + [0, 1, 2, 3].map(function (i) { return '<i class="cy-blip b' + i + '"></i>'; }).join("") + '<div class="cy-foe">' + SHADOW + '</div><div class="cy-cap"><b>' + c.ic + " " + T(c.n) + "</b><p>" + T(c.sum) + "</p><small>" + "★".repeat(c.lvl) + " · 📘 " + T(c.teach) + "</small></div>";
+}
+function mates() { return '<div class="cy-mates" role="group" aria-label="' + L("Partner", "Cộng sự") + '">' + Object.keys(E.MATES).map(function (k) { var m = E.MATES[k]; return '<button type="button" data-a="mate:' + k + '" aria-pressed="' + (M.mate === k) + '">' + K.pic(m.im) + "<span><b>" + T(m.n) + ": " + T(m.s) + "</b><small>" + T(m.d) + "</small></span></button>"; }).join("") + "</div>"; }
+function medals() { var h = earned(); return '<p class="cy-prog"><b>' + T(E.titleOf(M)) + "</b> · " + h.filter(Boolean).length + "/" + h.length + " " + L("medals", "huy chương") + '</p><div class="cy-medals">' + E.MEDALS.map(function (m, i) { return '<div class="' + (h[i] ? "on" : "") + '"><i aria-hidden="true">' + m[0] + "</i><b>" + T(m[1]) + "</b><small>" + (h[i] ? "✓ " : "") + T(m[2]) + "</small></div>"; }).join("") + "</div>"; }
+function menu() {
+  if (G) return; var c = E.of(M.pick); if (locked(c)) c = E.CASES[0], M.pick = c.id; var going = M.open[c.id] && (M.open[c.id].got || []).length, notes = Object.keys(E.NOTES), d = notes.filter(function (n) { return M.done[n]; }).length;
+  $("cyHero").hidden = false; put($("cyHero"), hero(c));
+  put($("cySetup"), '<div class="cy-cases">' + E.CASES.map(function (x) { var k = locked(x), b = M.best[x.id]; return '<button type="button" class="cy-case" data-a="case:' + x.id + '" aria-pressed="' + (x === c) + '"' + (k ? " disabled" : "") + ">" + K.pic(x.img) + "<span><b>" + (k ? "🔒 " : "") + T(x.n) + "</b><small>" + (k ? L("Solve any three cases first", "Hãy phá ba vụ bất kỳ trước") : T(x.teach)) + "</small><em>" + "★".repeat(x.lvl) + (b !== undefined ? " · " + (M.solved[x.id] ? "✓ " : "") + b + "/100" : "") + "</em></span></button>"; }).join("") + "</div>" +
+    '<div class="cy-go">' + btn("play", "▶ " + (going ? L("Continue the case", "Tiếp tục vụ án") : L("Open the case", "Mở vụ án")), "cy-play") + (going ? btn("anew", "↻ " + L("Start afresh", "Làm lại từ đầu"), "ghost") : "") + "</div>" + (going ? "" : "<h2>" + L("Who sits beside you?", "Ai ngồi cạnh bạn?") + "</h2>" + mates()) + (bird() ? '<p class="cy-birds">' + T(bird()) + "</p>" : ""));
+  put($("cyMedals"), medals()); put($("cyBook"), '<p class="cy-prog"><b>' + d + "/" + notes.length + "</b> " + L("things done in your own life. The list stays on this device only.", "việc đã làm trong đời thật của bạn. Danh sách chỉ lưu trên thiết bị này.") + '</p><div class="cy-notes">' + notes.map(note).join("") + "</div>"); drill();
+}
+var DR = null;
+function today() { var d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); }
+function drill() {
+  var box = $("cyDrill"), t = today(), D = M.day, did = D && D.last === t, run_ = D && D.last >= t - 1 ? D.n : 0;
+  if (!DR) { put(box, "<p>" + L("Messages from real life. Trust it, or is it a trap?", "Những tin nhắn như ngoài đời. Tin được, hay là bẫy?") + '</p><p class="cy-streak">🔥 ' + run_ + " " + L(run_ === 1 ? "day in a row" : "days in a row", "ngày liền") + (did ? " · ✓ " + L("done for today", "hôm nay xong rồi") : "") + (M.drill ? " · 📨 " + M.drill + "/8" : "") + '</p><div class="pbtns">' + btn("daily", "📅 " + L("Today’s five", "Năm tin hôm nay")) + btn("drill", "📨 " + L("Eight at random", "Tám tin bất kỳ"), "ghost") + "</div>"); return; }
+  var N = DR.list.length; if (DR.i >= N) { put(box, '<p class="cy-score"><b>' + DR.ok + "</b>/" + N + "</p><p>" + (DR.ok === N ? L("Nobody fools you today.", "Hôm nay không ai lừa được bạn.") : L("Every mistake here is one that you will not make out there.", "Mỗi lần sai ở đây là một lần không sai ngoài kia.")) + "</p>" + btn("stopdrill", L("Done", "Xong"))); return; }
+  var m = E.DRILL[DR.list[DR.i]], a = DR.said; put(box, '<small class="cy-num">' + (DR.i + 1) + "/" + N + '</small><div class="cy-msg"><i>' + m[0] + "</i><span><b>" + T(m[1]) + "</b><br>" + T(m[2]) + "</span></div>" + (a === null ? '<div class="pbtns">' + btn("say:0", "👍 " + L("I trust it", "Tin được"), "ghost") + btn("say:1", "🪤 " + L("It’s a trap", "Là bẫy"), "ghost") + "</div>" : '<p class="cy-ans ' + (a === m[3] ? "ok" : "no") + '"><b>' + (a === m[3] ? "✓ " + L("Right!", "Đúng!") : "✗ " + (m[3] ? L("It was a trap.", "Đó là bẫy.") : L("This one was honest.", "Tin này là thật."))) + "</b> " + T(m[4]) + "</p>" + btn("more", L("Next", "Tiếp"))));
+}
+function startDrill(day) {
+  var pool = E.DRILL.map(function (x, i) { return i; }), l = [], bad = 0; if (day) l = E.daily(today()); else while (l.length < 8) { var i = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], b = E.DRILL[i][3]; /* always some honest ones, or "trap" would be the answer to everything */ if (b && bad === 5) continue; bad += b; l.push(i); }
+  DR = { list: l, i: 0, ok: 0, said: null, day: day ? today() : 0 }; drill();
+}
+function more() {
+  DR.i++; DR.said = null; if (DR.i >= DR.list.length) { var was = earned(); if (DR.day) M.day = E.streak(M.day, DR.day); else M.drill = Math.max(M.drill, DR.ok); keep(); cheer(was); put($("cyMedals"), medals()); } drill();
+}
+
+/* the desk starts up and the telephone rings; a tap goes straight on */
+function opening() {
+  ui.again = opening; var m = E.MATES[G.mate], l = ["AGASA-OS 4.8.6.9", L("network: isolated ✓", "mạng: đã cách ly ✓"), L("police line: open ✓", "đường dây cảnh sát: đã mở ✓"), L("partner: ", "cộng sự: ") + T(m.n) + " ✓"];
+  over('<div class="cy-boot"><pre aria-hidden="true">' + l.map(function (x, i) { return '<span style="--n:' + i + '">&gt; ' + x + "</span>"; }).join("") + '</pre><div class="cy-call">' + K.pic(C.img) + "<span><small>📡 " + L("Incoming case", "Vụ án mới") + " · " + "★".repeat(C.lvl) + "</small><b>" + C.ic + " " + T(C.n) + "</b><em>" + T(C.sum) + '</em></span></div></div><div class="pbtns">' + btn("shut", "📞 " + L("Take the case", "Nhận vụ án"), "gold") + "</div>", "open"); $("cyOver").querySelector(".gold").focus({ preventScroll: true });
+}
+
+/* ---------- opening and leaving a case ---------- */
+function play(anew) {
+  C = E.of(M.pick); if (locked(C)) return; if (DU) { DU.stop(); DU = null; } G = anew ? E.start(C.id, M.mate) : sound(C.id); if (!G.got.length && !G.sent && !G.used) G.mate = M.mate;  M.open[C.id] = G; keep();
+  ui = { app: "brief", item: {}, text: {}, sel: null, kind: "b64", step: 0, ans: [], proof: [], shield: [], again: null }; $("cyWin").dataset.app = ""; $("cyStage").classList.remove("idle"); over("");
+  if (!K.on()) K.enter($("cyStage"), { pages: pages, music: function () { return "cyber"; }, changed: function () { if (G) render(); }, onLeave: function () { if (DU) { DU.stop(); DU = null; } $("cyStage").classList.add("idle"); G = C = null; over(""); $("cyFlash").hidden = true; menu(); $("cySetup").scrollIntoView({ block: "start" }); } });
+  $("cyHero").hidden = true; render(); $("cyWin").focus({ preventScroll: true }); FX.sound("draw"); if (!G.got.length) opening(); load("assets/cyber-duel.js", function () {});
+}
+function pages() { return [{ l: L("Handbook", "Cẩm nang"), h: function () { return '<div class="cy-notes">' + Object.keys(E.NOTES).map(note).join("") + "</div>"; } }, { l: L("How to play", "Cách chơi"), h: function () { return $("cyRules").innerHTML; } }]; }
+
+/* ---------- clicks, keys and forms ---------- */
+function run(kind, v) {
+  v = v.trim(); if (!v) return; if (kind === "web") { ui.q = v; ui.page = null; } else if (kind === "who") ui.who = v; else if (kind === "people") ui.who2 = v; else if (kind === "code") ui.code = v; else if (kind === "pass") ui.pw = v; FX.sound("turn"); render(); $("cyWin").scrollTop = 0;
+}
+$("cyStage").addEventListener("submit", function (e) { e.preventDefault(); if (G) run(e.target.dataset.f, $("cyIn").value); });
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("#cyStage [data-a],#cySetup [data-a],#cyDrill [data-a]"); if (!b || b.disabled) return; var p = b.dataset.a, i = p.indexOf(":"), a = i < 0 ? p : p.slice(0, i), v = i < 0 ? "" : p.slice(i + 1), inp = $("cyIn"), s;
+  if (a === "case") { M.pick = v; keep(); menu(); } else if (a === "play") play(); else if (a === "anew") { if (b.dataset.sure) play(true); else { b.dataset.sure = 1; b.textContent = L("Really? Your evidence will be gone", "Chắc chứ? Bằng chứng sẽ mất"); } }
+  else if (a === "mate") { M.mate = v; keep(); FX.sound("turn"); menu(); } else if (a === "drill" || a === "daily") startDrill(a === "daily"); else if (a === "stopdrill") { DR = null; menu(); } else if (a === "say") { DR.said = +v; if (DR.said === E.DRILL[DR.list[DR.i]][3]) { DR.ok++; FX.sound("ready"); } else FX.sound("robbed"); drill(); } else if (a === "more") more();
+  if (!G) return;
+  if (a === "app") go(v); else if (a === "item") { ui.item[ui.app] = v; go(ui.app); } else if (a === "pin") pin(v, b);
+  else if (a === "row") { s = v.split("/"); var r = C.sheets.filter(function (x) { return x.id === s[0]; })[0].rows[+s[1]]; if (r.k) pin(r.k, b); else if (E.slip(G, v)) { keep(); FX.sound("robbed"); render(); flash("−" + E.PTS.slip + " · " + T(r.ok)); } }
+  else if (a === "real") { G.open["real:" + v] = 1; keep(); render(); }
+  else if (a === "spot") { s = current("photo"); var sp = s.spots[+v]; G.open["spot:" + s.id + v] = 1; ui.say = [s.id, "<b>" + T(sp.n) + ":</b> " + T(sp.k ? C.facts[sp.k][2] : sp.t)]; keep(); if (sp.k && !got(sp.k)) pin(sp.k, b); else render(); }
+  else if (a === "nospot") { ui.say = [current("photo").id, L("Nothing special here.", "Chỗ này không có gì đặc biệt.")]; render(); }
+  else if (a === "rev") { G.open["rev:" + current("photo").id] = 1; keep(); FX.sound("turn"); render(); }
+  else if (a === "cmp") { G.open["cmp:" + v] = 1; keep(); var f = C.files.filter(function (x) { return x.id === v; })[0]; if (f.k && !got(f.k)) pin(f.k, b); else render(); }
+  else if (a === "use") { if (inp) { inp.value = ui.app === "web" && / /.test(v) ? '"' + v + '"' : v; if (ui.app === "code") ui.kind = /%[0-9A-F]{2}/.test(v) ? "url" : ui.kind === "url" ? "b64" : ui.kind; run(ui.app, inp.value); } }
+  else if (a === "op") { var t = inp.value.trim(); inp.value = v === "q" ? '"' + t.replace(/"/g, "") + '"' : v === "site" ? (t ? t + " " : "") + "site:" : v === "pdf" ? (t ? t + " " : "") + "filetype:pdf" : (t ? t + " " : "") + "-"; inp.focus(); if (v === "q" && t || v === "pdf" && t) run("web", inp.value); else if (v === "q") inp.setSelectionRange(1, 1); }
+  else if (a === "open") { ui.page = C.pages.concat(E.COMMON).filter(function (x) { return x.u === v; })[0]; G.open["web:" + v] = 1; keep(); render(); $("cyWin").scrollTop = 0; } else if (a === "results") { ui.page = null; render(); }
+  else if (a === "kind") { ui.kind = v; if (inp.value.trim()) ui.code = inp.value.trim(); render(); } else if (a === "ask") { G.open["ask:" + current("chat").id + ":" + v] = 1; keep(); FX.sound("turn"); render(); s = $("cyWin").querySelector(".cy-chat p:last-child"); if (s) s.scrollIntoView({ block: "nearest" }); }
+  else if (a === "card") card(v); else if (a === "skill") skill(); else if (a === "sus") { G.sus[v] = ((G.sus[v] || 0) + 1) % 3; keep(); FX.sound("turn"); render(); } else if (a === "duel") duel(); else if (a === "noduel") { result(); cheer(ui.was); }
+  else if (a === "bait") { var bt = C.bait.o[+v]; if (E.bait(G, +v) === null) return; keep(); FX.sound(bt[1] ? "ready" : "robbed"); ui.again = null; over('<i class="cy-big" aria-hidden="true">' + (bt[1] ? "🛡️" : "🪤") + "</i><h3>" + (bt[1] ? L("Seen through!", "Bị bạn nhìn thấu!") : L("That was a trap", "Đó là một cái bẫy")) + "</h3><p>" + T(bt[2]) + (bt[1] ? "" : " <b>−" + E.PTS.slip + "</b>") + '</p><div class="pbtns">' + btn("shut", L("Go on", "Tiếp tục"), "gold") + "</div>"); render(); }
+  else if (a === "hint") { var was = E.cost(G), h = E.hint(G); keep(); FX.sound("ability"); flash(h ? "💡 " + T(h.t) + (h.paid > was ? " <small>(−" + E.PTS.hint + ")</small>" : "") : "💡 " + L("You have everything that you need. Write your report!", "Bạn đã có đủ mọi thứ. Hãy viết báo cáo!"), 9000); }
+  else if (a === "report") { ui.step = 0; report(); } else if (a === "shut") { ui.again = null; over(""); render(); if (G.got.length) surprise(); } else if (a === "step") { ui.step += +v; report(); } else if (a === "ans") { ui.ans[ui.step] = +v; report(); } else if (a === "proof") { ui.proof[ui.step] = ui.proof[ui.step] === v ? undefined : v; report(); }
+  else if (a === "shield") { var n = ui.shield.indexOf(+v); if (n > -1) ui.shield.splice(n, 1); else if (ui.shield.length < 3) ui.shield.push(+v); report(); } else if (a === "send") { if (ui.shield.length === 3) send(); }
+  else if (a === "line") { var o = C.line.o[+v]; G.line = !!o[1]; keep(); FX.sound(o[1] ? "ready" : "robbed"); ui.again = null; over('<i class="cy-big" aria-hidden="true">' + (o[1] ? "👍" : "🚫") + "</i><p>" + T(o[2]) + '</p><div class="pbtns">' + btn("shut", L("Go on", "Tiếp tục"), "gold") + "</div>"); }
+  else if (a === "again") play(true); else if (a === "home") K.leave();
+});
+document.addEventListener("change", function (e) { var n = e.target.dataset && e.target.dataset.done; if (!n) return; if (e.target.checked) { M.done[n] = 1; FX.sound("badge"); } else delete M.done[n]; keep(); var d = e.target.closest(".cy-nt"); if (d) d.classList.toggle("done", e.target.checked); var p = document.querySelector("#cyBook .cy-prog b"); if (p) p.textContent = Object.keys(M.done).filter(function (k) { return E.NOTES[k]; }).length + "/" + Object.keys(E.NOTES).length; $("cyBook").__html = null; });
+document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cyOver").hidden && ui.again) ui.again(); });
+/* nothing moves while nobody can see it */
+if (window.IntersectionObserver) new IntersectionObserver(function (l) { $("cyHero").classList.toggle("rest", !l[l.length - 1].isIntersecting); }).observe($("cyHero"));
+menu();
+})();
