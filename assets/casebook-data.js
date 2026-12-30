@@ -209,6 +209,23 @@ function power(k) { return HELPERS[k].as || k; }
 /* The Journey: an episode is locked until the one before it has had its best ending */
 function before(id) { var n = def(id).ep; return n > 1 ? CASES.filter(function (c) { return c.ep === n - 1; })[0] : null; }
 function locked(m, id) { var b = before(id); return !!b && ((m.ends || {})[b.id] || []).indexOf("best") < 0; }
+/* "What did I miss?": after a finished attempt, for each question whether the answer holds, and for one that does not where to look again. It never carries the
+   right answer: only a clue the player has already found (look) and what kind of thing is still missing (gap: join, paper, place or late) */
+function gap(st, c) {
+  if (st.got.indexOf(c) > -1) return ""; if (article(c)) return "paper"; var C = def(st.id), l = C.links.filter(function (x) { return x.gives === c; })[0], k;
+  if (l) return gap(st, l.a) || gap(st, l.b) || "join"; k = Object.keys(C.at).filter(function (x) { return (C.at[x].c || []).indexOf(c) > -1; })[0]; return (st.gone || []).indexOf(k) > -1 ? "late" : "place";
+}
+function review(st) {
+  if (!st.done) return null; var C = def(st.id), s = score(st), has = function (c) { return st.got.indexOf(c) > -1; };
+  var q = C.q.map(function (q, i) {
+    var ok = st.ans[i] === 0, pr = st.proof && st.proof[i], fit = q.bonus || !st.proof || fits(st.id, i, pr), r = { state: ok ? (fit ? "sure" : "guess") : "wrong", look: "", gap: "", fit: !q.bonus && !!pr && fit }; if (r.state === "sure") return r;
+    var held = q.why.filter(has), open = q.why.filter(function (c) { return !has(c); }).map(function (c) { return gap(st, c); });
+    if (!ok) r.look = held.filter(function (c) { return c !== pr; })[0] || held[0] || "";
+    r.gap = C.links.some(function (l, n) { return st.links.indexOf(n) < 0 && has(l.a) && has(l.b) && (q.why.indexOf(l.a) > -1 || q.why.indexOf(l.b) > -1); }) ? "join" : ["join", "paper", "place", "late"].filter(function (g) { return open.indexOf(g) > -1; })[0] || ""; return r;
+  });
+  var all = C.q.reduce(function (n, x) { return n + (x.bonus ? BONUS : MAIN); }, 0), cost = [["answers", all - s.pts - s.guess * MAIN / 2], ["proof", s.guess * MAIN / 2], ["lies", -s.mute], ["leads", Math.max(0, -s.walk)], ["pairs", -s.miss], ["hints", -s.hint]].filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+  return { q: q, cost: cost, off: st.seen.filter(function (v) { return !v.free && C.path.indexOf(v.k) < 0; }).length };
+}
 /* the detective's skill. Answers null when it cannot help now, and is then not used up. q: the question (Akai) */
 function help(st, q) {
   if (st.used || st.done) return null; var C = def(st.id), h = power(st.helper), r = null;
@@ -378,6 +395,6 @@ function book(n, o) {
     trial: { who: o.who.map(function (w) { return { e: w[0], n: two(w, 1) }; }), last: o.last, rounds: o.trial.map(function (R) { return { s: R.map(function (y) { var r = { w: y[0], t: two(y, 1) }; if (y[3]) { r.by = y[3].split(" "); r.r = two(y, 4); } if (y[6]) { r.ask = { t: two(y, 6) }; if (y[8] !== undefined) r.ask.add = y[8]; } if (y[9]) r.hid = 1; return r; }) }; }) } };
 }
 
-root.Casebook = { mute: mute, SILENT: SILENT, FULL: FULL, extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { mute: mute, review: review, SILENT: SILENT, FULL: FULL, extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);

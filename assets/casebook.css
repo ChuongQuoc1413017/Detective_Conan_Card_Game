@@ -202,3 +202,10 @@
 .cb-palace.flat .pl-hall{height:auto;contain:none;perspective:none;padding:22px 14px}.flat .pl-stage{position:relative;left:0;top:0;width:auto;height:auto;transform-style:flat}.flat .pl-fog,.flat .pl-core{display:none}.flat .pl-ring{position:relative;top:0;width:auto;height:auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:20px 8px;justify-items:center;margin-bottom:22px;padding-bottom:12px;border-bottom:7px solid #a9774a;transform-style:flat}.flat .pl-slot{position:relative;width:var(--w);height:var(--h);transform:none}.flat .pl-book{left:0;top:0}.flat .pl-cover,.flat .pl-book::before{animation:none!important}
 @media (max-width:1000px){.cb-palace{--w:68px;--h:92px;--gap:104px}.pl-hall{height:590px}.pl-cover b{font-size:.6rem}.pl-cover i{font-size:1.7rem}}
 @media (max-width:640px){.cb-palace{--r:29vw;--w:50px;--h:68px;--gap:88px;margin-inline:-6px}.pl-hall{height:510px}.pl-cover{grid-template-rows:1fr;padding:4px 3px 4px 9px}.pl-cover b{display:none}.pl-cover i{font-size:1.6rem}.pl-plaque{min-height:128px;padding:12px 14px}.flat .pl-ring{grid-template-columns:repeat(4,minmax(0,1fr))}.pl-plaque .btn{width:100%}}
+
+/* "What did I miss?" on the score page */
+.cb-missb{display:grid;gap:6px;justify-items:center;text-align:center;margin:0 0 14px}.cb-missb small{color:#c5cfdf}
+.cb-miss{margin:0 0 16px;padding:14px 16px;border-radius:14px;background:rgba(120,170,255,.1);border:1px solid rgba(140,185,255,.35)}
+.cb-mh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}.arena .cb-sheet .cb-miss p{margin:0}.cb-mh b{display:block}
+.cb-miss ol{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}.cb-miss li{display:grid;grid-template-columns:28px minmax(0,1fr);line-height:1.45}.cb-miss li i{font-style:normal;font-weight:800}
+.cb-miss li small{display:block;color:#c5cfdf}.arena .cb-sheet .cb-miss .cb-cost{font-size:1rem;line-height:1.5}.cb-miss .sure i{color:var(--good)}.cb-miss .wrong i{color:var(--bad)}
