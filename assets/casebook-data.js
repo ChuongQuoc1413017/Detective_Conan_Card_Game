@@ -289,11 +289,13 @@ function word(st, i) {
 }
 /* the four endings, best first, and what each of them asks for */
 var ENDS = [
-  { id: "best", ic: "🌟", n: ["Best", "Trọn vẹn"], d: ["All six answers are right.", "Trả lời đúng cả sáu câu."] },
+  { id: "best", ic: "🌟", n: ["Best", "Trọn vẹn"], d: ["All six answers are right, and no lie is left standing.", "Trả lời đúng cả sáu câu, và không lời nói dối nào còn đứng vững."] },
   { id: "good", ic: "🙂", n: ["Good", "Tốt đẹp"], d: ["All four main answers are right.", "Trả lời đúng cả bốn câu chính."] },
   { id: "sad", ic: "🌧️", n: ["Bittersweet", "Dang dở"], d: ["You find the culprit, but not the whole truth.", "Tìm ra thủ phạm, nhưng chưa thấy hết sự thật."] },
   { id: "bad", ic: "🌑", n: ["Bad", "Tăm tối"], d: ["The culprit gets away.", "Thủ phạm thoát tội."] }];
-function ending(st) { var C = def(st.id), s = score(st); return ENDS[s.right === s.of ? 0 : s.main ? 1 : st.ans[C.key] === 0 ? 2 : 3]; }
+/* a confrontation that was not won: then even six right answers do not give the best ending (and do not open the next episode) */
+function mute(st) { return lies(st) > 0; }
+function ending(st) { var C = def(st.id), s = score(st); return ENDS[s.right === s.of && !mute(st) ? 0 : s.main ? 1 : st.ans[C.key] === 0 ? 2 : 3]; }
 function finish(st, ans, proof) { if (st.done) return score(st); st.ans = ans.slice(); if (proof) st.proof = proof.slice(); st.done = 1; return score(st); }
 var RANKS = [[101, ["You have beaten Conan", "Bạn đã vượt qua Conan"]], [100, ["Conan's equal", "Ngang tài với Conan"]], [80, ["Great detective of the East", "Thám tử lừng danh miền Đông"]], [60, ["Real detective", "Thám tử thực thụ"]], [40, ["Good nose", "Có khiếu đánh hơi"]], [20, ["Detective Boys, junior rank", "Đội thám tử nhí, tập sự"]], [0, ["Sleeping Kogoro, without the needle", "Kogoro ngủ gật, thiếu cây kim"]]];
 function rank(n) { return RANKS.filter(function (r) { return n >= r[0]; })[0][1]; }
@@ -376,6 +378,6 @@ function book(n, o) {
     trial: { who: o.who.map(function (w) { return { e: w[0], n: two(w, 1) }; }), last: o.last, rounds: o.trial.map(function (R) { return { s: R.map(function (y) { var r = { w: y[0], t: two(y, 1) }; if (y[3]) { r.by = y[3].split(" "); r.r = two(y, 4); } if (y[6]) { r.ask = { t: two(y, 6) }; if (y[8] !== undefined) r.ask.add = y[8]; } if (y[9]) r.hid = 1; return r; }) }; }) } };
 }
 
-root.Casebook = { SILENT: SILENT, FULL: FULL, extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
+root.Casebook = { mute: mute, SILENT: SILENT, FULL: FULL, extra: extra, book: book, EXTRA: EXTRA, of: of, power: power, before: before, locked: locked, round: round, said: said, ask: ask, object: object, wide: wide, whole: whole, known: known, sound: sound, fits: fits, when: when, tick: tick, look: look, aim: aim, price: price, hint: hint, HINT: HINT, HINTS: HINTS, face: face, show: show, word: word, career: career, CAREER: CAREER, STAMPS: STAMPS, duel: duel, canGo: canGo, walk: walk, pass: pass, winner: winner, fill: fill, AREAS: AREAS, MOODS: MOODS, area: area, town: town, place: place, PLACES: PLACES, HELPERS: HELPERS, PAPERS: PAPERS, CASES: CASES, NOBODY: NOBODY, PTS: { main: MAIN, bonus: BONUS, lead: LEAD, miss: MISS }, def: def, name: name, start: start, been: been, leads: leads, entry: entry, visit: visit, article: article, clue: clue, papers: papers, cut: cut, link: link, near: near, mend: mend, help: help, order: order, score: score, finish: finish, ENDS: ENDS, ending: ending, rank: rank, RANKS: RANKS };
 if (typeof module !== "undefined") module.exports = root.Casebook;
 })(typeof window !== "undefined" ? window : globalThis);
