@@ -79,7 +79,7 @@ document.addEventListener("conan-lang", music);
 
 /* ---------- the button remembers a campaign you have started ---------- */
 function labels() {
-  var on = [["conanBeika", "C"], ["conanBeikaTime", "X"]].some(function (x) { try { return !!JSON.parse(localStorage.getItem(x[0]))[x[1]]; } catch (e) { return false; } });
+  var on = [["conanBeika", "C"], ["conanBeikaTime", "X"], ["conanBeikaDream", "C"]].some(function (x) { try { return !!JSON.parse(localStorage.getItem(x[0]))[x[1]]; } catch (e) { return false; } });
   if (on) panels[at("beika")].querySelector(".vr-go").textContent = L("Continue your campaign", "Tiếp tục chiến dịch");
 }
 document.addEventListener("conan-lang", labels); labels();

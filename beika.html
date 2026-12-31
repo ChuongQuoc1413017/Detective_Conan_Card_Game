@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beika After Dark · Conan TCG</title>
-<!-- details --><meta name="description" content="Two unofficial investigation campaigns in one game: three cases against the Organization, and one case played in the past, the present and the future at once.">
+<!-- details --><meta name="description" content="Three unofficial investigation campaigns in one game: three cases against the Organization, one case in three times at once, and ten nights of murders in dreams.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Beika After Dark · Conan TCG">
-<meta property="og:description" content="Two unofficial investigation campaigns in one game: three cases against the Organization, and one case played in the past, the present and the future at once.">
+<meta property="og:description" content="Three unofficial investigation campaigns in one game: three cases against the Organization, one case in three times at once, and ten nights of murders in dreams.">
 <meta property="og:site_name" content="Conan TCG Primer">
 <meta property="og:url" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/beika.html">
 <meta property="og:image" content="https://chuongquoc1413017.github.io/Detective_Conan_Card_Game/assets/share.jpg">
@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="assets/royale.css">
 <link rel="stylesheet" href="assets/scenery.css">
 <link rel="stylesheet" href="assets/beika.css">
+<link rel="stylesheet" href="assets/beika-table.css">
 </head>
 <body data-title="Beika After Dark · Conan TCG" data-title-vi="Beika sau nửa đêm · Conan TCG">
 <a class="skip" href="#main" data-vi="Đến nội dung chính">Skip to content</a>
@@ -46,7 +47,7 @@
 </div></nav>
 <main id="main" tabindex="-1" class="wrap br-wide">
 <a class="vr-back" href="variants.html#beika" data-vi="← Tất cả biến thể">← All variants</a>
-<div class="pagehead"><h1 data-vi="Beika sau nửa đêm">Beika After Dark</h1><p data-vi="Khám phá bản đồ, tìm manh mối và chặn <b>Tổ chức</b> trước khi kế hoạch của chúng hoàn tất. Lựa chọn, vết thương và kinh nghiệm sẽ theo bạn đi tiếp. Hãy chọn một trong <b>hai chiến dịch</b>; mỗi chiến dịch được lưu riêng.">Explore the map, find clues and stop the <b>Organization</b> before its plan is complete. Your choices, wounds and experience follow you onwards. Choose one of <b>two campaigns</b>; each is saved on its own.</p></div>
+<div class="pagehead"><h1 data-vi="Beika sau nửa đêm">Beika After Dark</h1><p data-vi="Khám phá bản đồ, tìm manh mối và chặn <b>Tổ chức</b> trước khi kế hoạch của chúng hoàn tất. Lựa chọn, vết thương và kinh nghiệm sẽ theo bạn đi tiếp. Hãy chọn một trong <b>ba chiến dịch</b>; mỗi chiến dịch được lưu riêng.">Explore the map, find clues and stop the <b>Organization</b> before its plan is complete. Your choices, wounds and experience follow you onwards. Choose one of <b>three campaigns</b>; each is saved on its own.</p></div>
 <div class="bk-camps" id="bkCamps" role="group"></div>
 <div class="sy-hero" id="bkHero"></div>
 <div class="pmenu br-menu" id="bkSetup"></div>
@@ -55,6 +56,7 @@
   <div class="bk-table" id="bkTable" tabindex="-1">
     <section class="bk-story" id="bkGoals" aria-label="Goal and plan"></section>
     <section class="bk-map" id="bkMap" aria-label="Map"></section>
+    <div class="bk-test" id="bkTest" hidden></div>
     <section class="bk-me" id="bkMe" aria-label="Detectives"></section>
     <section class="bk-play" id="bkPlay" aria-label="Foes with you and cards in play"></section>
     <section class="bk-hand" id="bkHand" aria-label="Your hand"></section>
@@ -74,11 +76,15 @@
   <div class="panel"><h3 data-vi="5. Kế hoạch 🪶">5. The plan 🪶</h3><p data-vi="Mỗi vòng, kế hoạch của Tổ chức thêm 1 🪶. Đủ số lượng thì chuyện xấu xảy ra, và ở bước cuối cùng vụ án khép lại.">Every round the Organization's plan gets 1 🪶. When it has enough, something bad happens, and at the last step the case is over.</p></div>
   <div class="panel"><h3 data-vi="6. Đối thủ">6. Foes</h3><p data-vi="Đối thủ ở cùng chỗ sẽ bám lấy bạn và đánh vào cuối mỗi vòng. Chúng còn <b>đánh ngay</b> nếu bạn làm việc khác ngoài đối đầu, lẩn tránh hay tố cáo. Hành động miễn phí thì an toàn. Kẻ có 👁️ sẽ đuổi theo bạn; kẻ có 🎯 bắn sang nơi kề bên.">A foe in your place grabs you and attacks at the end of the round. It also <b>strikes at once</b> when you do anything except fight, slip away or accuse. Free moves are safe. Foes with 👁️ come after you; foes with 🎯 shoot at neighboring places.</p></div>
   <div class="panel"><h3 data-vi="7. Tố cáo 👉">7. Accuse 👉</h3><p data-vi="Vài kẻ quan trọng có thể bị lật mặt mà không cần đánh nhau: đứng cùng chỗ và trả số manh mối ghi trên lá bài.">Some important foes can be unmasked without a fight: be in the same place and pay the clues shown on their card.</p></div>
-  <div class="panel"><h3 data-vi="8. Máu và bình tĩnh">8. Health and calm</h3><p data-vi="Hết ❤️ hoặc 💙 là thám tử rời vụ án, và các vụ sau bắt đầu với ít hơn 1. Đồng minh chịu tổn hại thay bạn trước.">Without ❤️ or 💙 a detective leaves the case, and starts the next ones with 1 less. Allies take harm before you do.</p></div>
+  <div class="panel"><h3 data-vi="8. Máu và bình tĩnh">8. Health and calm</h3><p data-vi="Hết ❤️ hoặc 💙 là thám tử rời vụ án, và các vụ sau bắt đầu với ít hơn 1 (trong <b>Án mạng trong mơ</b> tối đa là 2). Đồng minh chịu tổn hại thay bạn trước.">Without ❤️ or 💙 a detective leaves the case, and starts the next ones with 1 less (never more than 2 less in <b>Murder in a Dream</b>). Allies take harm before you do.</p></div>
   <div class="panel"><h3 data-vi="9. Giữa các vụ án">9. Between cases</h3><p data-vi="Dù thắng hay thua, câu chuyện vẫn tiếp tục. Dùng ⭐ kinh nghiệm để thêm lá bài mạnh hoặc luyện tập. Mỗi thám tử còn có một <b>điểm yếu</b> trong bộ bài.">Win or lose, the story goes on. Spend ⭐ experience on strong cards or training. Every detective also has a <b>weakness</b> hidden in their deck.</p></div>
-  <div class="panel"><h3 data-vi="10. Không đêm nào giống nhau 🌙">10. No two nights are alike 🌙</h3><p data-vi="Trong <b>Giờ của quạ</b>, mỗi vụ án có một <b>luật riêng của đêm</b> (sương mù, trăng tròn, mất điện...) và một <b>mục tiêu phụ</b> đáng giá 1 ⭐. Chạm vào dòng 🌙 trong bảng để đọc lại. Chiến dịch mới sẽ có những đêm khác.">In <b>The Crow's Hour</b> every case has a <b>rule of the night</b> (fog, a full moon, a power cut...) and an <b>extra goal</b> worth 1 ⭐. Tap its line in the panel to read it again. A new campaign brings other nights.</p></div>
+  <div class="panel"><h3 data-vi="10. Không đêm nào giống nhau 🌙">10. No two nights are alike 🌙</h3><p data-vi="Trong <b>Giờ của quạ</b>, mỗi vụ án có một <b>luật riêng của đêm</b> (sương mù, trăng tròn, mất điện...) và một <b>mục tiêu phụ</b> đáng giá 1 ⭐. Trong <b>Án mạng trong mơ</b>, giấc mơ nào cũng có quy luật riêng. Chạm vào dòng đó trong bảng để đọc lại. Chiến dịch mới sẽ có những đêm khác.">In <b>The Crow's Hour</b> every case has a <b>rule of the night</b> (fog, a full moon, a power cut...) and an <b>extra goal</b> worth 1 ⭐. In <b>Murder in a Dream</b> every dream has a law of its own. Tap its line in the panel to read it again. A new campaign brings other nights.</p></div>
   <div class="panel"><h3 data-vi="11. Ba thời đại 🕰️">11. Three times 🕰️</h3><p data-vi="Trong chiến dịch <b>Một vụ án, ba thời đại</b>, ba nhóm chơi cùng lúc ở cùng những địa điểm. Đổi thời đại bằng các nút trên cùng; không thời đại nào được nhanh hơn một vòng. <b>📜 Quá khứ</b>: tìm hết manh mối ở một nơi thì về sau nơi đó bớt bí ẩn; hạ đối thủ làm chậm kế hoạch ở tương lai; <b>🏺 hộp thời gian</b> gửi một lá bài cho người đời sau. <b>📻 Tương lai</b>: gửi manh mối về hiện tại, mỗi lần thêm 1 🌀. Đủ 3 🌀 thì thời gian rạn nứt ở cả ba thời đại.">In the campaign <b>One Case, Three Times</b>, three groups play at once in the same places. Switch with the tabs on top; no time may run more than one round ahead. <b>📜 The past</b>: find every clue in a place and it is less mysterious later; beaten foes slow the future's plan; a <b>🏺 capsule</b> carries one card to someone in a later time. <b>📻 The future</b>: send clues back to the present, each for 1 🌀. At 3 🌀 time cracks in all three.</p></div>
   <div class="panel"><h3 data-vi="12. Gọi tên thủ phạm">12. Name the culprit</h3><p data-vi="Ở năm chương đầu, mỗi nhóm chiến thắng ghi một dấu vết vào <b>📓 sổ tay</b>. Sau chương sáu, bạn chọn một trong mười hai nghi phạm, chỉ một lần. Thủ phạm thay đổi theo từng chiến dịch.">In the first five chapters every group that wins adds a trace to the <b>📓 notebook</b>. After chapter six you name one of twelve suspects, once. The culprit changes with every campaign.</p></div>
+  <div class="panel"><h3 data-vi="13. Hai tầng: mơ và thức 😴">13. Two floors: asleep and awake 😴</h3><p data-vi="Trong <b>Án mạng trong mơ</b>, ba địa điểm phía trên là <b>giấc mơ</b>, ba địa điểm phía dưới là <b>thế giới thức</b>. Ngủ thì cần một chiếc giường 😴; tỉnh dậy ☀️ thì ở đâu cũng được. Mỗi việc tốn một hành động, và đối thủ không theo bạn sang tầng kia. Trong mơ, bạn Đối đầu bằng 🔥 nếu nó cao hơn 👊.">In <b>Murder in a Dream</b> the three upper places are the <b>dream</b> and the three lower ones the <b>waking world</b>. To fall asleep you need a bed 😴; you can wake up ☀️ from anywhere. Each costs an action, and foes don't follow you to the other floor. In a dream you Fight with 🔥 if it is higher than 👊.</p></div>
+  <div class="panel"><h3 data-vi="14. Ngủ quá sâu">14. Too deep</h3><p data-vi="Mỗi vòng kết thúc trong mơ, thám tử chìm thêm một nấc. Tới nấc cuối, <b>ác mộng riêng</b> của họ xuất hiện. Tỉnh dậy là trở về số không.">Every round that ends in the dream takes a detective one step deeper. At the last step <b>their own nightmare</b> appears. Waking up sets it back to nothing.</p></div>
+  <div class="panel"><h3 data-vi="15. Gọi người đang ngủ 📣">15. Call the sleeper 📣</h3><p data-vi="Đêm nào cũng có người không tỉnh dậy được. Đứng cùng chỗ với họ và Gọi: thử thách 🔥 hoặc 🧠, cái nào cao hơn. Dư từ 3 trở lên thì tính hai bước.">Every night somebody can't wake up. Stand beside them and Call out: a test of 🔥 or 🧠, whichever is higher. Pass by 3 or more and it counts as two steps.</p></div>
+  <div class="panel"><h3 data-vi="16. Hồ sơ và Người Cát ⏳">16. Case files and the Sandman ⏳</h3><p data-vi="Giấc mơ không giết được ai. Sau mỗi đêm, một <b>hồ sơ</b> hỏi chuyện thật sự xảy ra thế nào: ba sự thật, bốn lời giải thích. Mỗi hồ sơ giải đúng hé lộ một điều về Người Cát. Sau mười đêm, hãy gọi tên một trong tám người, chỉ một lần.">A dream can't kill. After each night a <b>case file</b> asks how it really happened: three facts, four explanations. Every file you explain tells you something about the Sandman. After ten nights you name one of eight people, once.</p></div>
 </div>
 <p class="note bonusnote" data-vi="<b>Ý tưởng từ đâu?</b> Từ thể loại chơi bài điều tra hợp tác, đặc biệt là <i>Arkham Horror: The Card Game</i> (Fantasy Flight Games): bản đồ, ba hành động, túi thẻ và một chiến dịch biết ghi nhớ. Đây là trò chơi không chính thức của người hâm mộ, không liên quan tới Fantasy Flight Games. Câu chuyện, lá bài, con số và mã đều do trang này viết."><b>Where does the idea come from?</b> From co-operative investigation card games, above all <i>Arkham Horror: The Card Game</i> (Fantasy Flight Games): a map, three actions, a bag of tokens and a campaign that remembers. This is an unofficial fan game with no link to Fantasy Flight Games. The stories, card texts, numbers and code were written for this site.</p>
 <div class="pager"><a class="btn ghost" href="variants.html#beika" data-vi="← Tất cả biến thể">← All variants</a><a class="btn next" href="casebook.html" data-vi="Sổ vụ án Beika →">The Beika Casebook →</a></div>
@@ -102,6 +108,7 @@
 <script src="assets/beika-data.js"></script>
 <script src="assets/beika-engine.js"></script>
 <script src="assets/beika-time.js"></script>
+<script src="assets/beika-dream.js"></script>
 <script src="assets/beika.js"></script>
 </body>
 </html>

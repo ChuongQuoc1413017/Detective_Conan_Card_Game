@@ -20,7 +20,7 @@ const PAGES = {
   "multiverse.html": ["Multiverse", "Đa vũ trụ", "An unofficial variant of the Detective Conan Card Game with time travel and branching timelines."],
   "cluedo.html": ["Cluedo Edition", "Phiên bản Cluedo", "An unofficial four-player variant that mixes the Detective Conan Card Game with a whodunit."],
   "royale.html": ["Battle Royale", "Battle Royale", "An unofficial co-op battle: three detectives with Case-card skills against a super boss or a criminal team."],
-  "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "Two unofficial investigation campaigns in one game: three cases against the Organization, and one case played in the past, the present and the future at once."],
+  "beika.html": ["Beika After Dark", "Beika sau nửa đêm", "Three unofficial investigation campaigns in one game: three cases against the Organization, one case in three times at once, and ten nights of murders in dreams."],
   "casebook.html": ["Beika Casebook", "Sổ vụ án Beika", "An unofficial open-ended detective game: thirty-two original cases, from Beika to London, Vietnam, Cairo and Rio, with maps and newspapers. Follow leads, join clues and try to beat Conan."],
   "cyber.html": ["Cyber Sleuth", "Thám tử mạng", "A free, unofficial detective game that teaches online safety: eight cases and two stories in eight episodes about phishing, photos, passwords, copied voices, fake news, persuasion and poisoned updates, solved with open sources (OSINT)."],
   "about.html": ["About", "Giới thiệu", "Who made this unofficial Detective Conan Card Game guide, how to get in touch, and credits."]
