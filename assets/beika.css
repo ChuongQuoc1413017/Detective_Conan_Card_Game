@@ -131,7 +131,7 @@
 }
 /* places without a drawing of their own get a small stage: a sky, a ground and the thing itself, in the light of their time */
 .bk-scene i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;background:radial-gradient(circle at 50% 46%,rgba(255,226,150,.55),transparent 42%),linear-gradient(transparent 70%,var(--g,#101c38) 70.5%),linear-gradient(var(--a,#1c2c58),var(--b,#4d5f94))}
-.bk-scene u{text-decoration:none;font-size:clamp(2.6rem,11vmin,6rem);line-height:1;filter:drop-shadow(0 9px 7px rgba(0,0,0,.45));translate:0 6%}
+.bk-scene u{text-decoration:none;font-size:clamp(2.6rem,11vmin,6rem);line-height:1;text-shadow:0 9px 9px rgba(0,0,0,.45);translate:0 6%}
 .bk-scene .v1,.bk-scene .v5{--a:#2a1f50;--b:#7b5a8e;--g:#1c1536}.bk-scene .v2,.bk-scene .v3{--a:#12384a;--b:#3f8088;--g:#0b2430}.bk-scene .v4{--a:#3a2746;--b:#a8697a;--g:#241630}
 [data-era="0"] .bk-scene i{--a:#6b4620;--b:#d7a75c;--g:#3c260f}[data-era="0"] .bk-scene .v1,[data-era="0"] .bk-scene .v5{--a:#5a3218;--b:#c98750}[data-era="0"] .bk-scene .v2,[data-era="0"] .bk-scene .v3{--a:#5d5526;--b:#cdbb6a}
 [data-era="2"] .bk-scene i{--a:#170a3c;--b:#6a2fb4;--g:#0a0724}[data-era="2"] .bk-scene .v1,[data-era="2"] .bk-scene .v5{--a:#05263c;--b:#1597ac}[data-era="2"] .bk-scene .v2,[data-era="2"] .bk-scene .v3{--a:#360d3e;--b:#c53d94}

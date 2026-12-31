@@ -12,10 +12,16 @@ function rnd(st) { st.seed = (st.seed + 0x6D2B79F5) | 0; var t = Math.imul(st.se
 function mix(st, a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd(st) * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 
 /* ---------- small helpers ---------- */
-/* cases from 100 on belong to the campaign in three times (beika-time.js), those from 200 on to the campaign of dreams (beika-dream.js) */
-function caseOf(n) { return n > 199 ? D.DREAM.CASES[n - 200] : n > 99 ? D.TIME.CASES[n - 100] : D.CASES[n]; }
-function omenOf(k) { return D.OMEN[k] || (D.DREAM && D.DREAM.LAW[k]); }
-function aimOf(k) { return D.AIM[k] || (D.DREAM && D.DREAM.AIM[k]); }
+/* cases from 100 on belong to the campaign in three times (beika-time.js), those from 200 on to the campaign of dreams (beika-dream.js),
+   those from 300 on to the one of lost cities (beika-lost.js) */
+function caseOf(n) { return n > 299 ? D.LOST.CASES[n - 300] : n > 199 ? D.DREAM.CASES[n - 200] : n > 99 ? D.TIME.CASES[n - 100] : D.CASES[n]; }
+function omenOf(k) { return D.OMEN[k] || (D.DREAM && D.DREAM.LAW[k]) || (D.LOST && D.LOST.LAW[k]); }
+function aimOf(k) { return D.AIM[k] || (D.DREAM && D.DREAM.AIM[k]) || (D.LOST && D.LOST.AIM[k]); }
+/* a law of another campaign may work like one of the first campaign's (as) */
+function om(st) { var o = st.omen && omenOf(st.omen); return o && o.as || st.omen; }
+/* the neighbors of a place and where it lies on the map. In the lost cities the ruins move, so there the game itself knows (st.to, st.xy) */
+function next(st, k) { return st.to ? st.to[k] : cs(st).L[k].to; }
+function spot(st, k) { return st.xy ? st.xy[k] : cs(st).L[k]; }
 /* dream: does this place lie in a dream? Nobody walks from there into the waking world, or shoots, or is followed: only waking up leads back */
 function dream(st, at) { return !!cs(st).L[at].dream; }
 function same(st, a, b) { return dream(st, a) === dream(st, b); }
@@ -27,16 +33,16 @@ function name(st, i) { return D.DET[st.T[i].k].n; }
 function alive(st) { var a = []; st.T.forEach(function (d, i) { if (!d.out) a.push(i); }); return a; }
 function foes(st, at) { return st.F.filter(function (f) { return f.hp > 0 && f.at === at; }); }
 function foe(st, id) { return st.F.filter(function (f) { return f.id === id && f.hp > 0; })[0]; }
-function near(st, a, b) { return cs(st).L[a].to.indexOf(b) > -1; }
+function near(st, a, b) { return next(st, a).indexOf(b) > -1; }
 function open(st, k) { return !cs(st).L[k].shut || st.L[k].open; }
 /* steps between two places, or null; stay: without falling asleep or waking up */
 function path(st, from, to, stay) {
   if (from === to) return []; var q = [from], was = {}; was[from] = null;
-  while (q.length) { var p = q.shift(), t = cs(st).L[p].to; for (var i = 0; i < t.length; i++) if (!(t[i] in was) && open(st, t[i]) && (!stay || same(st, from, t[i]))) { was[t[i]] = p; if (t[i] === to) { var r = [to]; while (was[r[0]] !== from) r.unshift(was[r[0]]); return r; } q.push(t[i]); } }
+  while (q.length) { var p = q.shift(), t = next(st, p); for (var i = 0; i < t.length; i++) if (!(t[i] in was) && open(st, t[i]) && (!stay || same(st, from, t[i]))) { was[t[i]] = p; if (t[i] === to) { var r = [to]; while (was[r[0]] !== from) r.unshift(was[r[0]]); return r; } q.push(t[i]); } }
   return null;
 }
 function skill(st, i, sk) { var d = st.T[i], n = D.DET[d.k].sk[sk]; d.play.forEach(function (a) { var u = D.CARDS[a.c].up; if (u && u[sk]) n += u[sk]; }); return n; }
-function mystery(st, at) { return Math.max(0, cs(st).L[at].m - (st.omen === "moon" || (st.omen === "tide" && dream(st, at)) ? 1 : 0) + (st.omen === "dark" && st.round < 3 ? 1 : 0) + (st.L[at].dark || 0) - (st.L[at].old || 0)); }
+function mystery(st, at) { return Math.max(0, cs(st).L[at].m - (om(st) === "moon" || (st.omen === "tide" && dream(st, at)) ? 1 : 0) + (om(st) === "dark" && st.round < 3 ? 1 : 0) + (st.L[at].dark || 0) - (st.L[at].old || 0)); }
 
 /* ---------- what cards and troubles can do ---------- */
 var H = {
@@ -83,8 +89,19 @@ var H = {
   },
   dodge: function (st, f) { if (!f || f.hp <= 0) return; f.on = -1; f.tired = 1; fx(st, { t: "dodge", f: f.id }); },
   spawn: function (st, k, at) {
-    var F = D.FOE[k], hp = F.hp + (F.per || 0) * st.T.length + (st.omen === "fair" && !F.boss ? 1 : 0), f = { id: ++st.ids, k: k, at: at, hp: hp, max: hp, on: -1, tired: 0 };
+    var F = D.FOE[k], hp = F.hp + (F.per || 0) * st.T.length + (om(st) === "fair" && !F.boss ? 1 : 0), f = { id: ++st.ids, k: k, at: at, hp: hp, max: hp, on: -1, tired: 0 };
     st.F.push(f); fx(st, { t: "foe", f: f.id }); log(st, F.n[0] + " appears at " + cs(st).L[at].n[0] + ".", F.n[1] + " xuất hiện ở " + cs(st).L[at].n[1] + ".", "bad"); grab(st, f); return f;
+  },
+  /* 👁️: how closely It listens. Enough of it, and the ruins move and something comes to whoever was speaking */
+  eye: function (st, i, n) {
+    if (st.eye === undefined || st.over) return; st.eye = Math.max(0, st.eye + n); fx(st, { t: "eye", i: i, n: n });
+    if (st.eye < st.loud) return; st.eye -= st.loud; st.heard++; fx(st, { t: "heard", i: i }); log(st, "It is listening.", "Nó đang lắng nghe.", "bad"); H.shift(st); if (!st.T[i].out) H.spawn(st, cs(st).horror, st.T[i].at);
+  },
+  /* two places change their positions, with everything and everybody in them */
+  shift: function (st) {
+    if (!st.to) return; if (st.steady > 0) { st.steady--; log(st, "The compass needle holds: the ruins stay as they are.", "Kim la bàn đứng yên: khu tàn tích giữ nguyên vị trí.", "good"); return; }
+    var ks = Object.keys(st.L), a = ks.splice(Math.floor(rnd(st) * ks.length), 1)[0], b = ks[Math.floor(rnd(st) * ks.length)], o = function (k) { return k === a ? b : k === b ? a : k; }, n = {}, w = st.xy[a];
+    Object.keys(st.L).forEach(function (k) { n[k] = st.to[o(k)].map(o); }); st.to = n; st.xy[a] = st.xy[b]; st.xy[b] = w; fx(st, { t: "shift", a: a, b: b }); log(st, "The ruins have moved.", "Khu tàn tích đã dịch chuyển.", "bad");
   },
   doom: function (st, n) { st.doom = Math.max(0, st.doom + n); fx(st, { t: "doom", n: n }); }
 };
@@ -117,7 +134,7 @@ function start(C, plain) {
     st.T.push({ k: m.k, at: S.start, hp: Math.max(2, T.hp + m.hp), mhp: Math.max(2, T.hp + m.hp), nv: Math.max(2, T.nv + m.nv), mnv: Math.max(2, T.nv + m.nv), cash: 5 + (C.marks.police ? 2 : 0), clues: C.marks.talk && C.cs === 1 ? 1 : 0, found: 0, left: 3, hand: hand, deck: deck, pile: [], play: [], out: "", once: {} });
   });
   see(st, S.start); log(st, "The case begins: " + S.n[0] + ".", "Vụ án bắt đầu: " + S.n[1] + "."); if (n) st.swap = 1;
-  if (C.cs > 199) D.DREAM.enter(C, st, plain, mix);
+  if (C.cs > 299) D.LOST.enter(C, st, plain, mix); else if (C.cs > 199) D.DREAM.enter(C, st, plain, mix);
   if (!plain && C.cs < 100) {
     var O = Object.keys(D.OMEN), A = Object.keys(D.AIM), z = Math.abs(C.seed | 0); st.omen = O[(z + C.cs * 5) % O.length]; st.aim = A[((z >> 3) + C.cs) % A.length]; var o = st.omen;
     if (o === "moon") st.doom = 2; if (o === "press") st.doom = 2; if (o === "rain") st.bag.push("crow", "crow"); if (o === "fair") st.T.forEach(function (d) { d.cash += 2; });
@@ -135,18 +152,18 @@ function reached(st) { var p = aimOf(st.aim).p(st); return p[0] >= p[1]; }
 function end(st, won, why) {
   if (st.over) return; st.q = []; st.ask = null;
   Object.keys(st.L).forEach(function (k) { var V = cs(st).L[k].vp; if (V && st.L[k].seen && !st.L[k].clues) st.vp += V; });
-  var aim = !!(won && st.aim && reached(st)); st.over = { won: won, why: why || "", xp: st.vp + (won ? 1 + (st.omen === "press" ? 1 : 0) : 0) + (aim ? 1 : 0), aim: aim }; fx(st, { t: "over", won: won });
+  var aim = !!(won && st.aim && reached(st)); st.over = { won: won, why: why || "", xp: st.vp + (won ? 1 + (om(st) === "press" ? 1 : 0) : 0) + (aim ? 1 : 0), aim: aim }; fx(st, { t: "over", won: won });
   log(st, won ? "Case solved!" : "The case slips away.", won ? "Phá được vụ án!" : "Vụ án tuột khỏi tay bạn.", won ? "good" : "bad");
 }
 /* writes the result of a finished case into the campaign */
 function finish(C, st) {
-  if (!st.over || C.res.length > (st.cs > 199 ? st.cs - 200 : st.cs)) return; var o = st.over;
-  C.res.push({ won: o.won, why: o.why, act: st.act, xp: o.xp, round: st.round, caught: st.caught.slice() });
+  if (!st.over || (st.cs > 299 ? C.res.some(function (r) { return r.cs === st.cs; }) : C.res.length > (st.cs > 199 ? st.cs - 200 : st.cs))) return; var o = st.over;
+  C.res.push({ won: o.won, why: o.why, act: st.act, xp: o.xp, round: st.round, caught: st.caught.slice() }); if (st.cs > 299) C.res[C.res.length - 1].cs = st.cs;
   /* ten nights are long: there, wounds never add up to more than two */
-  var low = function (n) { return st.cs > 199 ? Math.max(-2, 2 - n) : 2 - n; };
+  var low = function (n) { return st.cs > 199 ? Math.max(C.kit && C.kit.indexOf("medicine") > -1 ? -1 : -2, 2 - n) : 2 - n; };
   C.team.forEach(function (m, i) { m.xp += o.xp; var d = st.T[i]; if (d.out === "hp") m.hp = Math.max(m.hp - 1, low(D.DET[m.k].hp)); if (d.out === "nv") m.nv = Math.max(m.nv - 1, low(D.DET[m.k].nv)); });
   if (st.picked) C.marks[st.picked] = 1; if (st.cs === 1) C.marks.free = ["chianti", "korn", "vermouth"].filter(function (k) { return st.caught.indexOf(k) < 0; });
-  C.cs++;
+  if (st.cs > 299) D.LOST.leave(C, st); else C.cs++;
 }
 /* the ending of a finished campaign */
 function ending(C) {
@@ -179,8 +196,8 @@ function makeTest(st, i, a, x, u) {
   var z = dream(st, d.at), lucid = z && st.omen === "lucid" ? 1 : 0;
   if (a === "call") { var c = voice(st, i); return { t: "test", i: i, sk: c, base: skill(st, i, c) + lucid, diff: cs(st).deep || 3, why: { k: a } }; }
   var f = foe(st, x), F = D.FOE[f.k];
-  if (a === "fight") { var sk = W && W.sk || fist(st, i); return { t: "test", i: i, sk: sk, base: skill(st, i, sk) + (W ? W.plus || 0 : 0) + lucid, diff: F.f + (st.omen === "fog" || (z && st.omen === "light") ? 1 : 0), why: { k: a, f: x, u: u || "" } }; }
-  return { t: "test", i: i, sk: "run", base: skill(st, i, "run"), diff: Math.max(0, F.r - (st.omen === "fog" ? 2 : 0) + (z && st.omen === "mud" ? 1 : 0)), why: { k: a, f: x } };
+  if (a === "fight") { var sk = W && W.sk || fist(st, i); return { t: "test", i: i, sk: sk, base: skill(st, i, sk) + (W ? W.plus || 0 : 0) + lucid, diff: F.f + (om(st) === "fog" || (z && st.omen === "light") ? 1 : 0), why: { k: a, f: x, u: u || "" } }; }
+  return { t: "test", i: i, sk: "run", base: skill(st, i, "run"), diff: Math.max(0, F.r - (om(st) === "fog" ? 2 : 0) + (z && st.omen === "mud" ? 1 : 0)), why: { k: a, f: x } };
 }
 function answer(st, o) {
   var q = st.ask, d; if (!q || st.over) return "none"; o = o || {};
@@ -228,7 +245,7 @@ function pass(st, q, by, com) {
   if (w.k === "fight") { var f = foe(st, w.f), g = (W ? W.dmg : 1) + plus("dmg"); if (d.k === "akai" && by >= 2 && !d.once.sharp && f.hp > g) { d.once.sharp = 1; g++; fx(st, { t: "own", i: q.i }); } H.hit(st, q.i, f, g); }
   if (w.k === "evade") H.dodge(st, foe(st, w.f));
   /* the sleeper hears you: one step towards waking up, two when you are very sure */
-  if (w.k === "call") { var s = by > 2 ? 2 : 1, V = cs(st).who; st.sl.n += s; fx(st, { t: "call", i: q.i, n: s }); log(st, V[0] + (cs(st).many ? " hear " : " hears ") + name(st, q.i)[0] + ".", V[1] + " nghe thấy " + name(st, q.i)[1] + ".", "good"); }
+  if (w.k === "call") { var s = by > 2 ? 2 : 1, V = cs(st).who; st.sl.n += s; fx(st, { t: "call", i: q.i, n: s }); if (cs(st).seal) log(st, name(st, q.i)[0] + " speaks the old words. The seal takes hold.", name(st, q.i)[1] + " đọc những lời xưa. Phong ấn bắt đầu có tác dụng.", "good"); else log(st, V[0] + (cs(st).many ? " hear " : " hears ") + name(st, q.i)[0] + ".", V[1] + " nghe thấy " + name(st, q.i)[1] + ".", "good"); }
 }
 /* the kind of a card you played, also when it has just left the table after its last use */
 function find(d, u) { var a = d.play.concat(d.pile).filter(function (p) { return p.u === u; })[0]; return a && a.c; }
@@ -254,6 +271,7 @@ function can(st, i, a, x, y) {
   if (a === "use") {
     var p = d.play.filter(function (h) { return h.u === x; })[0], W = p && D.CARDS[p.c].use; if (!W) return "none"; if (p.used) return "used"; if (p.n !== undefined && p.n < 1) return "empty"; if (W.act && d.left < 1) return "left";
     if (W.a === "fight" || W.a === "dodge") { var t = foes(st, d.at).filter(function (g) { return W.a === "fight" || !g.tired; }); if (!t.length || (y !== undefined && !t.some(function (g) { return g.id === y; }))) return "nofoe"; }
+    if (W.a === "hush" && !st.eye) return "hush";
     if ((W.a === "look" || W.a === "clue") && !st.L[d.at].clues) return "noclue"; if (W.a === "heal" && !worst(st, i)) return "well";
     if (W.a === "move" && y !== undefined && (y === d.at || !open(st, y) || (W.sleep ? !under(st, d.at, y) : !same(st, d.at, y) || !(W.any ? st.L[y].seen : near(st, d.at, y))))) return "far"; return "";
   }
@@ -264,6 +282,7 @@ function can(st, i, a, x, y) {
   if (a === "call") return !st.sl || !act(st).wake || st.sl.at !== d.at ? "nobody" : goal(st) ? "" : "awake";
   if (a === "fight" || a === "evade") { f = foe(st, x); return !f || f.at !== d.at || (a === "evade" && f.tired) ? "nofoe" : ""; }
   if (a === "accuse") { f = foe(st, x); return !f || !D.FOE[f.k].acc || f.at !== d.at ? "nofoe" : clues(st, d.at) < D.FOE[f.k].acc * st.T.length ? "need" : ""; }
+  if (a === "read") return !S.read ? "none" : st.L[d.at].clues ? "" : "noclue";
   if (a === "place") return !S.go ? "none" : st.L[d.at].used ? "used" : "";
   return "";
 }
@@ -290,7 +309,7 @@ function move(st, i, a, x, y) {
     if (W.a === "look" || W.a === "fight") { st.ask = makeTest(st, i, W.a, W.a === "fight" ? y === undefined ? foes(st, d.at)[0].id : y : 0, x); return ""; }
     if (W.a === "move" && y === undefined) return "far"; if (W.act) { d.left--; provoke(st, i); if (d.out || st.over) { run(st); return ""; } }
     var hurt = worst(st, i); spend(d, x);
-    if (W.a === "move") go(st, i, y, W.any ? "fly" : ""); if (W.a === "clue") H.clue(st, i, 1); if (W.a === "cash") H.cash(st, i, 1); if (W.a === "heal" && hurt) H.heal(st, st.T.indexOf(hurt), W.hp, W.nv);
+    if (W.a === "move") go(st, i, y, W.any ? "fly" : ""); if (W.a === "clue") H.clue(st, i, 1); if (W.a === "hush") H.eye(st, i, -1); if (W.a === "cash") H.cash(st, i, 1); if (W.a === "heal" && hurt) H.heal(st, st.T.indexOf(hurt), W.hp, W.nv);
     if (W.a === "dodge") H.dodge(st, y === undefined ? held(st, i)[0] || foes(st, d.at).filter(function (g) { return !g.tired; })[0] : foe(st, y));
     run(st); return "";
   }
@@ -308,6 +327,8 @@ function move(st, i, a, x, y) {
   if (a === "accuse") { var g = foe(st, x), G = D.FOE[g.k], due = G.acc * st.T.length; d.left--; alive(st).forEach(function (k) { var e2 = st.T[k], m = e2.at === d.at ? Math.min(due, e2.clues) : 0; e2.clues -= m; due -= m; }); st.F.splice(st.F.indexOf(g), 1); st.beaten.push(g.k); if (G.mate) caught(st, g.k); st.vp += G.vp; fx(st, { t: "accuse", f: g.id, i: i, k: g.k }); log(st, "“The culprit is you!” " + G.n[0] + " is unmasked.", "“Thủ phạm chính là ngươi!” " + G.n[1] + " bị lật mặt.", "good"); settle(st); run(st); return ""; }
   d.left--; provoke(st, i); if (d.out || st.over) { run(st); return ""; }
   if (a === "move") { if (same(st, d.at, x) ? d.free && dream(st, x) : st.omen === "bell" && !dream(st, x)) { d.left++; d.free = 0; } go(st, i, x); } if (a === "draw") H.draw(st, i, 1); if (a === "cash") H.cash(st, i, 1);
+  /* reading an inscription aloud needs no test, but It hears every word. The phrasebook forgives the first one */
+  if (a === "read") { H.clue(st, i, om(st) === "stars" ? 3 : 2); if (st.book) { st.book = 0; fx(st, { t: "own", i: i }); } else H.eye(st, i, 1); }
   if (a === "place") { st.L[d.at].used = 1; cs(st).L[d.at].go.go(st, i, H); }
   run(st); return "";
 }
@@ -336,7 +357,7 @@ function run(st) {
     if (s === "foes") {
       st.F.slice().forEach(function (f) {
         var F = D.FOE[f.k]; if (st.over || f.tired || f.hp <= 0) return;
-        if (f.on < 0 && F.hunt && st.omen !== "dark" && !(st.omen === "mud" && dream(st, f.at))) { var best = null; alive(st).forEach(function (k) { var p = path(st, f.at, st.T[k].at, true); if (p && (!best || p.length < best.length)) best = p; }); if (best && best.length) { f.at = best[0]; fx(st, { t: "hunt", f: f.id, at: f.at }); } grab(st, f); }
+        if (f.on < 0 && F.hunt && om(st) !== "dark" && !(st.omen === "mud" && dream(st, f.at))) { var best = null; alive(st).forEach(function (k) { var p = path(st, f.at, st.T[k].at, true); if (p && (!best || p.length < best.length)) best = p; }); if (best && best.length) { f.at = best[0]; fx(st, { t: "hunt", f: f.id, at: f.at }); } grab(st, f); }
         if (f.on > -1) bite(st, f, f.on);
         else if (F.far) { var l = alive(st).filter(function (k) { return near(st, f.at, st.T[k].at) && same(st, f.at, st.T[k].at); }); if (l.length) bite(st, f, l[Math.floor(rnd(st) * l.length)]); }
       });
@@ -363,7 +384,7 @@ function sink(st, i) {
   if (++d.deep < st.sink) return; d.deep = 0; st.woken = (st.woken || 0) + 1; fx(st, { t: "mare", i: i }); log(st, name(st, i)[0] + " has slept too deeply: a nightmare!", name(st, i)[1] + " đã ngủ quá sâu: ác mộng!", "bad"); H.spawn(st, "nm_" + d.k, d.at);
 }
 function trouble(st, i) {
-  if (st.omen === "rain" && st.round < 3) return; /* round 2 has just begun: these are the troubles that end round 1 */
+  if (om(st) === "rain" && st.round < 3) return; /* round 2 has just begun: these are the troubles that end round 1 */
   /* sleepers meet other troubles than people who are awake */
   var E1 = dream(st, st.T[i].at) ? "enc2" : "enc", E2 = E1 === "enc" ? "encPile" : "encPile2"; if (!st[E1].length) { st[E1] = mix(st, st[E2]); st[E2] = []; }
   var k = st[E1].pop(), C = D.TROUBLE[k]; if (!C.foe || !D.FOE[C.foe].mate) st[E2].push(k); fx(st, { t: "enc", i: i, k: k });
@@ -385,10 +406,11 @@ function advice(st) {
   if (st.over || st.ask) return null; if (!can(st, 0, "advance") && (!act(st).mates || st.plan > 1 || alive(st).some(function (i) { return st.T[i].hp < 4 || st.T[i].nv < 4; }))) return [alive(st)[0], "advance"];
   var A = act(st), l = alive(st), n, i, r; for (n = 0; n < l.length; n++) { i = l[n]; r = think(st, i, A); if (r) return [i].concat(r); } return [l[0], "end"];
 }
+function L0(st, k) { var g = cs(st).L[k].go; return g && g.hush; }
 function think(st, i, A) {
   var d = st.T[i], me = held(st, i).filter(function (f) { return !f.tired; }), here = foes(st, d.at), low = d.hp < 3 || d.nv < 3, want, j, c, C;
   if (D.DET[d.k].quick === "heal" && !can(st, i, "quick")) return ["quick"];
-  for (j = 0; j < d.play.length; j++) { c = d.play[j]; C = D.CARDS[c.c].use; if (C && !can(st, i, "use", c.u)) { if (C.a === "cash") return ["use", c.u]; if (C.a === "heal" && worst(st, i) && (worst(st, i).mhp - worst(st, i).hp > 1 || worst(st, i).mnv - worst(st, i).nv > 1)) return ["use", c.u]; } }
+  for (j = 0; j < d.play.length; j++) { c = d.play[j]; C = D.CARDS[c.c].use; if (C && !can(st, i, "use", c.u)) { if (C.a === "hush" && st.eye > 1) return ["use", c.u]; if (C.a === "cash") return ["use", c.u]; if (C.a === "heal" && worst(st, i) && (worst(st, i).mhp - worst(st, i).hp > 1 || worst(st, i).mnv - worst(st, i).nv > 1)) return ["use", c.u]; } }
   if (d.left < 1 && D.DET[d.k].quick === "card" && !d.once.quick && d.hand.length > 2) return ["quick", d.hand[0].u];
   if (me.length) for (j = 0; j < d.hand.length; j++) { C = D.CARDS[d.hand[j].c]; if (C.use && C.use.a === "fight" && !can(st, i, "play", d.hand[j].u) && !d.play.some(function (a) { var u = D.CARDS[a.c].use; return u && u.a === "fight"; }) && d.left > 1) return ["play", d.hand[j].u]; }
   /* accuse, or fight whoever has to be beaten */
@@ -418,8 +440,11 @@ function think(st, i, A) {
     if (C.t === "ally" && !d.play.some(function (p) { return D.CARDS[p.c].t === "ally"; })) return ["play", c.u];
     if (C.t === "gear" && !d.play.some(function (p) { return p.c === c.c; }) && (C.free || d.play.filter(function (p) { return D.CARDS[p.c].t === "gear" && !D.CARDS[p.c].free; }).length < 2)) return ["play", c.u];
   }
+  /* reading is quick; the last step before It listens is only worth it when time runs out */
+  if (!me.length && !low && !can(st, i, "read") && (A.need || A.beat || A.beaten || A.or) && clues(st) < (A.need ? A.need : 2) * st.T.length && (st.book || st.eye + 1 < st.loud || cs(st).plan[st.plan].d - st.doom < 3)) return ["read"];
+  if (st.eye > 1 && !me.length && L0(st, d.at) && !can(st, i, "place")) return ["place"];
   /* a dream that is almost too deep: out, unless the sleeper is nearly awake */
-  if (st.sink && dream(st, d.at) && d.deep >= st.sink - 1 && d.left === 1 && !(A.wake && st.sl.at === d.at)) { var dn = cs(st).L[d.at].to.filter(function (k) { return !dream(st, k); })[0]; if (!can(st, i, "move", dn)) return ["move", dn]; }
+  if (st.sink && dream(st, d.at) && d.deep >= st.sink - 1 && d.left === 1 && !(A.wake && st.sl.at === d.at)) { var dn = next(st, d.at).filter(function (k) { return !dream(st, k); })[0]; if (!can(st, i, "move", dn)) return ["move", dn]; }
   if (A.wake && !can(st, i, "call") && !(me.length && low) && likely(st, makeTest(st, i, "call")) >= 25) return ["call"];
   /* where to be */
   var g = A.or || A, due = g.need ? g.need * st.T.length : A.mates || A.beat || A.beaten ? 2 * st.T.length : 0, have = clues(st), more = have < due || (!g.at && !!due), L = cs(st).L, to = null;
@@ -460,12 +485,12 @@ function saneC(C, of) {
 function sane(C, st, done) {
   try {
     var b = start(JSON.parse(JSON.stringify(C))), S = caseOf(C.cs), card = function (c) { return kind(c) === "object" && !!D.CARDS[c.c] && !!c.u; }, int = function (n, m) { return typeof n === "number" && n % 1 === 0 && n >= 0 && n < m; }, test = function (q) { return kind(q) === "object" && !!D.SK[q.sk] && kind(q.why) === "object" && isFinite(q.base) && isFinite(q.diff); };
-    return st.cs === C.cs && like(st, b, ["ask", "over", "swap", "last", "omen", "aim"]) && (st.omen === undefined || !!omenOf(st.omen)) && (st.aim === undefined || !!aimOf(st.aim)) && (!st.sl || (!!S.L[st.sl.at] && isFinite(st.sl.n))) && int(st.act, S.acts.length) && int(st.plan, S.plan.length) && st.T.length === C.team.length && (done || !st.over) &&
+    return st.cs === C.cs && like(st, b, ["ask", "over", "swap", "last", "omen", "aim"]) && (st.omen === undefined || !!omenOf(st.omen)) && (st.aim === undefined || !!aimOf(st.aim)) && (!st.sl || (!!S.L[st.sl.at] && isFinite(st.sl.n))) && (!st.to || (Object.keys(S.L).every(function (k) { return Array.isArray(st.to[k]) && st.to[k].length > 0 && st.to[k].every(function (z) { return !!S.L[z] && st.to[z].indexOf(k) > -1; }) && kind(st.xy[k]) === "object" && int(st.xy[k].x, 3) && int(st.xy[k].y, 2); }) && st.eye >= 0 && st.loud > 0)) && int(st.act, S.acts.length) && int(st.plan, S.plan.length) && st.T.length === C.team.length && (done || !st.over) &&
       st.T.every(function (d, i) { return like(d, b.T[i], []) && d.k === C.team[i].k && !!S.L[d.at] && [d.hand, d.deck, d.pile, d.play].every(function (l) { return l.every(card); }); }) &&
       st.F.every(function (f) { return like(f, { id: 0, k: "", at: "", hp: 0, max: 0, on: 0, tired: 0 }, []) && !!D.FOE[f.k] && !!S.L[f.at] && int(f.on + 1, st.T.length + 1); }) && Object.keys(b.L).every(function (k) { return like(st.L[k], { clues: 0, seen: 0, dark: 0, used: 0 }, []); }) &&
       st.enc.concat(st.encPile, st.enc2 || [], st.encPile2 || []).every(function (k) { return !!D.TROUBLE[k]; }) && st.bag.length > 0 && st.bag.every(function (t) { return typeof t === "string"; }) && st.log.every(function (l) { return kind(l) === "object" && typeof l.en === "string" && typeof l.vi === "string"; }) && st.q.every(function (x) { return typeof x === "string"; }) && (st.ask === null ? done || !st.q.length : (kind(st.ask) === "object" && ["ok", "pick", "test", "again"].indexOf(st.ask.t) > -1 && (st.ask.i === undefined || int(st.ask.i, st.T.length)) && (st.ask.t !== "test" || test(st.ask)) && (st.ask.t !== "again" || (test(st.ask.q) && st.ask.q.i === st.ask.i && int(st.ask.i, st.T.length) && st.ask.com.every(card) && isFinite(st.ask.n) && kind(st.ask.r) === "object" && typeof st.ask.r.t === "string"))));
   } catch (e) { return false; }
 }
-var E = { D: D, omenOf: omenOf, aimOf: aimOf, dream: dream, same: same, under: under, voice: voice, like: like, saneC: saneC, sane: sane, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, chance: chance, pool: pool, threat: threat, reached: reached, GRIT: GRIT, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
+var E = { D: D, omenOf: omenOf, aimOf: aimOf, dream: dream, same: same, under: under, voice: voice, om: om, next: next, spot: spot, like: like, saneC: saneC, sane: sane, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, chance: chance, pool: pool, threat: threat, reached: reached, GRIT: GRIT, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
 root.BeikaEngine = E; if (typeof module !== "undefined" && module.exports) module.exports = E;
 })(typeof window === "undefined" ? globalThis : window);
