@@ -54,6 +54,10 @@ function sky(all) { var d = all(); return bits(14, 157) + (d ? ORB + d : GLOBE);
 var PLACES = {
   /* Beika after dark: the moon, crows, a city that does not sleep */
   night: function () { return ORB + bits(16, 7) + '<div class="sy-fly">' + "<u></u><u></u><u></u></div>" + svg("far", town(11, 34, 60, 150, 0, 3)) + '<div class="sy-cloud"></div><div class="sy-cloud two"></div>' + svg("near", town(29, 56, 30, 95, 1, 3)); },
+  /* the same city on other nights: fog, a power cut with two torches in the streets, a market with paper lanterns */
+  mist: function () { return ORB + svg("far", town(11, 34, 60, 150, 0, 2)) + '<div class="sy-fog two"></div>' + svg("near", town(29, 56, 30, 95, 1, 4)) + '<div class="sy-fog"></div>'; },
+  dark: function () { return ORB + bits(16, 7) + '<div class="sy-search"></div><div class="sy-search two"></div>' + svg("far", town(11, 34, 60, 150, 0, 0)) + svg("near", town(29, 56, 30, 95, 1, 0)); },
+  fair: function () { return ORB + svg("far", town(11, 34, 60, 150, 0, 4)) + '<div class="sy-lamps"></div>' + svg("near", town(29, 56, 30, 95, 1, 5)) + bits(9, 21); },
   /* ten years ago: gears and golden dust */
   past: function () { return ORB + '<svg class="sy-gear g1" viewBox="0 0 224 224">' + path(gear(112, 112, 110, 14)) + '</svg><svg class="sy-gear g2" viewBox="0 0 224 224">' + path(gear(112, 112, 110, 11)) + "</svg>" + bits(16, 3) + svg("far", hills(5, 3, 60, 110) + path("M560 " + H + "V70h12L590 34l18 36h12V" + H + "z")) + svg("near", town(17, 52, 34, 74, 1, 2)); },
   /* today: trains and high windows */

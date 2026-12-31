@@ -1,4 +1,4 @@
-/* The page where you choose a variant (variants.html). Without this file all seven are simply listed under each other.
+/* The page where you choose a variant (variants.html). Without this file all six are simply listed under each other.
    Tabs change the stage, a wish ("Solve a mystery") dims the variants that do not fit, "Surprise me" lets a light run over the tabs,
    and the button at the bottom plays the music of the variant on show (assets/music.js). */
 (function () {
@@ -7,7 +7,8 @@ var html = document.documentElement, $ = function (id) { return document.getElem
 var tabs = [].slice.call(document.querySelectorAll(".vr-tab")), panels = [].slice.call(stage.querySelectorAll(".vr-panel")), KEY = "conanVariant", cur = -1, wipe = null, run = 0, listen = false;
 function L(en, vi) { return html.lang === "vi" ? vi : en; }
 function moving() { return html.classList.contains("mo"); }
-function at(id) { return tabs.findIndex(function (t) { return t.dataset.v === id; }); }
+/* One Case, Three Times had a tab of its own once: old links and an old choice lead to Beika */
+function at(id) { if (id === "time") id = "beika"; return tabs.findIndex(function (t) { return t.dataset.v === id; }); }
 
 $("vrTabs").setAttribute("role", "tablist"); $("vrAsk").hidden = false;
 /* the panels get other names, or the browser would scroll a link such as #cluedo past the tabs */
@@ -78,10 +79,8 @@ document.addEventListener("conan-lang", music);
 
 /* ---------- the button remembers a campaign you have started ---------- */
 function labels() {
-  [["beika", "conanBeika", "C"], ["time", "conanBeikaTime", "X"]].forEach(function (x) {
-    var o = null; try { o = JSON.parse(localStorage.getItem(x[1])); } catch (e) {} if (!o || !o[x[2]]) return;
-    panels[at(x[0])].querySelector(".vr-go").textContent = L("Continue your campaign", "Tiếp tục chiến dịch");
-  });
+  var on = [["conanBeika", "C"], ["conanBeikaTime", "X"]].some(function (x) { try { return !!JSON.parse(localStorage.getItem(x[0]))[x[1]]; } catch (e) { return false; } });
+  if (on) panels[at("beika")].querySelector(".vr-go").textContent = L("Continue your campaign", "Tiếp tục chiến dịch");
 }
 document.addEventListener("conan-lang", labels); labels();
 

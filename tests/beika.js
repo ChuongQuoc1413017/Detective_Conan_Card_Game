@@ -22,7 +22,7 @@ for (const S of D.CASES) {
   assert(Object.values(S.L).reduce((s, l) => s + l.c, 0) >= S.acts.reduce((s, a) => s + (a.need || 0) + (a.or ? a.or.need : 0), 0), S.id);
 }
 
-const fresh = (team, cs, lvl) => { const C = E.campaign(team, lvl || "normal", 4869); C.cs = cs || 0; const st = E.start(C); st.swap = 0; st.fx = []; return st; };
+const fresh = (team, cs, lvl) => { const C = E.campaign(team, lvl || "normal", 4869); C.cs = cs || 0; const st = E.start(C, true); st.swap = 0; st.fx = []; return st; };
 const force = (st, t) => { st.bag = [t]; };
 /* opening hand: five cards, no weakness, and one swap */
 let st = E.start(E.campaign(["conan"], "normal", 1)); assert.strictEqual(st.T[0].hand.length, 5); assert(st.T[0].hand.every(c => D.CARDS[c.c].t !== "weak"));
@@ -65,6 +65,23 @@ assert.strictEqual(endOf(true, 3, true, "proof", 2, "talk"), "witness"); assert.
 assert.strictEqual(endOf(true, 2, false, "time", 1, "police"), "ring"); assert.strictEqual(endOf(true, 1, false, "out", 0, "police"), "fire"); assert.strictEqual(endOf(false, 1, false, "time", 1), "crows");
 /* the last case tells the engine how it was won */
 for (const w of ["beat", "proof"]) { const c = E.campaign(["akai"], "normal", 3); c.cs = 2; c.res = [{ won: true }, { won: true, caught: ["korn", "chianti"] }]; c.marks.talk = 1; const s = E.start(c); s.swap = 0; s.act = 2; const g = E.H.spawn(s, "gin", "gate"); if (w === "beat") { E.H.hit(s, 0, g, 99); } else { s.T[0].clues = 2; assert.strictEqual(E.move(s, 0, "advance"), ""); } assert(s.over.won); E.finish(c, s); assert.strictEqual(E.ending(c).id, w === "beat" ? "gin" : "witness"); }
+
+/* a partner beside you may add one card, and only one; from another place none */
+st = fresh(["conan", "heiji"]); force(st, "0"); st.T[0].hand = [{ u: "a", c: "truth" }]; st.T[1].hand = [{ u: "b", c: "insight" }, { u: "c", c: "torch" }, { u: "d", c: "spirit" }]; E.move(st, 0, "look"); assert.deepStrictEqual(E.pool(st, st.ask).map(x => x.c.u), ["a", "b", "c"]); assert.strictEqual(E.total(st, st.ask, ["a", "b", "c"]), 9, "5, 2 of your own and 2 from the partner");
+E.answer(st, { us: ["a", "b", "c"] }); assert.deepStrictEqual([st.T[1].hand.length, st.T[1].pile.length, st.T[0].pile.length], [2, 1, 1]); st = fresh(["conan", "heiji"]); st.T[1].at = "teitan"; E.move(st, 0, "look"); assert(E.pool(st, st.ask).every(x => x.i === 0));
+/* think again: once a case, for 2 calm, never when it would take the last of it or can't help; until then nothing of the failure happens */
+st = fresh(["heiji"]); st.bag = ["x"]; E.move(st, 0, "look"); E.answer(st, {}); assert(!st.ask, "no offer without a chance");
+st = fresh(["heiji"]); st.bag = Array(99).fill("mask").concat("0"); st.T[0].sk = 0; E.move(st, 0, "look"); st.ask.diff = 3; let left = st.T[0].nv; st.seed = 1; E.answer(st, {}); assert.strictEqual(st.ask.t, "again"); assert.strictEqual(st.T[0].nv, left, "the 🎭 waits"); assert(E.sane(E.campaign(["heiji"], "normal", 4869), JSON.parse(JSON.stringify(st))), "the open question can be saved");
+{ const no = JSON.parse(JSON.stringify(st)); E.answer(no, {}); assert.strictEqual(no.T[0].nv, left - 1, "kept: now it counts"); assert(!no.ask && !no.T[0].grit); }
+st.bag = ["0"]; E.answer(st, { yes: 1 }); assert.deepStrictEqual([st.T[0].nv, st.T[0].clues, st.T[0].grit, st.ask], [left - 2, 1, 1, null]);
+st.bag = ["x", "0"]; for (let n = 0; n < 12; n++) { st.T[0].left = 3; st.L.mouri.clues = 3; E.move(st, 0, "look"); E.answer(st, {}); assert(!st.ask, "only once"); }
+st = fresh(["heiji"]); st.T[0].nv = 2; st.bag = Array(99).fill("-9").concat("0"); st.seed = 1; E.move(st, 0, "look"); E.answer(st, {}); assert(!st.ask, "not with the last calm");
+/* the nights: each one appears, three different ones in a campaign, and each does what it says */
+{ const o = new Set(), a = new Set(); for (let s = 0; s < 60; s++) { const c = E.campaign(["akai"], "normal", s), l = [0, 1, 2].map(n => { c.cs = n; const z = E.start(c); a.add(z.aim); return z.omen; }); assert.strictEqual(new Set(l).size, 3); l.forEach(k => o.add(k)); } assert.strictEqual(o.size, Object.keys(D.OMEN).length); assert.strictEqual(a.size, Object.keys(D.AIM).length); }
+for (const O of [...Object.values(D.OMEN), ...Object.values(D.AIM)]) { two(O.n, O.e); two(O.d, O.e); }
+st = fresh(["akai"]); f = E.H.spawn(st, "muscle", "mouri"); const m1 = E.mystery(st, "kudo"), d1 = [E.test(st, 0, "fight", f.id).diff, E.test(st, 0, "evade", f.id).diff]; st.omen = "fog"; assert.deepStrictEqual([E.test(st, 0, "fight", f.id).diff, E.test(st, 0, "evade", f.id).diff], [d1[0] + 1, Math.max(0, d1[1] - 2)]); st.omen = "moon"; assert.strictEqual(E.mystery(st, "kudo"), m1 - 1); st.omen = "dark"; assert.strictEqual(E.mystery(st, "kudo"), m1 + 1); st.round = 3; assert.strictEqual(E.mystery(st, "kudo"), m1);
+assert.deepStrictEqual(E.threat(st), { hp: D.FOE.muscle.dmg, nv: D.FOE.muscle.fear, plan: false }); f.tired = 1; assert.strictEqual(E.threat(st).hp, 0);
+st = fresh(["akai"]); st.omen = "rain"; E.move(st, 0, "end"); assert(!st.ask && !st.F.length && st.round === 2, "a round without trouble"); for (const [won, want] of [[true, true], [false, false]]) { st = fresh(["akai"]); st.aim = "ahead"; st.omen = "press"; if (won) { st.act = 2; const g = E.H.spawn(st, "culprit", "mouri"); E.H.hit(st, 0, g, 99); E.answer(st, { n: 0 }); assert.strictEqual(st.over.xp, D.FOE.culprit.vp + 3); } else E.H.hurt(st, 0, 99, 0); assert.strictEqual(st.over.aim, want); }
 
 /* a saved game goes on exactly the same way */
 { const a = E.start(E.campaign(["conan", "akai"], "normal", 77)); for (let i = 0; i < 25 && !a.over; i++) { if (a.ask) E.answer(a, E.reply(a)); else E.move(a, ...E.advice(a)); } const b = JSON.parse(JSON.stringify(a)); assert.deepStrictEqual(JSON.parse(JSON.stringify(E.autoplay(a))), JSON.parse(JSON.stringify(E.autoplay(b)))); }
@@ -122,6 +139,22 @@ console.log("  three times, groups that win: " + JSON.stringify(tr)); assert(tr.
 {
   const C = E.campaign(["conan"], "normal", 5), st = E.start(C), d = st.T[0]; st.swap = 0; st.act = 2; st.F = []; const f = E.H.spawn(st, "culprit", d.at); f.hp = 1; st.bag = ["star"]; d.hp = 1; d.deck.push({ u: "w", c: "wears" });
   assert.strictEqual(E.move(st, 0, "fight", f.id), ""); st.ask.diff = 0; E.answer(st, {}); assert(!d.out && st.ask && st.ask.t === "pick", "only the decision is left"); E.answer(st, { n: 0 }); assert(st.over.won);
+}
+/* ---------- one variant with two campaigns ---------- */
+{
+  const fs = require("fs"), read = f => fs.readFileSync(require("path").join(__dirname, "..", f), "utf8"), V = read("variants.html"), J = read("assets/beika.js");
+  const tabs = [...V.matchAll(/class="vr-tab"[^>]*data-v="(\w+)"/g)].map(m => m[1]), panels = [...V.matchAll(/<section class="vr-panel vr-(\w+)" id="(\w+)"/g)].map(m => m[2]);
+  assert.deepStrictEqual(tabs, panels, "every tab has its panel, in the same order");
+  assert.deepStrictEqual(tabs, ["multiverse", "cluedo", "royale", "beika", "casebook", "cyber"]);
+  assert(V.includes('href="beika.html"') && !/beika\.html#/.test(V.slice(V.indexOf("<main"))), "one button leads to both campaigns");
+  assert(read("assets/variants.js").includes('if (id === "time") id = "beika"'), "old links to the second campaign still lead somewhere");
+  /* flaws found once: the table behind a window, the wrong page after a change of language, a hidden table that kept its pictures, an ending that was not counted */
+  assert(/t\.inert = !!h/.test(J), "the table cannot be reached behind a story page"); assert(/again\(\)/.test(J) && (J.match(/AGAIN = /g) || []).length >= 5, "every page can be drawn again in the other language");
+  assert(/onLeave: function \(\) \{ clearTable\(\);/.test(J) && J.includes("if (sit !== SIT) return;"), "leaving empties the table and stops what still runs");
+  assert.strictEqual((J.match(/foundEnd\(fin\.id\); camps\(\);/g) || []).length, 2, "the menu counts an ending as well");
+  const P = V.slice(V.indexOf('id="beika"'), V.indexOf("</section>", V.indexOf('id="beika"'))), css = read("assets/variants.css");
+  assert(!P.includes("--n:") && !/\.mo \.vs-(city|clock) [a-z.]/.test(css) && !/\.vs-rain\{[^}]*mask/.test(css), "nothing moves inside the drawing of Beika, or it is painted again for every frame");
+  assert(read("beika.html").includes('id="bkCamps"') && J.includes('card("crow"') && J.includes('card("time"'), "both campaigns can be chosen on the page");
 }
 console.log("Beika After Dark: all checks passed.");
 /* saved games: a sound one is accepted at every step; a damaged one is left out, or can be played to its end */

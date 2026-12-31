@@ -242,5 +242,21 @@ var ENDS = [
   { id: "crows", ic: "🐦‍⬛", mood: "bad", when: function () { return true; }, n: ["The city of crows", "Thành phố của quạ"], hint: ["Lose everything.", "Mất tất cả."],
     t: ["Three nights, and three times they were faster. Black feathers lie on the steps of the Mouri Agency every morning now. Conan picks up the first one and puts it in an envelope. This is not over.", "Ba đêm, và cả ba lần chúng đều nhanh hơn. Giờ đây sáng nào cũng có lông vũ đen trên bậc thềm văn phòng Mouri. Conan nhặt chiếc đầu tiên và bỏ vào phong bì. Chuyện này chưa kết thúc."] }
 ];
-root.BEIKA = { SK: SK, DET: DET, COMMON: COMMON, CARDS: CARDS, TRAIN: TRAIN, FOE: FOE, TROUBLE: TROUBLE, BAG: BAG, CASES: CASES, ENDS: ENDS };
+/* ---- no two nights are alike: each case of the first campaign has one of these, something good and something bad. What they do is in beika-engine.js (st.omen) ---- */
+var OMEN = {
+  fog: { e: "🌫️", sc: "mist", n: ["Thick fog", "Sương mù dày đặc"], d: ["Tonight 👟 Slip away is 2 easier, but 👊 Fight is 1 harder.", "Đêm nay 👟 Lẩn tránh dễ hơn 2, nhưng 👊 Đối đầu khó hơn 1."] },
+  moon: { e: "🌕", sc: "moon", n: ["Full moon", "Đêm trăng tròn"], d: ["Every place has 1 less mystery 🌫️, but the plan starts with 2 🪶.", "Mọi địa điểm bớt 1 độ bí ẩn 🌫️, nhưng kế hoạch bắt đầu với 2 🪶."] },
+  fair: { e: "🏮", sc: "fair", n: ["Night market", "Chợ đêm"], d: ["Every detective starts with 2 more 🪙, but ordinary foes have 1 more ❤️ in the crowd.", "Mỗi thám tử bắt đầu với thêm 2 🪙, nhưng đối thủ thường có thêm 1 ❤️ giữa đám đông."] },
+  press: { e: "📰", sc: "night", n: ["Reporters everywhere", "Phóng viên khắp nơi"], d: ["Solving the case gives 1 more ⭐, but the plan starts with 2 🪶.", "Phá được vụ án nhận thêm 1 ⭐, nhưng kế hoạch bắt đầu với 2 🪶."] },
+  dark: { e: "🔦", sc: "dark", n: ["Power cut", "Mất điện"], d: ["Foes with 👁️ can't find you all night, but every place has 1 more mystery 🌫️ for 2 rounds.", "Đối thủ có 👁️ không tìm được bạn suốt đêm, nhưng mọi địa điểm thêm 1 độ bí ẩn 🌫️ trong 2 vòng đầu."] },
+  rain: { e: "🌧️", sc: "rain", n: ["Quiet before the storm", "Yên lặng trước cơn bão"], d: ["The first round brings no troubles, but two more 🐦‍⬛ are in the bag.", "Vòng đầu tiên không có rắc rối, nhưng trong túi có thêm hai 🐦‍⬛."] }
+};
+/* ---- an extra goal for each of those cases: 1 ⭐ more if the case is solved as well. p: [how far, how much] ---- */
+var AIM = {
+  whole: { e: "🤝", n: ["Nobody left behind", "Không ai bị bỏ lại"], d: ["Solve the case with every detective still on their feet and calm: at least 4 ❤️ and 4 💙 each.", "Phá án khi mọi thám tử vẫn vững vàng: mỗi người còn ít nhất 4 ❤️ và 4 💙."], p: function (st) { return [st.T.filter(function (d) { return !d.out && d.hp > 3 && d.nv > 3; }).length, st.T.length]; } },
+  clean: { e: "🔎", n: ["No stone unturned", "Không bỏ sót điều gì"], d: ["Find every clue in 4 places.", "Tìm hết manh mối ở 4 địa điểm."], p: function (st) { return [Math.min(4, Object.keys(st.L).filter(function (k) { return st.L[k].seen && !st.L[k].clues; }).length), 4]; } },
+  brave: { e: "👊", n: ["A lesson for the crows", "Bài học cho lũ quạ"], d: ["Beat or accuse 2 foes, and 1 more for each detective.", "Hạ hoặc tố cáo 2 đối thủ, thêm 1 cho mỗi thám tử."], p: function (st) { var n = 2 + st.T.length; return [Math.min(n, st.beaten.length), n]; } },
+  ahead: { e: "⏱️", n: ["One step ahead", "Nhanh hơn một bước"], d: ["Solve the case within 8 rounds.", "Phá án trong 8 vòng chơi."], p: function (st) { return [st.round < 9 ? 1 : 0, 1]; } }
+};
+root.BEIKA = { OMEN: OMEN, AIM: AIM, SK: SK, DET: DET, COMMON: COMMON, CARDS: CARDS, TRAIN: TRAIN, FOE: FOE, TROUBLE: TROUBLE, BAG: BAG, CASES: CASES, ENDS: ENDS };
 })(typeof window === "undefined" ? globalThis : window);

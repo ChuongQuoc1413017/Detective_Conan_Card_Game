@@ -31,7 +31,7 @@ function path(st, from, to) {
   return null;
 }
 function skill(st, i, sk) { var d = st.T[i], n = D.DET[d.k].sk[sk]; d.play.forEach(function (a) { var u = D.CARDS[a.c].up; if (u && u[sk]) n += u[sk]; }); return n; }
-function mystery(st, at) { return Math.max(0, cs(st).L[at].m + (st.L[at].dark || 0) - (st.L[at].old || 0)); }
+function mystery(st, at) { return Math.max(0, cs(st).L[at].m - (st.omen === "moon" ? 1 : 0) + (st.omen === "dark" && st.round < 3 ? 1 : 0) + (st.L[at].dark || 0) - (st.L[at].old || 0)); }
 
 /* ---------- what cards and troubles can do ---------- */
 var H = {
@@ -78,7 +78,7 @@ var H = {
   },
   dodge: function (st, f) { if (!f || f.hp <= 0) return; f.on = -1; f.tired = 1; fx(st, { t: "dodge", f: f.id }); },
   spawn: function (st, k, at) {
-    var F = D.FOE[k], hp = F.hp + (F.per || 0) * st.T.length, f = { id: ++st.ids, k: k, at: at, hp: hp, max: hp, on: -1, tired: 0 };
+    var F = D.FOE[k], hp = F.hp + (F.per || 0) * st.T.length + (st.omen === "fair" && !F.boss ? 1 : 0), f = { id: ++st.ids, k: k, at: at, hp: hp, max: hp, on: -1, tired: 0 };
     st.F.push(f); fx(st, { t: "foe", f: f.id }); log(st, F.n[0] + " appears at " + cs(st).L[at].n[0] + ".", F.n[1] + " xuất hiện ở " + cs(st).L[at].n[1] + ".", "bad"); grab(st, f); return f;
   },
   doom: function (st, n) { st.doom = Math.max(0, st.doom + n); fx(st, { t: "doom", n: n }); }
@@ -96,7 +96,8 @@ function bite(st, f, i) { var F = D.FOE[f.k]; fx(st, { t: "strike", f: f.id, i: 
 /* ---------- a campaign and its cases ---------- */
 function campaign(team, lvl, seed) { return { v: 1, cs: 0, lvl: lvl || "normal", seed: seed === undefined ? Math.floor(Math.random() * 2147483647) : seed, team: team.map(function (k) { return { k: k, add: [], hp: 0, nv: 0, xp: 0 }; }), marks: {}, res: [] }; }
 function deckOf(m) { var d = D.DET[m.k], l = []; d.deck.concat(D.COMMON).forEach(function (c) { l.push(c, c); }); return l.concat(d.sig, d.weak, m.add); }
-function start(C) {
+/* plain: without the night's own rule and extra goal, which only the first campaign has (the chapters of the second one have rules enough) */
+function start(C, plain) {
   var S = caseOf(C.cs), st = { v: 1, cs: C.cs, lvl: C.lvl, seed: (C.seed + C.cs * 7919) | 0, round: 1, act: 0, plan: 0, doom: 0, vp: 0, ids: 0, T: [], F: [], L: {}, bag: D.BAG[C.lvl].slice(), enc: [], encPile: [], caught: [], beaten: [], q: [], ask: null, log: [], fx: [], over: null, picked: "" }, n = C.team.length;
   Object.keys(S.L).forEach(function (k) { st.L[k] = { clues: 0, seen: 0, dark: 0, used: 0 }; });
   Object.keys(S.enc).forEach(function (k) { for (var j = 0; j < S.enc[k]; j++) st.enc.push(k); });
@@ -110,7 +111,11 @@ function start(C) {
     if (weak.length) mix(st, deck.push.apply(deck, weak) && deck);
     st.T.push({ k: m.k, at: S.start, hp: Math.max(2, T.hp + m.hp), mhp: Math.max(2, T.hp + m.hp), nv: Math.max(2, T.nv + m.nv), mnv: Math.max(2, T.nv + m.nv), cash: 5 + (C.marks.police ? 2 : 0), clues: C.marks.talk && C.cs === 1 ? 1 : 0, found: 0, left: 3, hand: hand, deck: deck, pile: [], play: [], out: "", once: {} });
   });
-  see(st, S.start); log(st, "The case begins: " + S.n[0] + ".", "Vụ án bắt đầu: " + S.n[1] + "."); if (n) st.swap = 1; return st;
+  see(st, S.start); log(st, "The case begins: " + S.n[0] + ".", "Vụ án bắt đầu: " + S.n[1] + "."); if (n) st.swap = 1;
+  if (!plain && C.cs < 100) {
+    var O = Object.keys(D.OMEN), A = Object.keys(D.AIM), z = Math.abs(C.seed | 0); st.omen = O[(z + C.cs * 5) % O.length]; st.aim = A[((z >> 3) + C.cs) % A.length]; var o = st.omen;
+    if (o === "moon") st.doom = 2; if (o === "press") st.doom = 2; if (o === "rain") st.bag.push("crow", "crow"); if (o === "fair") st.T.forEach(function (d) { d.cash += 2; });
+  } return st;
 }
 function see(st, k) { var l = st.L[k]; if (l.seen) return; l.seen = 1; l.clues = cs(st).L[k].c * st.T.length; fx(st, { t: "seen", at: k }); }
 /* before the first move: put back any cards of the opening hand and draw new ones, once */
@@ -120,10 +125,11 @@ function swap(st, i, us) {
   var n = back.length, weak = []; while (n) { var c = d.deck.pop(); if (D.CARDS[c.c].t === "weak") weak.push(c); else { d.hand.push(c); n--; } }
   d.deck = mix(st, d.deck.concat(back, weak));
 }
+function reached(st) { var p = D.AIM[st.aim].p(st); return p[0] >= p[1]; }
 function end(st, won, why) {
   if (st.over) return; st.q = []; st.ask = null;
   Object.keys(st.L).forEach(function (k) { var V = cs(st).L[k].vp; if (V && st.L[k].seen && !st.L[k].clues) st.vp += V; });
-  st.over = { won: won, why: why || "", xp: st.vp + (won ? 1 : 0) }; fx(st, { t: "over", won: won });
+  var aim = !!(won && st.aim && reached(st)); st.over = { won: won, why: why || "", xp: st.vp + (won ? 1 + (st.omen === "press" ? 1 : 0) : 0) + (aim ? 1 : 0), aim: aim }; fx(st, { t: "over", won: won });
   log(st, won ? "Case solved!" : "The case slips away.", won ? "Phá được vụ án!" : "Vụ án tuột khỏi tay bạn.", won ? "good" : "bad");
 }
 /* writes the result of a finished case into the campaign */
@@ -149,38 +155,59 @@ function tokenValue(st, i, t) {
   if (t === "x") return -99; if (t === "star") return D.DET[st.T[i].k].star.v;
   if (t === "crow" || t === "mask" || t === "clock") { var v = cs(st).tok[t].v; return typeof v === "function" ? v(st, i, H) : v; } return +t;
 }
-function total(st, q, us) { var n = q.base; st.T[q.i].hand.forEach(function (c) { if ((us || []).indexOf(c.u) > -1) n += icons(c.c, q.sk); }); return n; }
+/* the cards that may join a test: your own, and one from every partner who stands beside you. [{c: card, i: whose}] */
+function pool(st, q) { var l = []; st.T.forEach(function (d, i) { if (!d.out && (i === q.i || d.at === st.T[q.i].at)) d.hand.forEach(function (c) { if (icons(c.c, q.sk)) l.push({ c: c, i: i }); }); }); return l; }
+function chosen(st, q, us) { var one = {}; return pool(st, q).filter(function (x) { if ((us || []).indexOf(x.c.u) < 0 || (x.i !== q.i && one[x.i])) return false; one[x.i] = 1; return true; }); }
+function total(st, q, us) { return chosen(st, q, us).reduce(function (n, x) { return n + icons(x.c.c, q.sk); }, q.base); }
 /* the exact chance to pass, in percent */
-function odds(st, q, us) { var n = total(st, q, us), ok = st.bag.filter(function (t) { return t !== "x" && Math.max(0, n + tokenValue(st, q.i, t)) >= q.diff; }).length; return Math.round(100 * ok / st.bag.length); }
+function odds(st, q, us) { return chance(st, q, total(st, q, us)); }
+function chance(st, q, n) { var ok = st.bag.filter(function (t) { return t !== "x" && Math.max(0, n + tokenValue(st, q.i, t)) >= q.diff; }).length; return Math.round(100 * ok / st.bag.length); }
 function makeTest(st, i, a, x, u) {
   var d = st.T[i], w = u && d.play.filter(function (p) { return p.u === u; })[0], W = w && D.CARDS[w.c].use;
   if (a === "look") { var b = skill(st, i, "wit"); d.play.forEach(function (p) { b += D.CARDS[p.c].look || 0; }); return { t: "test", i: i, sk: "wit", base: b, diff: Math.max(0, mystery(st, d.at) - (W ? W.ease || 0 : 0)), why: { k: a, u: u || "" } }; }
   var f = foe(st, x), F = D.FOE[f.k];
-  if (a === "fight") { var sk = W && W.sk || "arm"; return { t: "test", i: i, sk: sk, base: skill(st, i, sk) + (W ? W.plus || 0 : 0), diff: F.f, why: { k: a, f: x, u: u || "" } }; }
-  return { t: "test", i: i, sk: "run", base: skill(st, i, "run"), diff: F.r, why: { k: a, f: x } };
+  if (a === "fight") { var sk = W && W.sk || "arm"; return { t: "test", i: i, sk: sk, base: skill(st, i, sk) + (W ? W.plus || 0 : 0), diff: F.f + (st.omen === "fog" ? 1 : 0), why: { k: a, f: x, u: u || "" } }; }
+  return { t: "test", i: i, sk: "run", base: skill(st, i, "run"), diff: Math.max(0, F.r - (st.omen === "fog" ? 2 : 0)), why: { k: a, f: x } };
 }
 function answer(st, o) {
-  var q = st.ask; if (!q || st.over) return "none"; o = o || {};
+  var q = st.ask, d; if (!q || st.over) return "none"; o = o || {};
   /* time cracked while this question was open, and its detective is out */
   if (q.i !== undefined && st.T[q.i].out) { st.ask = null; run(st); return ""; }
   if (q.t === "ok") { st.ask = null; if (q.enc) { D.TROUBLE[q.enc].go(st, q.i, H); } run(st); return ""; }
   if (q.t === "pick") { var p = q.o[o.n]; if (!p) return "pick"; st.ask = null; st.picked = p.mark; end(st, true); return ""; }
+  if (q.t === "again") {
+    d = st.T[q.i]; st.ask = null;
+    if (o.yes && !d.grit && d.nv > GRIT) { d.grit = 1; d.nv -= GRIT; fx(st, { t: "fear", i: q.i, n: GRIT }); log(st, name(st, q.i)[0] + " takes a deep breath and thinks again.", name(st, q.i)[1] + " hít một hơi thật sâu và nghĩ lại."); twist(st, q.q, q.com); }
+    else settled(st, q.q, q.com, q.r);
+    run(st); return "";
+  }
   if (o.back) { if (q.why.k === "enc") return "must"; st.ask = null; return ""; }
-  st.ask = null; var d = st.T[q.i], us = o.us || [], w = q.why;
+  st.ask = null; d = st.T[q.i]; var us = o.us || [], w = q.why;
   /* paying for the action comes first; a foe holding you strikes when you Search */
   if (w.k !== "enc") { if (w.k === "evade" && d.k === "kid" && !d.once.slip) d.once.slip = 1; else d.left--; if (w.u) spend(d, w.u); if (w.k === "look") { provoke(st, q.i); if (d.out || st.over) { run(st); return ""; } } }
-  var com = d.hand.filter(function (c) { return us.indexOf(c.u) > -1 && icons(c.c, q.sk); }), n = total(st, q, us);
-  d.hand = d.hand.filter(function (c) { return com.indexOf(c) < 0; }); com.forEach(function (c) { d.pile.push(c); });
+  var com = chosen(st, q, us).map(function (x) { var e = st.T[x.i]; e.hand.splice(e.hand.indexOf(x.c), 1); e.pile.push(x.c); if (x.i !== q.i) fx(st, { t: "help", i: x.i }); return x.c; });
+  twist(st, q, com); run(st); return "";
+}
+/* once a case, a detective whose test has failed may pay some calm to draw another twist: the question stays open with what was drawn (r) */
+var GRIT = 2;
+function twist(st, q, com) {
+  var d = st.T[q.i], w = q.why, n = com.reduce(function (s, c) { return s + icons(c.c, q.sk); }, q.base);
   var t = st.bag[Math.floor(rnd(st) * st.bag.length)], v = tokenValue(st, q.i, t), sum = t === "x" ? 0 : Math.max(0, n + v), ok = t !== "x" && sum >= q.diff, by = ok ? sum - q.diff : q.diff - sum;
   fx(st, { t: "token", i: q.i, tok: t, v: v, sum: sum, diff: q.diff, ok: ok, sk: q.sk });
   st.last = { i: q.i, tok: t, v: v, sum: sum, diff: q.diff, ok: ok, sk: q.sk, k: w.k };
   var S = D.SK[q.sk]; log(st, name(st, q.i)[0] + ": " + S.n[0] + " " + sum + " against " + q.diff + (ok ? ", passed." : ", failed."), name(st, q.i)[1] + ": " + S.n[1] + " " + sum + " đấu với " + q.diff + (ok ? ", thành công." : ", thất bại."), ok ? "good" : "bad");
+  var r = { t: t, ok: ok, by: by };
+  if (!ok && !d.grit && d.nv > GRIT && chance(st, q, n) > 0) { st.ask = { t: "again", i: q.i, q: q, com: com, r: r, n: n }; return; }
+  settled(st, q, com, r);
+}
+/* what a test does once its twist stands */
+function settled(st, q, com, r) {
+  var w = q.why, d = st.T[q.i], t = r.t, ok = r.ok, by = r.by;
   if (ok) pass(st, q, by, com); else if (w.k === "enc") D.TROUBLE[w.enc].fail(st, q.i, H, by);
   /* the culprit is beaten and only the decision is left: nothing else can happen any more */
-  if (st.ask) { run(st); return ""; }
+  if (st.ask) return;
   if (!st.over && !d.out) { if (t === "star") { var g = D.DET[d.k].star.go; if (g) g(st, q.i, H); } else if (!ok && cs(st).tok[t] && cs(st).tok[t].fail) cs(st).tok[t].fail(st, q.i, H); }
   if (ok) com.forEach(function (c) { if (D.CARDS[c.c].win === "draw") H.draw(st, q.i, 1); });
-  run(st); return "";
 }
 function pass(st, q, by, com) {
   var w = q.why, d = st.T[q.i], a = w.u && find(d, w.u), W = a && D.CARDS[a].use, plus = function (k) { return com.filter(function (c) { return D.CARDS[c.c].win === k; }).length; };
@@ -288,7 +315,7 @@ function run(st) {
     if (s === "foes") {
       st.F.slice().forEach(function (f) {
         var F = D.FOE[f.k]; if (st.over || f.tired || f.hp <= 0) return;
-        if (f.on < 0 && F.hunt) { var best = null; alive(st).forEach(function (k) { var p = path(st, f.at, st.T[k].at); if (p && (!best || p.length < best.length)) best = p; }); if (best && best.length) { f.at = best[0]; fx(st, { t: "hunt", f: f.id, at: f.at }); } grab(st, f); }
+        if (f.on < 0 && F.hunt && st.omen !== "dark") { var best = null; alive(st).forEach(function (k) { var p = path(st, f.at, st.T[k].at); if (p && (!best || p.length < best.length)) best = p; }); if (best && best.length) { f.at = best[0]; fx(st, { t: "hunt", f: f.id, at: f.at }); } grab(st, f); }
         if (f.on > -1) bite(st, f, f.on);
         else if (F.far) { var l = alive(st).filter(function (k) { return near(st, f.at, st.T[k].at); }); if (l.length) bite(st, f, l[Math.floor(rnd(st) * l.length)]); }
       });
@@ -310,6 +337,7 @@ function plan(st) {
   st.plan++; if (P.go) P.go(st, H); if (!st.over && !st.ask) st.ask = { t: "ok", plan: 1, n: P.n, txt: P.end };
 }
 function trouble(st, i) {
+  if (st.omen === "rain" && st.round < 3) return; /* round 2 has just begun: these are the troubles that end round 1 */
   if (!st.enc.length) { st.enc = mix(st, st.encPile); st.encPile = []; }
   var k = st.enc.pop(), C = D.TROUBLE[k]; if (!C.foe || !D.FOE[C.foe].mate) st.encPile.push(k); fx(st, { t: "enc", i: i, k: k });
   if (C.foe) { H.spawn(st, C.foe, st.T[i].at); if (!st.over && !st.ask) st.ask = { t: "ok", i: i, foe: C.foe }; return; }
@@ -319,10 +347,12 @@ function trouble(st, i) {
 /* ---------- a fair player: gives the hints on the page and plays the test campaigns ---------- */
 /* the cheapest cards that lift a test to a good chance */
 function commit(st, q) {
-  var us = [], best = odds(st, q, us), l = st.T[q.i].hand.filter(function (c) { return icons(c.c, q.sk); }).sort(function (a, b) { return (D.CARDS[a.c].t === "skill" ? 0 : 1) - (D.CARDS[b.c].t === "skill" ? 0 : 1) || icons(b.c, q.sk) - icons(a.c, q.sk); });
-  l.forEach(function (c) { if (best >= 78 || us.length > 2) return; var s = D.CARDS[c.c].t === "skill", o = odds(st, q, us.concat(c.u)); if (o - best >= (s ? 6 : 11)) { us.push(c.u); best = o; } }); return us;
+  var us = [], best = odds(st, q, us), help = {}, l = pool(st, q).map(function (x) { if (x.i !== q.i) help[x.c.u] = 1; return x.c; }).sort(function (a, b) { return (help[a.u] || 0) - (help[b.u] || 0) || (D.CARDS[a.c].t === "skill" ? 0 : 1) - (D.CARDS[b.c].t === "skill" ? 0 : 1) || icons(b.c, q.sk) - icons(a.c, q.sk); });
+  l.forEach(function (c) { if (best >= 78 || us.length > 2) return; var s = D.CARDS[c.c].t === "skill", o = odds(st, q, us.concat(c.u)); if (o - best >= (s ? 6 : 11) + (help[c.u] ? 3 : 0)) { us.push(c.u); best = o; } }); return us;
 }
 function likely(st, q) { return odds(st, q, commit(st, q)); }
+/* what ending the round now costs: the foes that hold somebody strike. The page shows it on the button */
+function threat(st) { var o = { hp: 0, nv: 0, plan: cs(st).plan[st.plan].d - st.doom <= 1 }; st.F.forEach(function (f) { if (f.hp > 0 && f.on > -1 && !f.tired) { o.hp += D.FOE[f.k].dmg; o.nv += D.FOE[f.k].fear; } }); return o; }
 /* returns [i, move, x, y] */
 function advice(st) {
   if (st.over || st.ask) return null; if (!can(st, 0, "advance") && (!act(st).mates || st.plan > 1 || alive(st).some(function (i) { return st.T[i].hp < 4 || st.T[i].nv < 4; }))) return [alive(st)[0], "advance"];
@@ -382,7 +412,7 @@ function think(st, i, A) {
   if (me.length) return null; return d.hand.length < 6 ? ["draw"] : ["cash"];
 }
 /* plays a question the way advice() plays moves */
-function reply(st) { var q = st.ask; return q.t === "test" ? { us: commit(st, q) } : q.t === "pick" ? { n: st.seed & 1 } : {}; }
+function reply(st) { var q = st.ask; if (q.t === "again") return { yes: st.T[q.i].nv > 4 && chance(st, q.q, q.n) >= 40 }; return q.t === "test" ? { us: commit(st, q) } : q.t === "pick" ? { n: st.seed & 1 } : {}; }
 function autoplay(st) { var n = 0; while (!st.over && n++ < 3000) { if (st.ask) answer(st, reply(st)); else { var a = advice(st), e = move(st, a[0], a[1], a[2], a[3]); if (e) throw new Error("advice gave a bad move: " + JSON.stringify(a) + " " + e); } } return st; }
 
 /* ---------- a saved game may be damaged: only what has the shape of a fresh one, and names only cards, places and people that exist, is played on ---------- */
@@ -398,13 +428,13 @@ function saneC(C, of) {
 /* done: a game that is over may stay (in the campaign in three times the others go on) */
 function sane(C, st, done) {
   try {
-    var b = start(JSON.parse(JSON.stringify(C))), S = caseOf(C.cs), card = function (c) { return kind(c) === "object" && !!D.CARDS[c.c] && !!c.u; }, int = function (n, m) { return typeof n === "number" && n % 1 === 0 && n >= 0 && n < m; };
-    return st.cs === C.cs && like(st, b, ["ask", "over", "swap", "last"]) && int(st.act, S.acts.length) && int(st.plan, S.plan.length) && st.T.length === C.team.length && (done || !st.over) &&
+    var b = start(JSON.parse(JSON.stringify(C))), S = caseOf(C.cs), card = function (c) { return kind(c) === "object" && !!D.CARDS[c.c] && !!c.u; }, int = function (n, m) { return typeof n === "number" && n % 1 === 0 && n >= 0 && n < m; }, test = function (q) { return kind(q) === "object" && !!D.SK[q.sk] && kind(q.why) === "object" && isFinite(q.base) && isFinite(q.diff); };
+    return st.cs === C.cs && like(st, b, ["ask", "over", "swap", "last", "omen", "aim"]) && (st.omen === undefined || !!D.OMEN[st.omen]) && (st.aim === undefined || !!D.AIM[st.aim]) && int(st.act, S.acts.length) && int(st.plan, S.plan.length) && st.T.length === C.team.length && (done || !st.over) &&
       st.T.every(function (d, i) { return like(d, b.T[i], []) && d.k === C.team[i].k && !!S.L[d.at] && [d.hand, d.deck, d.pile, d.play].every(function (l) { return l.every(card); }); }) &&
       st.F.every(function (f) { return like(f, { id: 0, k: "", at: "", hp: 0, max: 0, on: 0, tired: 0 }, []) && !!D.FOE[f.k] && !!S.L[f.at] && int(f.on + 1, st.T.length + 1); }) && Object.keys(b.L).every(function (k) { return like(st.L[k], { clues: 0, seen: 0, dark: 0, used: 0 }, []); }) &&
-      st.enc.concat(st.encPile).every(function (k) { return !!D.TROUBLE[k]; }) && st.bag.length > 0 && st.bag.every(function (t) { return typeof t === "string"; }) && st.log.every(function (l) { return kind(l) === "object" && typeof l.en === "string" && typeof l.vi === "string"; }) && st.q.every(function (x) { return typeof x === "string"; }) && (st.ask === null ? done || !st.q.length : (kind(st.ask) === "object" && ["ok", "pick", "test"].indexOf(st.ask.t) > -1 && (st.ask.i === undefined || int(st.ask.i, st.T.length)) && (st.ask.t !== "test" || (!!D.SK[st.ask.sk] && kind(st.ask.why) === "object" && isFinite(st.ask.base) && isFinite(st.ask.diff)))));
+      st.enc.concat(st.encPile).every(function (k) { return !!D.TROUBLE[k]; }) && st.bag.length > 0 && st.bag.every(function (t) { return typeof t === "string"; }) && st.log.every(function (l) { return kind(l) === "object" && typeof l.en === "string" && typeof l.vi === "string"; }) && st.q.every(function (x) { return typeof x === "string"; }) && (st.ask === null ? done || !st.q.length : (kind(st.ask) === "object" && ["ok", "pick", "test", "again"].indexOf(st.ask.t) > -1 && (st.ask.i === undefined || int(st.ask.i, st.T.length)) && (st.ask.t !== "test" || test(st.ask)) && (st.ask.t !== "again" || (test(st.ask.q) && st.ask.q.i === st.ask.i && int(st.ask.i, st.T.length) && st.ask.com.every(card) && isFinite(st.ask.n) && kind(st.ask.r) === "object" && typeof st.ask.r.t === "string"))));
   } catch (e) { return false; }
 }
-var E = { D: D, like: like, saneC: saneC, sane: sane, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
+var E = { D: D, like: like, saneC: saneC, sane: sane, campaign: campaign, start: start, swap: swap, finish: finish, ending: ending, canBuy: canBuy, buy: buy, deckOf: deckOf, can: can, move: move, answer: answer, odds: odds, chance: chance, pool: pool, threat: threat, reached: reached, GRIT: GRIT, total: total, icons: icons, test: makeTest, tok: tokenValue, skill: skill, mystery: mystery, foe: foe, foes: foes, settle: settle, held: held, alive: alive, act: act, cs: cs, needs: needs, clues: clues, goal: goal, open: open, near: near, path: path, targets: targets, commit: commit, advice: advice, reply: reply, autoplay: autoplay, H: H };
 root.BeikaEngine = E; if (typeof module !== "undefined" && module.exports) module.exports = E;
 })(typeof window === "undefined" ? globalThis : window);

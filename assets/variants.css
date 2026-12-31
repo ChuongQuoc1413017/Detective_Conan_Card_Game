@@ -1,10 +1,10 @@
-/* The page where you choose a variant (variants.html): seven tabs and one stage. Only the chosen scene is on the page's picture, so only
+/* The page where you choose a variant (variants.html): six tabs and one stage. Only the chosen scene is on the page's picture, so only
    that one is drawn and moves; it moves with transform and opacity alone, and rests while it is out of sight (.rest, assets/variants.js). */
 .vr-wide{max-width:1180px}
 .vr-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0;font-weight:700}.vr-ask[hidden]{display:none}
 .vr-ask>div{display:flex;flex-wrap:wrap;gap:6px}.vr-ask .chip,.vr-music .chip{min-height:38px;padding:7px 14px;border-radius:999px;border-width:1px;border-style:solid;font:700 .92rem/1.2 var(--font-body);text-decoration:none;cursor:pointer}.vr-ask .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .vr-ask .vr-dice{background:var(--gold-bg);border-color:var(--gold)}
-.vr-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0 0}
+.vr-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0 0}
 .vr-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:8px 6px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface);color:var(--fg);text-decoration:none;text-align:center;font-family:var(--font-display);transition:transform .16s,opacity .16s;transform:translateY(5px)}
 .vr-tab .ico{line-height:0;color:var(--accent)}.vr-tab .ico svg{width:24px;height:24px}
 .vr-tab:hover{transform:translateY(1px)}
@@ -27,7 +27,7 @@
 .vr-cards img:nth-child(2){z-index:1}
 .vr-wipe{position:absolute;inset:-2px -30%;z-index:4;pointer-events:none;background:linear-gradient(100deg,transparent 0 8%,#ffd98a 8% 10%,#0b0d18 10% 90%,#ffd98a 90% 92%,transparent 92%)}
 
-/* ---------- the seven scenes ---------- */
+/* ---------- the six scenes ---------- */
 .vr-scene{position:absolute;inset:0;z-index:-1;overflow:hidden}.vr-scene>*{position:absolute}.vr-scene svg{inset:0;width:100%;height:100%}
 /* keeps the words readable on any scene */
 .vr-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,22,.72),rgba(8,10,22,.54) 52%,rgba(8,10,22,.08))}
@@ -46,13 +46,13 @@
 .vs-vs{right:2.5%;top:3%;font:800 clamp(3rem,8vw,6.500rem)/1 var(--font-display);color:#ffd98a;opacity:.9;transform:rotate(-8deg)}
 .vr-beika .vr-scene{background:linear-gradient(#0a1026,#24305a 70%,#3b3a5e)}
 .vs-city path{fill:#080c1a}.vs-city rect{fill:#ffcf6b}
-.vs-rain{inset:-40% -10%;background:repeating-linear-gradient(97deg,transparent 0 21px,rgba(190,215,255,.2) 21px 22px,transparent 22px 47px);-webkit-mask:repeating-linear-gradient(transparent 0 40px,#000 60px 110px,transparent 120px 160px);mask:repeating-linear-gradient(transparent 0 40px,#000 60px 110px,transparent 120px 160px)}
-.vs-rain.far{opacity:.55;scale:.7}
+/* rain: a small tile that repeats, on a layer only one step larger than the stage; the step (-20,160) leads to the same picture */
+.vs-rain{inset:-160px -20px 0 0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='320'%3E%3Cpath d='M30 60l-6 50M10 220l-6 50' stroke='%23bed7ff' stroke-opacity='.26'/%3E%3Cpath d='M16 5l-5 40M36 165l-5 40' stroke='%23bed7ff' stroke-opacity='.14'/%3E%3C/svg%3E")}
 .vr-scene .vs-crow{inset:auto;width:84px;height:42px;right:22%;top:15%;fill:#05070f}
-.vr-time .vr-scene{background:#14182a}
+/* Beika: a sky in three times, and a great clock for a moon */
 .vs-era{top:0;bottom:0;width:34%}.vs-era.p{left:0;background:linear-gradient(#5b3d1d,#2e1d0e)}.vs-era.n{left:33.300%;background:linear-gradient(#1b4b5b,#10252f)}.vs-era.f{left:66.600%;background:linear-gradient(#4b2a8c,#141a4d)}
 .vr-scene .vs-clock{inset:auto;right:5%;top:50%;width:min(46%,440px);height:auto;aspect-ratio:1;translate:0 -50%}
-.vs-clock circle{fill:rgba(10,12,26,.45);stroke:#ffd98a;stroke-width:4}.vs-clock path{stroke:#ffd98a;stroke-width:3;stroke-linecap:round}.vs-clock .h{stroke-width:7}.vs-clock .m{stroke-width:4}.vs-clock .c{fill:#ffd98a}
+.vs-clock circle{fill:rgba(10,12,26,.45);stroke:#ffd98a;stroke-width:4}.vs-clock path{stroke:#ffd98a;stroke-width:3;stroke-linecap:round}.vs-hands{right:5%;top:50%;width:min(46%,440px);aspect-ratio:1;translate:0 -50%}.vs-hands i{position:absolute;left:50%;bottom:48%;width:3.500%;height:26%;margin-left:-1.750%;border-radius:9px;background:#ffd98a;transform-origin:50% 92.300%}.vs-hands .m{bottom:46%;width:2%;height:41%;margin-left:-1%;transform-origin:50% 90.250%}.vs-hands::after{content:"";position:absolute;left:47%;top:47%;width:6%;height:6%;border-radius:50%;background:#ffd98a}
 
 .vr-casebook .vr-scene{background:#3a2c1c}.vs-map .r{fill:none;stroke:#7d6443;stroke-width:9}.vs-map .w{fill:none;stroke:#ff7a5c;stroke-width:4;stroke-dasharray:640}.vs-map circle{fill:#ffd98a;stroke:#3a2c1c;stroke-width:3}
 .vr-cyber .vr-scene{background:radial-gradient(circle at 74% 45%,#0f4a5c,#0a2236 52%,#060d1a)}.vs-net .r{fill:none;stroke:#2b6f86;stroke-width:2}.vs-net .w{fill:none;stroke:#53f0d0;stroke-width:4;stroke-dasharray:900}.vs-net circle{fill:#53f0d0;stroke:#062230;stroke-width:3}.vs-net circle:last-child{fill:#ff7a6b}
@@ -67,35 +67,35 @@
 @keyframes vsLens{0%,100%{transform:translate(0,0)}30%{transform:translate(-120px,40px)}65%{transform:translate(110px,-46px)}}
 @keyframes vsSway{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}
 @keyframes vsVs{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(-8deg) scale(1.09)}}
-@keyframes vsRain{from{transform:translate(0,0)}to{transform:translate(-19.600px,160px)}}
+@keyframes vsRain{from{transform:translate(0,0)}to{transform:translate(-20px,160px)}}
 @keyframes vsCrow{0%{transform:translate(260px,30px)}100%{transform:translate(-900px,-50px)}}
 @keyframes vsFlap{from{scale:1 1}to{scale:1 .45}}
 @keyframes vsTurn{to{transform:rotate(360deg)}}
 @keyframes vsEra{0%,100%{opacity:.55}50%{opacity:1}}
 .mo .vs-lines path{animation:vsDraw 1.300s ease-out backwards}.mo .vs-lines path:nth-of-type(2){animation-delay:.4s}.mo .vs-lines path:nth-of-type(3){animation-delay:.8s}.mo .vs-lines path:nth-of-type(4){animation-delay:1.100s}
 .mo .vs-lines rect{animation:vsPop .3s calc(var(--n)*.14s + .3s) backwards}.mo .vs-jump{animation:vsJump 5s 1.800s infinite ease-in-out backwards}
-.mo .vs-house rect,.mo .vs-city rect{animation:vsLight calc(7s + var(--n)*1.300s) calc(var(--n)*-2.100s) infinite}
+.mo .vs-house rect{animation:vsLight calc(7s + var(--n)*1.300s) calc(var(--n)*-2.100s) infinite}.mo .vs-city.lit{animation:vsLight 9s infinite}.mo .vs-city.two{animation:vsLight 13s -5s infinite}
 .mo .vs-flash{animation:vsFlash 8s 1s infinite}.mo .vs-lens{animation:vsLens 11s infinite ease-in-out}
 .mo .vs-map .w{animation:vsDraw 3s .3s ease-in-out backwards}.mo .vs-map circle{animation:vsPop .3s calc(var(--n)*.6s + .3s) backwards}
 .mo .vs-net .w{animation:vsNet 3s .3s ease-in-out backwards}.mo .vs-net circle{animation:vsPop .3s calc(var(--n)*.5s + .3s) backwards}
 .mo .vs-beam{animation:vsSway 3.600s infinite alternate ease-in-out}.mo .vs-beam.y{animation-duration:4.700s}.mo .vs-vs{animation:vsVs 1.600s infinite ease-in-out}
-.mo .vs-rain{animation:vsRain .8s infinite linear}.mo .vs-rain.far{animation-duration:1.300s}.mo .vs-crow{animation:vsCrow 13s infinite linear,vsFlap .32s infinite alternate ease-in-out}
-.mo .vs-clock .h,.mo .vs-clock .m{transform-origin:100px 100px;animation:vsTurn 60s infinite linear}.mo .vs-clock .m{animation-duration:5s}
+.mo .vs-rain{animation:vsRain .8s infinite linear}.mo .vs-crow{animation:vsCrow 13s infinite linear,vsFlap .32s infinite alternate ease-in-out}
+.mo .vs-hands .h{animation:vsTurn 60s infinite linear}.mo .vs-hands .m{animation:vsTurn 5s infinite linear}
 .mo .vs-era{animation:vsEra 6s infinite ease-in-out}.mo .vs-era.n{animation-delay:-4s}.mo .vs-era.f{animation-delay:-2s}
 .vr-stage.rest .vr-scene *{animation-play-state:paused!important}
-/* phones: one curtain of rain, no second beam, to spare the graphics chip */
-html.lite .vs-rain.far,html.lite .vs-beam.y{display:none}
+/* phones: no second beam, to spare the graphics chip */
+html.lite .vs-beam.y{display:none}
 
 @media (max-width:860px){
   .vr-panel{grid-template-columns:minmax(0,1fr);gap:6px;padding:16px 18px 70px;align-content:start}.vr-cards{order:-1;height:210px}.vr-cards img{width:118px}
   .vr-scene::after{background:linear-gradient(rgba(8,10,22,.1),rgba(8,10,22,.76) 220px)}
-  .vr-scene svg:not(.vs-crow):not(.vs-clock){height:250px}.vr-scene .vs-clock{top:112px;width:230px;right:calc(50% - 115px)}.vs-lens{width:100px;height:100px;top:60px}
+  .vr-scene svg:not(.vs-crow):not(.vs-clock){height:250px}.vr-scene .vs-clock,.vs-hands{top:112px;width:230px;right:calc(50% - 115px)}.vs-lens{width:100px;height:100px;top:60px}
   /* the button comes before the details, so it is on the first screen */
   .vr-words{display:flex;flex-direction:column}.vr-words>p:not(.vr-hook){order:2}.vr-words dl{order:3;margin-bottom:0}.vr-words .vr-go{order:1;margin:14px 0 2px;align-self:start}
   .vr-tab{flex-direction:column;gap:2px;font-size:.88rem}
 }
 @media (max-width:520px){
-  .vr-tabs{gap:3px;grid-template-columns:repeat(4,minmax(0,1fr))}.vr-tab{min-height:52px;padding:6px 2px;font-size:.84rem;line-height:1.1}.vr-tab:nth-child(-n+4){border-bottom:1px solid var(--line);border-radius:12px}
+  .vr-tabs{gap:3px;grid-template-columns:repeat(3,minmax(0,1fr))}.vr-tab{min-height:52px;padding:6px 2px;font-size:.84rem;line-height:1.1}.vr-tab:nth-child(-n+3){border-bottom:1px solid var(--line);border-radius:12px}
   .vr-words dl{gap:8px 12px;font-size:.92rem}.vr-words .vr-go{align-self:stretch;text-align:center}
   .vr-panel{padding-bottom:14px}.vr-music{position:static;flex-direction:column;gap:8px;padding:0 18px 18px}.vr-music #vrVol{align-self:stretch}.vr-music .vol{width:auto;max-width:none}
 }
