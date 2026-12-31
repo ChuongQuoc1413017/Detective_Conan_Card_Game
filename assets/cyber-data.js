@@ -100,8 +100,11 @@ function help(G) {
 /* somebody writes to the player when a third of the evidence is there; wrong answers cost a little care */
 function due(G) { return G.bait === null && G.got.length >= 6; }
 function bait(G, n) { if (G.bait !== null) return null; G.bait = !!of(G.id).bait.o[n][1]; if (!G.bait) slip(G, "bait"); return G.bait; }
-/* a pair that makes sense but proves nothing new */
+/* the surnames of the four suspects, as they stand in the texts */
+function names(C) { return C._n || (C._n = C.q[C.who].o.map(function (o) { return o[0].split(",")[0].trim().split(" ").pop(); }).filter(function (x) { return x.length > 3 && x[0] !== x[0].toLowerCase(); })); }
+/* a pair that makes sense but proves nothing new. Two things about the same person always make sense */
 function near(C, a, b) {
+  var F = C.facts, say = function (k) { return F[k][1][0] + " " + F[k][2][0]; }; if (own(F, a) && own(F, b) && names(C).some(function (n) { return say(a).indexOf(n) > -1 && say(b).indexOf(n) > -1; })) return true;
   if ((C.near || "").split(" ").some(function (p) { return p === a + "+" + b || p === b + "+" + a; })) return true;
   var set = {}; C.links.forEach(function (l) { var s = set[l.gives] = set[l.gives] || {}; s[l.a] = s[l.b] = s[l.gives] = 1; }); return Object.keys(set).some(function (g) { return set[g][a] && set[g][b]; });
 }
