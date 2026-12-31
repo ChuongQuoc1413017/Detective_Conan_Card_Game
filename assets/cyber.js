@@ -160,7 +160,9 @@ function go(id) { if ($("cyIn")) ui.text[ui.app] = $("cyIn").value; ui.app = id;
 var flashT = 0;
 function flash(t, ms) { var f = $("cyFlash"); f.innerHTML = t; f.hidden = false; clearTimeout(flashT); flashT = setTimeout(function () { f.hidden = true; }, ms || 4200); }
 /* at: the place in a longer sheet stays where it was while only a choice changes */
-function over(h, at) { var o = $("cyOver"), same = !!at && at === o.dataset.at && !!o.firstChild, y = same ? o.firstChild.scrollTop : 0; if (h) $("cyFlash").hidden = true; o.dataset.at = at || ""; o.hidden = !h; o.innerHTML = h ? '<div class="cy-sheet' + (same ? " still" : "") + '" role="dialog" aria-modal="true" tabindex="-1">' + h + "</div>" : ""; if (h) { o.firstChild.focus({ preventScroll: true }); o.firstChild.scrollTop = y; } }
+/* while a window lies over the desk, the desk behind it cannot be reached, with the keyboard either */
+function shade(on) { $("cyStage").querySelector(".cy-desk").inert = on; }
+function over(h, at) { var o = $("cyOver"), same = !!at && at === o.dataset.at && !!o.firstChild, y = same ? o.firstChild.scrollTop : 0; if (h) $("cyFlash").hidden = true; o.dataset.at = at || ""; o.hidden = !h; o.innerHTML = h ? '<div class="cy-sheet' + (same ? " still" : "") + '" role="dialog" aria-modal="true" tabindex="-1">' + h + "</div>" : ""; if (h) { o.firstChild.focus({ preventScroll: true }); o.firstChild.scrollTop = y; } shade(!!h); if (!h && G && document.activeElement === document.body) $("cyWin").focus({ preventScroll: true }); }
 
 /* ---------- finding something ---------- */
 function pin(k, from) {
@@ -225,7 +227,7 @@ function load(f, ok) {
 }
 function duel() {
   var g = G; load("assets/cyber-duel.js", function (ok) {
-    if (G !== g || DU) return; if (!ok || !window.CyberDuel) { result(); return; } var o = $("cyOver"); o.hidden = false; $("cyFlash").hidden = true; ui.again = function () { if (DU) DU.draw(); };
+    if (G !== g || DU) return; if (!ok || !window.CyberDuel) { result(); return; } var o = $("cyOver"); o.hidden = false; shade(true); $("cyFlash").hidden = true; ui.again = function () { if (DU) DU.draw(); };
     DU = CyberDuel({ box: o, id: C.duel || C.id, lvl: C.lvl, name: C.ally ? "Styx" : T(C.q[C.who].o[0]).split(",")[0], foe: SHADOW, me: K.pic(E.MATES[G.mate].im), calm: M.calm, FX: FX, L: L, T: T, done: function (h, calm) { DU = null; M.calm = calm; var was = earned(); if (h > 0) { M.duel[C.id] = Math.max(M.duel[C.id] || 0, calm ? Math.min(h, 2) : h); } keep(); result(); cheer(was); } });
   });
 }
@@ -415,6 +417,8 @@ document.addEventListener("change", function (e) {
   var n = e.target.dataset && e.target.dataset.done; if (!n || !E.own(E.NOTES, n)) return; var was = earned(); if (e.target.checked) { M.done[n] = 1; FX.sound("badge"); } else delete M.done[n]; keep();
   var d = e.target.closest(".cy-nt"); if (d) d.classList.toggle("done", e.target.checked); if (e.target.closest(".cy-book")) BK.note = n; books(); if (!G) { put($("cyMedals"), medals()); cheer(was); }
 });
+/* Escape closes what may be closed; a question that waits for an answer stays */
+document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !G || DU || $("cyOver").hidden) return; var b = $("cyOver").querySelector("[data-a=shut]"); if (b) { e.stopPropagation(); b.click(); } });
 document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cyOver").hidden && ui.again) ui.again(); });
 /* nothing moves while nobody can see it */
 var SEEN = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (x) { x.target.classList.toggle("rest", !x.isIntersecting); }); }) : null; if (SEEN) ["cySetup", "cySaga", "cyStyx", "cyBook"].forEach(function (x) { SEEN.observe($(x)); });
