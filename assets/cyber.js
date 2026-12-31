@@ -21,7 +21,7 @@ function sound(id) {
 var G = null, C = null, ui = {};
 function solvedN() { return E.base().filter(function (c) { return M.solved[c.id]; }).length; }
 var NEED = 3;
-/* the last single case waits for any three others; an episode waits for the one before it */
+/* the last case of the first campaign waits for any three others; an episode waits for the one before it */
 function locked(c) { return c.ep ? c.ep > 1 && !M.solved["s" + (c.ep - 1)] : !!c.final && solvedN() < NEED; }
 
 /* ---------- pictures ---------- */
@@ -278,9 +278,10 @@ function books(front) {
   });
 }
 function net() { if (!window.CyberNet) load("assets/cyber-net.js", function (ok) { if (ok) books(true); }); }
+/* the banner of the first campaign: the chosen case, or the next one while an episode is chosen */
 function hero(c) {
   var P = [[40, 150], [110, 70], [170, 165], [250, 95], [320, 170], [395, 55], [470, 140], [545, 80], [620, 160], [700, 60], [765, 130]];
-  return '<svg class="cy-net" viewBox="0 0 800 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M40 150L110 70L170 165L250 95L320 170L395 55L470 140L545 80L620 160L700 60L765 130M110 70L250 95L395 55L545 80L700 60M40 150L170 165L320 170L470 140L620 160L765 130"/>' + P.map(function (p, i) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i % 3 ? 4 : 6) + '"/>'; }).join("") + "</svg>" + [0, 1, 2, 3].map(function (i) { return '<i class="cy-blip b' + i + '"></i>'; }).join("") + '<div class="cy-foe">' + SHADOW + '</div><div class="cy-cap"><b>' + c.ic + " " + T(c.n) + "</b><p>" + T(c.sum) + "</p><small>" + "★".repeat(c.lvl) + " · 📘 " + T(c.teach) + "</small></div>";
+  return '<svg class="cy-net" viewBox="0 0 800 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M40 150L110 70L170 165L250 95L320 170L395 55L470 140L545 80L620 160L700 60L765 130M110 70L250 95L395 55L545 80L700 60M40 150L170 165L320 170L470 140L620 160L765 130"/>' + P.map(function (p, i) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i % 3 ? 4 : 6) + '"/>'; }).join("") + "</svg>" + [0, 1, 2, 3].map(function (i) { return '<i class="cy-blip b' + i + '"></i>'; }).join("") + '<div class="cy-foe">' + SHADOW + '</div><div class="cy-chead"><small>' + L("Training campaign in eight cases", "Chiến dịch huấn luyện tám vụ án") + "</small><h2>" + T(E.CAMP.n) + "</h2></div>" + '<div class="cy-count3"><b>' + solvedN() + "/8</b><small>" + L("solved", "đã phá") + '</small></div><div class="cy-cap"><b>' + c.ic + " " + T(c.n) + "</b><p>" + T(c.sum) + "</p><small>" + "★".repeat(c.lvl) + " · 📘 " + T(c.teach) + "</small></div>";
 }
 /* the country as M. sees it: eight places, joined by lines. Red: still in M.'s hands; light: saved */
 var LAND = '<path class="land" d="M72 6q9-3 16 3l5 9-6 6-9-1-5 5-6-4-1-9zM65 32l7-3 4 5-3 10 1 8-4 10-8 3-9 1-3 5-9 0-8 5-9-1-2-4 8-4 9-2 8-1 7-6 5-10zM36 72l9-3 6 2-6 5-8 2zM16 72l8-3 5 4-2 9-5 8-6-3-3-8z"/>';
@@ -299,10 +300,13 @@ function series(c) {
 function gobar(c) { var going = M.open[c.id] && (M.open[c.id].got || []).length; return '<div class="cy-go">' + btn("play", waiting === c.id ? "📡 " + L("Loading…", "Đang tải…") : "▶ " + (going ? L("Continue the case", "Tiếp tục vụ án") : c.ep ? L("Start episode ", "Bắt đầu tập ") + c.ep : L("Open the case", "Mở vụ án")), "cy-play", waiting ? " disabled" : "") + (going ? btn("anew", "↻ " + L("Start afresh", "Làm lại từ đầu"), "ghost") : "") + "</div>" + (going ? "" : '<h2 class="cy-h2">' + L("Who sits beside you?", "Ai ngồi cạnh bạn?") + "</h2>" + mates()); }
 function mates() { return '<div class="cy-mates" role="group" aria-label="' + L("Partner", "Cộng sự") + '">' + Object.keys(E.MATES).map(function (k) { var m = E.MATES[k]; return '<button type="button" data-a="mate:' + k + '" aria-pressed="' + (M.mate === k) + '">' + K.pic(m.im) + "<span><b>" + T(m.n) + ": " + T(m.s) + "</b><small>" + T(m.d) + "</small></span></button>"; }).join("") + "</div>"; }
 function medals() { var h = earned(); return '<p class="cy-prog"><b>' + T(E.titleOf(M)) + "</b> · " + h.filter(Boolean).length + "/" + h.length + " " + L("medals", "huy chương") + '</p><div class="cy-medals">' + E.MEDALS.map(function (m, i) { return '<div class="' + (h[i] ? "on" : "") + '"><i aria-hidden="true">' + m[0] + "</i><b>" + T(m[1]) + "</b><small>" + (h[i] ? "✓ " : "") + T(m[2]) + "</small></div>"; }).join("") + "</div>"; }
+function campaign(c) {
+  var l = E.base(), next = l.filter(function (x) { return !M.solved[x.id] && !locked(x); })[0], cur = c.ep ? next || l[0] : c;
+  return '<section class="cy-camp"><div class="cy-hero">' + hero(cur) + '</div><div class="cy-cbody"><p>' + T(next ? E.CAMP.sum : E.CAMP.done) + '</p><div class="cy-cases">' + l.map(function (x) { var k = locked(x), b = M.best[x.id]; return '<button type="button" class="cy-case" data-a="case:' + x.id + '" aria-pressed="' + (x === c) + '"' + (k ? " disabled" : "") + ">" + K.pic(x.img) + "<span><b>" + (k ? "🔒 " : "") + T(x.n) + "</b><small>" + (k ? L("Solve any three cases first", "Hãy phá ba vụ bất kỳ trước") : T(x.teach)) + "</small><em>" + "★".repeat(x.lvl) + (b !== undefined ? " · " + (M.solved[x.id] ? "✓ " : "") + b + "/100" : "") + "</em></span></button>"; }).join("") + "</div>" + (bird() ? '<p class="cy-birds">' + T(bird()) + "</p>" : "") + (c.ep ? '<div class="cy-go">' + btn("case:" + cur.id, "▶ " + (next ? T(cur.n) : L("Play a case again", "Chơi lại một vụ")), "cy-play") + "</div>" : gobar(c)) + "</div></section>";
+}
 function menu() {
   if (G) return; var c = E.of(M.pick); if (locked(c)) { c = c.ep ? E.of("s1") : E.CASES[0]; M.pick = c.id; }
-  $("cyHero").hidden = false; put($("cyHero"), hero(c)); put($("cySaga"), series(c));
-  put($("cySetup"), "<h2>" + L("Eight single cases", "Tám vụ lẻ") + '</h2><div class="cy-cases">' + E.base().map(function (x) { var k = locked(x), b = M.best[x.id]; return '<button type="button" class="cy-case" data-a="case:' + x.id + '" aria-pressed="' + (x === c) + '"' + (k ? " disabled" : "") + ">" + K.pic(x.img) + "<span><b>" + (k ? "🔒 " : "") + T(x.n) + "</b><small>" + (k ? L("Solve any three cases first", "Hãy phá ba vụ bất kỳ trước") : T(x.teach)) + "</small><em>" + "★".repeat(x.lvl) + (b !== undefined ? " · " + (M.solved[x.id] ? "✓ " : "") + b + "/100" : "") + "</em></span></button>"; }).join("") + "</div>" + (c.ep ? "" : gobar(c)) + (bird() ? '<p class="cy-birds">' + T(bird()) + "</p>" : ""));
+  $("cySetup").hidden = false; put($("cySetup"), campaign(c)); put($("cySaga"), series(c));
   put($("cyMedals"), medals()); books(); drill(); levers();
 }
 var DR = null;
@@ -354,7 +358,7 @@ function play(anew) {
   C = c; if (DU) { DU.stop(); DU = null; } G = anew ? E.start(C.id, M.mate) : sound(C.id); if (!G.got.length && !G.sent && !G.used) G.mate = M.mate;  M.open[C.id] = G; keep();
   ui = { app: "brief", item: {}, text: {}, sel: null, kind: "b64", step: 0, ans: [], proof: [], shield: [], again: null }; $("cyWin").dataset.app = ""; $("cyStage").classList.remove("idle"); over("");
   if (!K.on()) K.enter($("cyStage"), { pages: pages, music: function () { return "cyber"; }, changed: function () { if (G) render(); }, onLeave: function () { if (DU) { DU.stop(); DU = null; } $("cyStage").classList.add("idle"); G = C = null; over(""); $("cyFlash").hidden = true; menu(); $(E.of(M.pick).ep ? "cySaga" : "cySetup").scrollIntoView({ block: "start" }); } });
-  $("cyHero").hidden = true; render(); $("cyWin").focus({ preventScroll: true }); FX.sound("draw"); if (!G.got.length) opening(); load("assets/cyber-duel.js", function () {});
+  $("cySetup").hidden = true; render(); $("cyWin").focus({ preventScroll: true }); FX.sound("draw"); if (!G.got.length) opening(); load("assets/cyber-duel.js", function () {});
 }
 function pages() { return [{ l: L("Handbook", "Cẩm nang"), h: function () { setTimeout(function () { books(true); net(); }, 0); return '<div class="cy-book"></div>'; } }, { l: L("How to play", "Cách chơi"), h: function () { return $("cyRules").innerHTML; } }]; }
 
@@ -395,7 +399,7 @@ document.addEventListener("change", function (e) {
 });
 document.addEventListener("conan-lang", function () { if (!G) { menu(); return; } render(); if (!$("cyOver").hidden && ui.again) ui.again(); });
 /* nothing moves while nobody can see it */
-var SEEN = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (x) { x.target.classList.toggle("rest", !x.isIntersecting); }); }) : null; if (SEEN) ["cyHero", "cySaga"].forEach(function (x) { SEEN.observe($(x)); });
+var SEEN = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (x) { x.target.classList.toggle("rest", !x.isIntersecting); }); }) : null; if (SEEN) ["cySetup", "cySaga"].forEach(function (x) { SEEN.observe($(x)); });
 /* the network is fetched when the handbook comes near */
 if (window.IntersectionObserver) { var NEAR = new IntersectionObserver(function (l) { if (l[l.length - 1].isIntersecting) { NEAR.disconnect(); net(); } }, { rootMargin: "500px" }); NEAR.observe($("cyBook")); } else net();
 menu();

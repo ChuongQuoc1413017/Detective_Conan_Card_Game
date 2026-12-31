@@ -157,19 +157,22 @@ A.DRILL = [
 ];
 
 /* medals: [icon, [name], [how], M => earned]. M is what the page remembers */
-/* the eight single cases, without the episodes of the series */
+/* the first campaign: the eight cases that teach the tools, before the series */
+A.CAMP = { n: ["Shadows over Beika", "Bóng đen ở Beika"], sum: ["Eight crimes in one town, and in each of them a skill that you will need later. Begin with the easy ones: only the last case waits, until any three others are solved.", "Tám vụ án trong một thành phố, mỗi vụ dạy một kỹ năng bạn sẽ cần về sau. Hãy bắt đầu từ vụ dễ: chỉ vụ cuối phải chờ đến khi bạn phá ba vụ bất kỳ."],
+  done: ["The streets of Beika are quiet again. You are ready for something bigger: Operation Mirage.", "Đường phố Beika đã yên bình trở lại. Bạn đã sẵn sàng cho chuyện lớn hơn: Chiến dịch Ảo Ảnh."] };
+/* its cases, without the episodes of the series */
 var base = A.base = function () { return A.CASES.filter(function (c) { return !c.ep; }); };
 var N = function (o) { return Object.keys(o || {}).length; };
 A.MEDALS = [
   ["🔰", ["First case", "Vụ đầu tiên"], ["Name a culprit.", "Chỉ ra một thủ phạm."], function (M) { return N(M.solved) > 0; }],
   ["🐦‍⬛", ["The Magpie falls", "Ác Là sa lưới"], ["Solve the last case.", "Phá vụ án cuối cùng."], function (M) { return !!M.solved.magpie; }],
   ["💯", ["Perfect trace", "Dấu vết hoàn hảo"], ["100 points in one case.", "Đạt 100 điểm trong một vụ."], function (M) { return Object.keys(M.best).some(function (k) { return M.best[k] === 100; }); }],
-  ["👑", ["Nothing escapes you", "Không gì lọt khỏi mắt bạn"], ["100 points in all eight single cases.", "Đạt 100 điểm ở cả tám vụ lẻ."], function (M) { return base().every(function (c) { return M.best[c.id] === 100; }); }],
+  ["👑", ["Nothing escapes you", "Không gì lọt khỏi mắt bạn"], ["100 points in all eight cases of Shadows over Beika.", "Đạt 100 điểm ở cả tám vụ của Bóng đen ở Beika."], function (M) { return base().every(function (c) { return M.best[c.id] === 100; }); }],
   ["🧤", ["Clean hands", "Bàn tay sạch"], ["Solve a case without a mistake or a hint.", "Phá một vụ không lỗi, không gợi ý."], function (M) { return N(M.clean) > 0; }],
   ["⚔️", ["Line of defence", "Tuyến phòng thủ"], ["Win a last attack.", "Thắng một màn đấu cuối."], function (M) { return N(M.duel) > 0; }],
   ["🛡️", ["Unbreakable", "Bất khả xâm phạm"], ["Win one with three hearts, against the clock.", "Thắng với đủ ba trái tim, có tính giờ."], function (M) { return Object.keys(M.duel || {}).some(function (k) { return M.duel[k] === 3; }); }],
-  ["🏰", ["Fortress Beika", "Pháo đài Beika"], ["Win the last attack in all eight single cases.", "Thắng màn đấu cuối ở cả tám vụ lẻ."], function (M) { return base().every(function (c) { return M.duel[c.id]; }); }],
-  ["👁️", ["Not today", "Không phải hôm nay"], ["See through the surprise message in all eight single cases.", "Nhìn thấu tin nhắn bất ngờ ở cả tám vụ lẻ."], function (M) { return base().every(function (c) { return M.bait[c.id]; }); }],
+  ["🏰", ["Fortress Beika", "Pháo đài Beika"], ["Win the last attack in all eight cases of Shadows over Beika.", "Thắng màn đấu cuối ở cả tám vụ của Bóng đen ở Beika."], function (M) { return base().every(function (c) { return M.duel[c.id]; }); }],
+  ["👁️", ["Not today", "Không phải hôm nay"], ["See through the surprise message in all eight cases of Shadows over Beika.", "Nhìn thấu tin nhắn bất ngờ ở cả tám vụ của Bóng đen ở Beika."], function (M) { return base().every(function (c) { return M.bait[c.id]; }); }],
   ["📨", ["Sharp nose", "Mũi thính"], ["8 of 8 in the inbox drill.", "Đúng 8/8 khi luyện hộp thư."], function (M) { return M.drill >= 8; }],
   ["🎛️", ["Nobody’s puppet", "Không ai giật dây được"], ["Recognise six levers out of six.", "Nhận ra đúng cả sáu đòn bẩy."], function (M) { return M.lever >= 6; }],
   ["🔥", ["Three days", "Ba ngày liền"], ["Do the daily five on three days in a row.", "Làm năm tin mỗi ngày trong ba ngày liền."], function (M) { return (M.day || {}).top >= 3; }],

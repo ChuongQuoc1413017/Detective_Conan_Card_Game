@@ -3,7 +3,7 @@
    minutes, mixing a new page with old styles after an update), fall back to the saved copy offline.
    Card images: saved the first time they are shown, then loaded from the saved copy.
    Change VERSION when the list of files below changes. */
-const VERSION = "conan-v78";
+const VERSION = "conan-v79";
 const CORE = [
   "./", "index.html", "board.html", "turn.html", "actions.html", "demo.html", "practice.html",
   "deck.html", "quiz.html", "words.html", "about.html", "detective.html", "variants.html", "assets/variants.css", "assets/variants.js", "multiverse.html", "cluedo.html", "royale.html", "beika.html", "casebook.html", "cyber.html", "assets/cyber.css", "assets/cyber-data.js", "assets/cyber-cases.js", "assets/cyber-cases2.js", "assets/cyber-cases3.js", "assets/cyber-notes.js", "assets/cyber-saga.js", "assets/cyber-s1.js", "assets/cyber-s2.js", "assets/cyber-net.js", "assets/cyber.js", "assets/cyber-duel.js", "assets/music-cyber.js", "assets/casebook.css", "assets/casebook-palace.js", "assets/casebook-board.js", "assets/casebook-show.js", "assets/casebook-film.js", "assets/casebook-reels.js", "assets/casebook-reels-j.js", "assets/casebook-data.js", "assets/casebook-cases.js", "assets/casebook-away.js", "assets/casebook-vietnam.js", "assets/casebook-world.js", "assets/casebook-atlas.js", "assets/casebook-trips.js", "assets/casebook-orbit.js", "assets/casebook-j1.js", "assets/casebook-j2.js", "assets/casebook-j3.js", "assets/casebook-j4.js", "assets/casebook-j5.js", "assets/casebook-j6.js", "assets/casebook-j7.js", "assets/casebook-j8.js", "assets/music-journey.js", "assets/casebook-play.js", "assets/scenery.js", "assets/scenery.css", "assets/casebook.js", "strategy.html", "course.html",
